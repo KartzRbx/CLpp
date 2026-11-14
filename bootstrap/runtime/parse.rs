@@ -458,7 +458,7 @@ impl<'a> Parser<'a> {
             return self.error(&format!("const declaration '{}' requires an initializer", name));
         }
         self.terminator("variable declaration")?;
-        Ok(Stmt { kind: StmtKind::Var { name, ty, init, pos }, line })
+        Ok(Stmt { kind: StmtKind::Var { name, ty, init, pos, is_const }, line })
     }
 
     fn statement(&mut self) -> PResult<Stmt> {

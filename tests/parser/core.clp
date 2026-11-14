@@ -531,6 +531,36 @@ void TestDocComments() {
     }
 }
 
+void TestUnquotedDocComments() {
+    string source =
+        "!as Docs\n"
+        .: "<<{\n"
+        .: "    !name GetValue\n"
+        .: "    !desc Aki cria uma breve descrição\n"
+        .: "    !return = Insere o return da função\n"
+        .: "    !example \"GetValue(1) is 1\"\n"
+        .: "}>>\n"
+        .: "number GetValue(number value) {\n"
+        .: "    return value\n"
+        .: "}\n"
+        .: "<<{ !desc Maximum speed }>>\n"
+        .: "const number MAX_SPEED = 10\n"
+    Ast.Module module = ParseSource(source)
+    Ast.Node getValue = module.Declarations[0]
+    if (
+        len(getValue.Docs) != 4
+        or getValue.Docs[0].Value != "GetValue"
+        or getValue.Docs[1].Value != "Aki cria uma breve descrição"
+        or getValue.Docs[2].Value != "Insere o return da função"
+        or getValue.Docs[3].Value != "GetValue(1) is 1"
+    ) {
+        report("unquoted doc tag values were not read")
+    }
+    if (len(module.Declarations[1].Docs) != 1 or module.Declarations[1].Docs[0].Value != "Maximum speed") {
+        report("an unquoted value on one line must stop at '}>>'")
+    }
+}
+
 bool ParseFails(string source) {
     try {
         ParseSource(source)
@@ -571,6 +601,7 @@ TestControlFlowStatements()
 TestSelfHostingExpressions()
 TestAtMemberShorthand()
 TestDocComments()
+TestUnquotedDocComments()
 TestModuleHeaderIsOptional()
 TestInvalidDocComments()
 post("parser core tests passed");

@@ -19,7 +19,7 @@ def Entity {
 }
 
 def Mage:Entity {
-    number Mana
+    number Mana = 50
 
     void Hit(number damage) {
         << A mage shields with mana first.

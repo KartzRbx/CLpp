@@ -6,14 +6,6 @@
 
 << Comentario tipo 1
 
-<<{
-    !name GetValue
-    !desc Aki cria uma breve descrição
-    !params Aki insere os parametros
-    !return Insere o return da função
-    !example Aki insere exemplo
-}>>
-
 <<[
     Comentário de mais de uma linha
     Mase em forma de comentário normal
@@ -25,6 +17,18 @@ link @clpp.fs as Fs
 link "../../src/lexer/lexer.clp" as Lexing
 link "../../src/parser/parser.clp" as Parsing
 link "../../src/ast/ast.clp" as Ast
+
+<< A doc comment sits right above its declaration; values may be unquoted.
+<<{
+    !name GetValue
+    !desc Aki cria uma breve descrição
+    !params Aki insere os parametros
+    !return Insere o return da função
+    !example Aki insere exemplo
+}>>
+number GetValue(number value) {
+    return value
+}
 
 const array<string> COMPILER_SOURCES = array<string>(
     "src/ast/ast.clp",

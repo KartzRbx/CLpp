@@ -172,6 +172,31 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>(<span class="var">a</span><span class="punct">.</span><span class="prop">Value</span>)
 <span class="fn">post</span>(<span class="var">a</span> <span class="oper">==</span> <span class="var">b</span>)</code></pre></div><div class="output "><span>Output</span><pre>5
 true</pre></div></div>
+<h2>Creating from the declared type</h2>
+<p>When the variable already says its type, <code>{ }</code> is enough: <code>Player p = { Name = &quot;Ada&quot; }</code> creates a Player, and <code>Player p = {}</code> creates one with every field at its default. The same works for field defaults and for fields set inside another object.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Bag</span> {
+    <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="name">Items</span>
+    <span class="ty">number</span> <span class="name">Gold</span> <span class="oper">=</span> <span class="num">5</span>
+}
+
+<span class="decl">def</span> <span class="name">Hero</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+    <span class="name">Bag</span> <span class="name">Pack</span> <span class="oper">=</span> { <span class="name">Gold</span> <span class="oper">=</span> <span class="num">10</span> }
+}
+
+<span class="name">Hero</span> <span class="var">ada</span> <span class="oper">=</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Ada&quot;</span> }
+<span class="name">Hero</span> <span class="var">rui</span> <span class="oper">=</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Rui&quot;</span><span class="punct">,</span> <span class="name">Pack</span> <span class="oper">=</span> { <span class="name">Items</span> <span class="oper">=</span> { <span class="str">&quot;sword&quot;</span> } } }
+<span class="name">Hero</span> <span class="var">nobody</span> <span class="oper">=</span> {}
+<span class="fn">post</span>(<span class="var">ada</span><span class="punct">.</span><span class="prop">Name</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">ada</span><span class="punct">.</span><span class="prop">Pack</span><span class="punct">.</span><span class="prop">Gold</span>)
+<span class="fn">post</span>(<span class="var">rui</span><span class="punct">.</span><span class="prop">Pack</span><span class="punct">.</span><span class="prop">Items</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">rui</span><span class="punct">.</span><span class="prop">Pack</span><span class="punct">.</span><span class="prop">Gold</span>)
+<span class="fn">post</span>(<span class="var">nobody</span><span class="punct">.</span><span class="prop">Pack</span><span class="punct">.</span><span class="prop">Gold</span>)</code></pre></div><div class="output "><span>Output</span><pre>Ada 10
+{&quot;sword&quot;} 5
+10</pre></div></div>
+<div class="example"><h3>Example with an error</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Hero</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+}
+<span class="name">Hero</span> <span class="var">ada</span> <span class="oper">=</span> { <span class="name">Nmae</span> <span class="oper">=</span> <span class="str">&quot;Ada&quot;</span> }</code></pre></div><div class="output bad"><span>Error</span><pre>error: def Hero has no field &#x27;Nmae&#x27;
+help: did you mean &#x27;Name&#x27;?</pre></div></div>
 <hr><div class="pager"><a href="lambdas.html">&#10094; Previous</a><span></span><a href="methods.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

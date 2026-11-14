@@ -10,15 +10,27 @@ def Box<T> {
     }
 }
 
+Box<number> count = { Value = 5 }
+
 def Pair<K, V> {
     K Key
     V Value
 }
 
-def Player {
+def Player:Pair<number, string> {
     string Name
     number Health = 100
+    number Key = 50
+    string Value = "Teste"
 }
+
+Player player = Player {
+    Name = "Teste",
+    Health = 100
+    Key = 100
+    Value = "Teste"
+}
+post(player.Name .: " " .: player.Key .: " " .: player.Value)
 
 template<typename T> optional<T> First(array<T> values) {
     guard (len(values) > 0) else {
@@ -36,7 +48,7 @@ optional<Player> Find(array<Player> players, string name) {
     return null
 }
 
-Box<number> count = Box<number> { Value = 5 }
+
 count.Set(7)
 count.Set(9)
 post(count.Value .: " " .: count.History)

@@ -46,12 +46,12 @@ pub fn show(t: &str) -> String {
     out
 }
 
-fn path_key(p: &std::path::Path) -> String {
+pub fn path_key(p: &std::path::Path) -> String {
     crate::analysis::clean_path(p).to_string_lossy().replace('\\', "/").to_lowercase()
 }
 
 /// Splits `array<x, y>` into ("array", ["x", "y"]), respecting nesting.
-fn split_type(t: &str) -> (String, Vec<String>) {
+pub fn split_type(t: &str) -> (String, Vec<String>) {
     let Some(open) = t.find('<') else { return (t.to_string(), Vec::new()) };
     let inner = &t[open + 1..t.len().saturating_sub(1)];
     let mut args = Vec::new();
@@ -176,7 +176,7 @@ fn conversion_help(target: &str, actual: &str) -> Option<String> {
 }
 
 /// Replaces whole-word type parameters (`T` in `array<T>`) by arguments.
-fn substitute(t: &str, params: &[String], args: &[String]) -> String {
+pub fn substitute(t: &str, params: &[String], args: &[String]) -> String {
     let mut out = String::new();
     let mut word = String::new();
     let flush = |word: &mut String, out: &mut String| {
@@ -208,11 +208,14 @@ pub struct TypeChecker<'a> {
     this_type: Option<String>,
     return_type: Option<String>,
     pub diags: Vec<Diag>,
+    /// Types worked out for `auto` declarations and untyped loop variables,
+    /// keyed by the position of the declared name (canonical form).
+    pub inferred: HashMap<(usize, usize), String>,
 }
 
 impl<'a> TypeChecker<'a> {
     pub fn new(a: &'a Analysis, index: &'a FileIndex) -> Self {
-        TypeChecker { a, index, globals: HashMap::new(), scopes: Vec::new(), this_type: None, return_type: None, diags: Vec::new() }
+        TypeChecker { a, index, globals: HashMap::new(), scopes: Vec::new(), this_type: None, return_type: None, diags: Vec::new(), inferred: HashMap::new() }
     }
 
     fn column_of(&self, line: usize, name: &str) -> usize {
@@ -273,6 +276,12 @@ impl<'a> TypeChecker<'a> {
         self.scopes.iter().rev().find_map(|s| s.get(name).cloned())
     }
 
+    fn record(&mut self, pos: Pos, ty: &str) {
+        if ty != UNKNOWN && ty != "null" && !ty.is_empty() {
+            self.inferred.insert((pos.line, pos.col), ty.to_string());
+        }
+    }
+
     fn declare(&mut self, name: &str, ty: String) {
         if let Some(scope) = self.scopes.last_mut() {
             scope.insert(name.to_string(), ty);
@@ -310,13 +319,14 @@ impl<'a> TypeChecker<'a> {
         for item in &program.items {
             match item {
                 Item::Global { stmt, .. } => {
-                    if let StmtKind::Var { name, ty, init, .. } = &stmt.kind {
+                    if let StmtKind::Var { name, ty, init, pos, .. } = &stmt.kind {
                         let declared = ty.as_ref().map(|t| canon(&t.render(), self.index));
                         if let Some(e) = init {
-                            let actual = self.expr(e, declared.as_deref());
+                            let actual = self.typed_value(e, declared.as_deref());
                             match &declared {
                                 Some(d) => self.mismatch(stmt.line, name, &format!("'{}'", name), d, &actual),
                                 None => {
+                                    self.record(*pos, &actual);
                                     self.globals.insert(name.clone(), actual);
                                 }
                             }
@@ -329,7 +339,7 @@ impl<'a> TypeChecker<'a> {
                     for f in &decl.fields {
                         if let Some(d) = &f.default {
                             let target = canon(&f.ty.render(), self.index);
-                            let actual = self.expr(d, Some(&target));
+                            let actual = self.typed_value(d, Some(&target));
                             self.mismatch(f.pos.line, &f.name, &format!("default of field '{}'", f.name), &target, &actual);
                         }
                     }
@@ -398,16 +408,25 @@ impl<'a> TypeChecker<'a> {
 
     fn stmt(&mut self, s: &Stmt) {
         match &s.kind {
-            StmtKind::Var { name, ty, init, .. } => {
+            StmtKind::Var { name, ty, init, pos, is_const } => {
                 let declared = ty.as_ref().map(|t| canon(&t.render(), self.index));
                 let actual = match init {
-                    Some(e) => self.expr(e, declared.as_deref()),
+                    Some(e) => self.typed_value(e, declared.as_deref()),
                     None => UNKNOWN.into(),
                 };
+                if declared.is_none() {
+                    self.record(*pos, &actual);
+                }
                 if let (Some(d), Some(_)) = (&declared, init) {
                     self.mismatch(s.line, name, &format!("'{}'", name), d, &actual);
                 }
                 self.declare(name, declared.unwrap_or(actual));
+                if *is_const {
+                    // A marker next to the name, so it follows the same scoping.
+                    if let Some(scope) = self.scopes.last_mut() {
+                        scope.insert(format!("\0const:{}", name), String::new());
+                    }
+                }
             }
             StmtKind::Expr(e) => {
                 self.expr(e, None);
@@ -481,7 +500,7 @@ impl<'a> TypeChecker<'a> {
                     self.declare(&name, t);
                 }
             }
-            StmtKind::ForIn { name, ty, iterable, body, .. } => {
+            StmtKind::ForIn { name, ty, iterable, body, pos } => {
                 let it = self.expr(iterable, None);
                 let (base, args) = split_type(&it);
                 let element = match base.as_str() {
@@ -497,6 +516,9 @@ impl<'a> TypeChecker<'a> {
                 let declared = ty.as_ref().map(|t| canon(&t.render(), self.index));
                 if let Some(d) = &declared {
                     self.mismatch(s.line, name, &format!("loop variable '{}'", name), d, &element);
+                }
+                if declared.is_none() {
+                    self.record(*pos, &element);
                 }
                 let mut scope = HashMap::new();
                 scope.insert(name.clone(), declared.unwrap_or(element));
@@ -591,8 +613,30 @@ impl<'a> TypeChecker<'a> {
 
     fn call_sym(&mut self, e: &Expr, sym: &Sym, ctx: &FileIndex, args: &[Expr]) -> String {
         let params: Vec<String> = sym.params.iter().map(|p| canon(p, ctx)).collect();
+        // `zed.Get()` when Get takes a parameter: the count must match too.
+        if let Some(n) = sym.arity.filter(|_| matches!(sym.kind, SymKind::Method | SymKind::Function)) {
+            if n != args.len() {
+                self.error(
+                    e.line,
+                    &sym.name,
+                    format!("{} expects {} argument(s), got {}", sym.name, n, args.len()),
+                    Some(crate::analysis::arity_help(sym)),
+                );
+            }
+        }
         self.check_args(e.line, &sym.name, &params, args);
         sym.ty.as_deref().map(|t| canon(t, ctx)).unwrap_or_else(|| UNKNOWN.into())
+    }
+
+    /// A member of a def type, without reporting anything.
+    fn member_of_quiet(&self, base_type: &str, member: &str) -> Option<Sym> {
+        let t = optional_inner(base_type).unwrap_or_else(|| base_type.to_string());
+        let (def, index) = self.def_sym(&t)?;
+        let args = split_type(&t).1;
+        crate::analysis::typed_members(def, index, &self.a.linked, &args, &|t, ctx| canon(t, ctx))
+            .into_iter()
+            .find(|(m, _)| m.name == member)
+            .map(|(m, _)| m)
     }
 
     fn member_of(&mut self, base_type: &str, member: &str, line: usize) -> Option<(Sym, &'a FileIndex)> {
@@ -606,39 +650,73 @@ impl<'a> TypeChecker<'a> {
             return None;
         }
         let (def, index) = self.def_sym(base_type)?;
-        // Inherited members come from the base def's own file.
-        let mut owner = (def, index);
-        let mut found = def.children.iter().find(|c| c.name == member);
-        let mut depth = 0;
-        while found.is_none() && depth < 16 {
-            match crate::analysis::base_of(owner.0, owner.1, &self.a.linked) {
-                Some((ctx, base)) => {
-                    owner = (base, ctx);
-                    found = base.children.iter().find(|c| c.name == member);
-                }
-                None => break,
-            }
-            depth += 1;
-        }
-        let index = owner.1;
+        // Inherited members come from the base def's own file; Box<number>.Value
+        // and `def Player:Pair<number, string>` replace type parameters.
+        let args = split_type(base_type).1;
+        let found = crate::analysis::typed_members(def, index, &self.a.linked, &args, &|t, ctx| canon(t, ctx))
+            .into_iter()
+            .find(|(m, _)| m.name == member);
         match found {
-            Some(m) => {
-                let mut m = m.clone();
-                // Box<number>.Value: replace the def's type parameters by the arguments.
-                let args = split_type(base_type).1;
-                if !def.params.is_empty() && args.len() == def.params.len() {
-                    let subst = |t: &str| substitute(t, &def.params, &args);
-                    m.ty = m.ty.as_deref().map(subst);
-                    m.params = m.params.iter().map(|t| subst(t)).collect();
-                }
-                Some((m, index))
-            }
+            Some(found) => Some(found),
             None => {
                 let help = crate::diag::closest(member, def.children.iter().map(|c| c.name.as_str())).map(|c| format!("did you mean '{}'?", c));
                 self.error(line, member, format!("{} has no member '{}'", def.name, member), help);
                 None
             }
         }
+    }
+
+    /// `Type { Field = value }`: checks each value against its field (own or
+    /// inherited, with type arguments applied) and returns `ty`.
+    fn construct(&mut self, ty: &str, fields: &[(String, Expr)], line: usize) -> String {
+        let def = self.def_sym(ty);
+        let args = split_type(ty).1;
+        let members = def
+            .map(|(d, ctx)| crate::analysis::typed_members(d, ctx, &self.a.linked, &args, &|t, c| canon(t, c)))
+            .unwrap_or_default();
+        for (name, value) in fields {
+            let field = members.iter().find(|(c, _)| &c.name == name && c.kind == SymKind::Field).map(|(f, ctx)| (f.clone(), *ctx));
+            if field.is_none() {
+                if let Some((d, _)) = def {
+                    let help = crate::diag::closest(name, members.iter().filter(|(m, _)| m.kind == SymKind::Field).map(|(m, _)| m.name.as_str()))
+                        .map(|c| format!("did you mean '{}'?", c));
+                    self.error(line, name, format!("def {} has no field '{}'", d.name, name), help);
+                }
+            }
+            let target = field.and_then(|(f, ctx)| f.ty.as_deref().map(|t| canon(t, ctx))).unwrap_or_else(|| UNKNOWN.into());
+            let actual = self.typed_value(value, Some(&target));
+            self.mismatch(value.line, name, &format!("field '{}'", name), &target, &actual);
+        }
+        ty.to_string()
+    }
+
+    /// The fields a `{ }` literal sets when it creates a def: `{}` sets none,
+    /// `{ Name = "Ada" }` sets Name. None for other literals.
+    pub fn literal_fields(e: &Expr) -> Option<Vec<(String, Expr)>> {
+        match &e.kind {
+            ExprKind::ArrayLit(items) if items.is_empty() => Some(Vec::new()),
+            ExprKind::DictLit(entries) => entries
+                .iter()
+                .map(|(k, v)| match k {
+                    DictKey::Name(n) => Some((n.clone(), v.clone())),
+                    DictKey::Expr(_) => None,
+                })
+                .collect(),
+            _ => None,
+        }
+    }
+
+    /// A value stored where `expected` is declared: a variable, a field
+    /// default or a field set at creation. There a `{ }` literal creates the
+    /// declared def (`Box<number> b = {}`, `Player p = { Name = "Ada" }`).
+    fn typed_value(&mut self, e: &Expr, expected: Option<&str>) -> String {
+        if let (Some(t), Some(fields)) = (expected, Self::literal_fields(e)) {
+            if self.def_sym(optional_inner(t).as_deref().unwrap_or(t)).is_some() {
+                let t = optional_inner(t).unwrap_or_else(|| t.to_string());
+                return self.construct(&t, &fields, e.line);
+            }
+        }
+        self.expr(e, expected)
     }
 
     fn expr(&mut self, e: &Expr, expected: Option<&str>) -> String {
@@ -669,11 +747,31 @@ impl<'a> TypeChecker<'a> {
                 let bt = self.expr(base, None);
                 match self.member_of(&bt, name, e.line) {
                     Some((m, ctx)) if m.kind == SymKind::Field => m.ty.as_deref().map(|t| canon(t, ctx)).unwrap_or_else(|| UNKNOWN.into()),
+                    // `auto f = zed.Get`: methods are not values.
+                    Some((m, _)) if m.kind == SymKind::Method => {
+                        let call = if m.arity == Some(0) { "()" } else { "(...)" };
+                        self.error(e.line, name, format!("method '{}' must be called", name), Some(format!("add the parentheses: .{}{}", name, call)));
+                        UNKNOWN.into()
+                    }
                     _ => UNKNOWN.into(),
                 }
             }
 
-            ExprKind::Scope(base, _) => match &base.kind {
+            ExprKind::Scope(base, member) => match &base.kind {
+                // `zed::Get()` on a local variable: members are reached with `.`.
+                ExprKind::Ident(n) if self.local(n).is_some() => {
+                    let t = self.local(n).unwrap_or_default();
+                    let help = self.member_of_quiet(&t, member).map(|m| {
+                        let call = match (m.kind, m.arity) {
+                            (SymKind::Method, Some(0)) => "()",
+                            (SymKind::Method, _) => "(...)",
+                            _ => "",
+                        };
+                        format!("'::' is only for enum members; use '.': {}.{}{}", n, member, call)
+                    });
+                    self.error(e.line, n, format!("'::' needs an enum class, but '{}' is not one", n), help);
+                    UNKNOWN.into()
+                }
                 ExprKind::Ident(n) => canon(n, self.index),
                 ExprKind::Member(inner, n) => match &inner.kind {
                     ExprKind::Ident(alias) => canon(&format!("{}.{}", alias, n), self.index),
@@ -701,6 +799,10 @@ impl<'a> TypeChecker<'a> {
                         }
                         args.get(1).cloned().unwrap_or_else(|| UNKNOWN.into())
                     }
+                    _ if is_numeric(&b) || b == "bool" || self.def_sym(&bt).is_some() => {
+                        self.error(e.line, "", format!("cannot index {}: only text, arrays and dictionaries have '[ ]'", show(&bt)), None);
+                        UNKNOWN.into()
+                    }
                     _ => UNKNOWN.into(),
                 }
             }
@@ -723,13 +825,61 @@ impl<'a> TypeChecker<'a> {
                     _ => "number".into(),
                 }
             }
-            ExprKind::Postfix(_, inner) => self.expr(inner, None),
+            ExprKind::Postfix(op, inner) => {
+                if let ExprKind::Ident(n) = &inner.kind {
+                    if self.is_const(n) {
+                        self.error(e.line, n, format!("'{}' is a const and cannot change", n), Some(format!("'{}' changes the value; declare it without 'const' if it must change", op)));
+                    }
+                }
+                self.expr(inner, None)
+            }
             ExprKind::Binary(op, l, r) => {
                 let lt = self.expr(l, None);
                 let rt = self.expr(r, None);
+                if (op == "/" || op == "%") && matches!(r.kind, ExprKind::Int(0)) {
+                    self.error(e.line, op, "division by zero".into(), None);
+                }
+                if op == ".." {
+                    for t in [&lt, &rt] {
+                        if t != UNKNOWN && !is_int(t) {
+                            self.error(e.line, op, format!("'..' needs two whole numbers, got {}", show(t)), None);
+                        }
+                    }
+                }
                 self.binary(e, op, &lt, &rt)
             }
             ExprKind::Assign(op, target, value) => {
+                match &target.kind {
+                    ExprKind::Ident(n) => {
+                        if self.is_const(n) {
+                            self.error(e.line, n, format!("'{}' is a const and cannot change", n), Some("declare it without 'const' if it must change".into()));
+                        }
+                        if self.local(n).is_none() && !self.globals.contains_key(n) {
+                            if let Some(s) = self.index.find(n).filter(|s| matches!(s.kind, SymKind::Function | SymKind::Def | SymKind::Enum | SymKind::Module)) {
+                                let what = match s.kind {
+                                    SymKind::Function => "a function",
+                                    SymKind::Def => "a def",
+                                    SymKind::Enum => "an enum class",
+                                    _ => "a module",
+                                };
+                                self.error(e.line, n, format!("cannot assign to '{}': it is {}", n, what), None);
+                            }
+                        }
+                    }
+                    ExprKind::Member(..) => {}
+                    ExprKind::Index(base, _) => {
+                        let bt = self.expr(base, None);
+                        if bt == "string" {
+                            self.error(
+                                e.line,
+                                "",
+                                "text cannot be changed in place: strings are immutable".into(),
+                                Some("build a new string, for example: text = \"z\" .: text[1 .. len(text)]".into()),
+                            );
+                        }
+                    }
+                    _ => self.error(e.line, op, format!("the left side of '{}' cannot be assigned to", op), Some("assign to a variable, a field or an element".into())),
+                }
                 let tt = self.expr(target, None);
                 if op == "=" {
                     let vt = self.expr(value, Some(&tt));
@@ -765,14 +915,7 @@ impl<'a> TypeChecker<'a> {
                     _ => String::new(),
                 };
                 let ty = canon(&written, self.index);
-                let def = self.def_sym(&ty);
-                for (name, value) in fields {
-                    let field = def.and_then(|(d, ctx)| d.children.iter().find(|c| &c.name == name && c.kind == SymKind::Field).map(|f| (f.clone(), ctx)));
-                    let target = field.and_then(|(f, ctx)| f.ty.as_deref().map(|t| canon(t, ctx))).unwrap_or_else(|| UNKNOWN.into());
-                    let actual = self.expr(value, Some(&target));
-                    self.mismatch(value.line, name, &format!("field '{}'", name), &target, &actual);
-                }
-                ty
+                self.construct(&ty, fields, e.line)
             }
             ExprKind::ArrayLit(items) => {
                 let element = expected
@@ -891,6 +1034,65 @@ impl<'a> TypeChecker<'a> {
         }
     }
 
+    /// Built-in functions: how many arguments, and what the first must be.
+    fn check_builtin(&mut self, line: usize, name: &str, types: &[String]) {
+        let (min, max, signature) = match name {
+            "post" | "warn" => (1, 1, "post(value)"),
+            "report" => (1, 1, "report(message)"),
+            "len" => (1, 1, "len(text or collection)"),
+            "push" => (2, usize::MAX, "push(array, value, ...)"),
+            "pop" => (1, 1, "pop(array)"),
+            "insert" => (3, 3, "insert(array, index, value)"),
+            "remove" => (2, 2, "remove(array, index) or remove(dictionary, key)"),
+            "find" => (2, 2, "find(collection, value)"),
+            "sort" => (1, 1, "sort(array)"),
+            "args" => (0, 0, "args()"),
+            _ => return,
+        };
+        if types.len() < min || types.len() > max {
+            let expected = if min == max { min.to_string() } else { format!("at least {}", min) };
+            self.error(line, name, format!("{} expects {} argument(s), got {}", name, expected, types.len()), Some(format!("call it as {}", signature)));
+            return;
+        }
+        let Some(first) = types.first().filter(|t| t.as_str() != UNKNOWN) else { return };
+        let base = split_type(first).0;
+        let ok = match name {
+            "len" | "find" => matches!(base.as_str(), "string" | "array" | "dictionary"),
+            "push" | "pop" | "insert" | "sort" => base == "array",
+            "remove" => matches!(base.as_str(), "array" | "dictionary"),
+            _ => true,
+        };
+        if !ok {
+            let needs = match name {
+                "len" | "find" => "text, an array or a dictionary",
+                "remove" => "an array or a dictionary",
+                _ => "an array",
+            };
+            self.error(line, name, format!("{}() needs {}, got {}", name, needs, show(first)), Some(format!("call it as {}", signature)));
+            return;
+        }
+        if name == "sort" {
+            if let Some(el) = split_type(first).1.first() {
+                if el != UNKNOWN && !is_numeric(el) && el != "string" {
+                    self.error(line, name, format!("sort() needs an array of numbers or of text, got {}", show(first)), None);
+                }
+            }
+        }
+    }
+
+    /// `const number LIMIT = 3` at the top level of this file.
+    fn is_const(&self, name: &str) -> bool {
+        // The nearest declaration wins: a local `const`, or a plain local
+        // that hides a global const.
+        if let Some(scope) = self.scopes.iter().rev().find(|s| s.contains_key(name)) {
+            return scope.contains_key(&format!("\0const:{}", name));
+        }
+        let Some(s) = self.index.find(name).filter(|s| s.kind == SymKind::Variable) else { return false };
+        let toks = &self.a.tokens;
+        let Some(i) = toks.iter().position(|t| t.line == s.pos.line && t.column == s.pos.col) else { return false };
+        toks[..i].iter().rev().take_while(|t| t.line == s.pos.line).any(|t| t.kind == Tk::Ident && t.text == "const")
+    }
+
     fn call(&mut self, e: &Expr, callee: &Expr, args: &[Expr]) -> String {
         match &callee.kind {
             ExprKind::Ident(n) if self.local(n).is_none() => {
@@ -900,6 +1102,7 @@ impl<'a> TypeChecker<'a> {
                     return self.call_sym(e, &s, ctx, args);
                 }
                 let arg_types: Vec<String> = args.iter().map(|a| self.expr(a, None)).collect();
+                self.check_builtin(e.line, n, &arg_types);
                 match n.as_str() {
                     "len" => "number".into(),
                     // find(dictionary, key) tells whether the key exists.
@@ -944,6 +1147,24 @@ impl<'a> TypeChecker<'a> {
                 let bt = self.expr(base, None);
                 match self.member_of(&bt, name, e.line) {
                     Some((m, ctx)) if m.kind == SymKind::Method => self.call_sym(e, &m, ctx, args),
+                    // `player.Name()`: a field that does not hold a function.
+                    Some((m, ctx)) if m.kind == SymKind::Field && {
+                        let ft = canon(m.ty.as_deref().unwrap_or("?"), ctx);
+                        let base = split_type(&ft).0;
+                        is_numeric(&base) || matches!(base.as_str(), "string" | "bool" | "array" | "dictionary") || self.def_sym(&ft).is_some()
+                    } =>
+                    {
+                        self.error(
+                            e.line,
+                            name,
+                            format!("'{}' is a field, not a method", name),
+                            Some(format!("read it without parentheses: .{}", name)),
+                        );
+                        for a in args {
+                            self.expr(a, None);
+                        }
+                        UNKNOWN.into()
+                    }
                     _ => {
                         for a in args {
                             self.expr(a, None);
@@ -953,7 +1174,15 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             _ => {
-                self.expr(callee, None);
+                let ct = self.expr(callee, None);
+                let base = split_type(&ct).0;
+                if is_numeric(&base) || matches!(base.as_str(), "string" | "bool" | "array" | "dictionary") || self.def_sym(&ct).is_some() {
+                    let name = match &callee.kind {
+                        ExprKind::Ident(n) => format!("'{}'", n),
+                        _ => "this value".into(),
+                    };
+                    self.error(e.line, "", format!("{} has type {}: it is not a function", name, show(&ct)), None);
+                }
                 for a in args {
                     self.expr(a, None);
                 }

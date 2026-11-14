@@ -1,0 +1,12 @@
+units loaded
+shapes loaded
+9 2
+b {"a"}
+Ada 100 1 first
+10 star (Kind::Square) area 4 true
+5 {"sword"}
+shape (Kind::Square) area 100
+Zed 3 9 100
+Cy
+0 0
+2 5

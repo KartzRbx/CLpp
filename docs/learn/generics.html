@@ -163,6 +163,35 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>(<span class="var">count</span><span class="punct">.</span><span class="prop">Value</span> <span class="oper">+</span> <span class="num">1</span>)
 <span class="fn">post</span>(<span class="var">entry</span><span class="punct">.</span><span class="prop">Key</span> <span class="op">.:</span> <span class="str">&quot; = &quot;</span> <span class="op">.:</span> <span class="var">entry</span><span class="punct">.</span><span class="prop">Value</span>)</code></pre></div><div class="output "><span>Output</span><pre>6
 hp = 30</pre></div></div>
+<p>The declared type is enough here too: <code>Box&lt;number&gt; count = {}</code> creates an empty <code>Box&lt;number&gt;</code>.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Box</span><span class="oper">&lt;</span><span class="name">T</span><span class="oper">&gt;</span> {
+    <span class="name">T</span> <span class="name">Value</span>
+    <span class="ty">array</span><span class="oper">&lt;</span><span class="name">T</span><span class="oper">&gt;</span> <span class="name">History</span>
+
+    <span class="ty">void</span> <span class="call">Set</span>(<span class="name">T</span> <span class="var">value</span>) {
+        <span class="fn">push</span>(<span class="this">@</span><span class="prop">History</span><span class="punct">,</span> <span class="this">@</span><span class="prop">Value</span>)
+        <span class="this">@</span><span class="prop">Value</span> <span class="oper">=</span> <span class="var">value</span>
+    }
+}
+
+<span class="name">Box</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">label</span> <span class="oper">=</span> { <span class="name">Value</span> <span class="oper">=</span> <span class="str">&quot;a&quot;</span> }
+<span class="var">label</span><span class="punct">.</span><span class="call">Set</span>(<span class="str">&quot;b&quot;</span>)
+<span class="fn">post</span>(<span class="var">label</span><span class="punct">.</span><span class="prop">Value</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">label</span><span class="punct">.</span><span class="prop">History</span>)</code></pre></div><div class="output "><span>Output</span><pre>b {&quot;a&quot;}</pre></div></div>
+<h2>Inheriting from a generic def</h2>
+<p>Give the base its types: in <code>def Player:Pair&lt;number, string&gt;</code>, the inherited <code>Key</code> is a number and <code>Value</code> is a string. Without the types (<code>def Player:Pair</code>), the editor warns that <code>K</code> and <code>V</code> stay open.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Pair</span><span class="oper">&lt;</span><span class="name">K</span><span class="punct">,</span> <span class="name">V</span><span class="oper">&gt;</span> {
+    <span class="name">K</span> <span class="name">Key</span>
+    <span class="name">V</span> <span class="name">Value</span>
+}
+
+<span class="decl">def</span> <span class="name">Player</span><span class="oper">:</span><span class="name">Pair</span><span class="oper">&lt;</span><span class="ty">number</span><span class="punct">,</span> <span class="ty">string</span><span class="oper">&gt;</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+}
+
+<span class="name">Player</span> <span class="var">ada</span> <span class="oper">=</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Ada&quot;</span><span class="punct">,</span> <span class="name">Key</span> <span class="oper">=</span> <span class="num">1</span><span class="punct">,</span> <span class="name">Value</span> <span class="oper">=</span> <span class="str">&quot;first&quot;</span> }
+<span class="fn">post</span>(<span class="var">ada</span><span class="punct">.</span><span class="prop">Key</span> <span class="oper">+</span> <span class="num">1</span>)
+<span class="fn">post</span>(<span class="var">ada</span><span class="punct">.</span><span class="prop">Name</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">ada</span><span class="punct">.</span><span class="prop">Value</span>)</code></pre></div><div class="output "><span>Output</span><pre>2
+Ada first</pre></div></div>
 <h2>Generic functions</h2>
 <div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">template</span><span class="oper">&lt;</span><span class="decl">typename</span> <span class="name">T</span><span class="oper">&gt;</span> <span class="name">T</span> <span class="call">Last</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="name">T</span><span class="oper">&gt;</span> <span class="var">values</span>) {
     <span class="kw">return</span> <span class="var">values</span>[<span class="fn">len</span>(<span class="var">values</span>) <span class="oper">-</span> <span class="num">1</span>]

@@ -18,7 +18,7 @@ jobs:
         run: cargo build --release --manifest-path bootstrap/Cargo.toml
 
       - name: Rust unit tests
-        run: cargo test --release --lib --manifest-path bootstrap/Cargo.toml
+        run: cargo test --release --lib --bin clpp-boot --manifest-path bootstrap/Cargo.toml
 
       - name: CL++ tests
         run: bootstrap/target/release/clpp-boot test tests

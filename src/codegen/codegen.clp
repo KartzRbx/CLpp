@@ -151,14 +151,24 @@ export def Generator {
         return @this
     }
 
+    << Base def of `def Player:Pair<number, string>` without its type
+    << arguments (`Pair`); "" when the def has no base.
+    string BaseName(Ast.Node definition) {
+        number open = Text.indexOf(definition.Value, "<")
+        if (open > 0) {
+            return Text.trim(definition.Value[0 .. open])
+        }
+        return definition.Value
+    }
+
     << Fields of a def including inherited ones, base fields first.
     array<Ast.Node> AllFields(Ast.Node definition) {
         array<Ast.Node> fields = array<Ast.Node>()
-        if (definition.Value != "") {
-            Generator owner = @DefOwner(definition.Value)
-            Ast.Node base = @DefNode(definition.Value)
+        if (@BaseName(definition) != "") {
+            Generator owner = @DefOwner(@BaseName(definition))
+            Ast.Node base = @DefNode(@BaseName(definition))
             if (base.Name == "") {
-                @Fail(definition, "base def '" .: definition.Value .: "' not found")
+                @Fail(definition, "base def '" .: @BaseName(definition) .: "' not found")
             }
             for (Ast.Node inherited in owner.AllFields(base)) {
                 bool overridden = false
@@ -473,8 +483,8 @@ export def Generator {
                 }
             }
             push(@Lines, line)
-            if (definition.Value != "") {
-                push(@Lines, ".base " .: @Q(definition.Name) .: " " .: @DefName(definition.Value))
+            if (@BaseName(definition) != "") {
+                push(@Lines, ".base " .: @Q(definition.Name) .: " " .: @DefName(@BaseName(definition)))
             }
         }
         for (string global in @Globals) {
@@ -503,16 +513,29 @@ export def Generator {
     void Defaults(Ast.Node definition) {
         @BeginFunction(true, false)
         @Alloc()
-        if (definition.Value != "") {
+        if (@BaseName(definition) != "") {
             << Inherited fields get the base def's defaults first.
             number ignored = @Alloc()
-            @Emit("CALL r" .: ignored .: " " .: @DefName(definition.Value) .: ".__defaults r0 1")
+            @Emit("CALL r" .: ignored .: " " .: @DefName(@BaseName(definition)) .: ".__defaults r0 1")
         }
+        << `def Pair<K, V>`: a `K Key` without a default stays null (NEW made
+        << it so). Writing null here would break `def Player:Pair<number, ...>`
+        << when Player declares `number Key`.
+        array<string> typeParameters = Text.split(definition.TypeName, ",")
         for (Ast.Node member in definition.Children) {
+            if (
+                member.Kind == Ast.NodeKind::FieldDeclaration
+                and len(member.Children) == 0
+                and definition.TypeName != ""
+                and find(typeParameters, member.TypeName) >= 0
+            ) {
+                continue
+            }
             if (member.Kind == Ast.NodeKind::FieldDeclaration) {
                 number mark = @Next
                 number value = @Alloc()
                 if (len(member.Children) > 0) {
+                    member.Children[0] = @TargetTyped(member.Children[0], member.TypeName)
                     @Expression(member.Children[0], value)
                 } else {
                     @ZeroValue(member.TypeName, value)
@@ -703,10 +726,58 @@ export def Generator {
         pop(@Loops)
     }
 
+    << `Box<number> b = {}` / `Player p = { Name = "Ada" }`: where a def is
+    << the declared type, a `{ }` literal creates it. Returns the node to
+    << compile: an ObjectConstruction, or `value` itself.
+    Ast.Node TargetTyped(Ast.Node value, string typeName) {
+        bool empty = value.Kind == Ast.NodeKind::ArrayLiteral and len(value.Children) == 0
+        bool named = value.Kind == Ast.NodeKind::DictionaryLiteral
+        if (named) {
+            for (Ast.Node entry in value.Children) {
+                Ast.Node key = entry.Children[0]
+                if (not (key.Kind == Ast.NodeKind::IdentifierExpression and key.Value == "bare")) {
+                    named = false
+                }
+            }
+        }
+        if (not empty and not named) {
+            return value
+        }
+        string base = typeName
+        if (len(base) > 9 and base[0 .. 9] == "optional<") {
+            base = base[9 .. len(base) - 1]
+        }
+        number open = Text.indexOf(base, "<")
+        if (open > 0) {
+            base = base[0 .. open]
+        }
+        Ast.Node path = Ast.Node { Kind = Ast.NodeKind::IdentifierExpression, Name = base, StartToken = value.StartToken, EndToken = value.EndToken, Children = array<Ast.Node>() }
+        number dot = Text.indexOf(base, ".")
+        if (dot > 0) {
+            Ast.Node alias = Ast.Node { Kind = Ast.NodeKind::IdentifierExpression, Name = base[0 .. dot], StartToken = value.StartToken, EndToken = value.EndToken, Children = array<Ast.Node>() }
+            string prefix = @LinkedPrefix(alias)
+            if (prefix == "" or @LinkedModule(prefix).FindDef(base[dot + 1 .. len(base)]).Name == "") {
+                return value
+            }
+            path = Ast.Node { Kind = Ast.NodeKind::MemberExpression, Name = base[dot + 1 .. len(base)], StartToken = value.StartToken, EndToken = value.EndToken, Children = array<Ast.Node>({ alias }) }
+        } else if (@Local(base) >= 0 or @FindDef(base).Name == "") {
+            return value
+        }
+        Ast.Node construction = Ast.Node { Kind = Ast.NodeKind::ObjectConstruction, Name = "", StartToken = value.StartToken, EndToken = value.EndToken, Children = array<Ast.Node>({ path }) }
+        if (named) {
+            for (Ast.Node entry in value.Children) {
+                Ast.Node field = Ast.Node { Kind = Ast.NodeKind::FieldInitializer, Name = entry.Children[0].Name, StartToken = entry.StartToken, EndToken = entry.EndToken, Children = array<Ast.Node>({ entry.Children[1] }) }
+                push(construction.Children, field)
+            }
+        }
+        return construction
+    }
+
     void VariableDeclaration(Ast.Node node, number mark) {
         bool global = @InMain and len(@Scopes) == 1
         number target = @Alloc()
         if (len(node.Children) > 0) {
+            node.Children[0] = @TargetTyped(node.Children[0], node.TypeName)
             @Expression(node.Children[0], target)
             if (find(NUMERIC_TYPES, node.TypeName) >= 0) {
                 @Convert(target, node.TypeName, @IsLiteralNumber(node.Children[0]))
@@ -1215,13 +1286,20 @@ export def Generator {
             if (typePath.Kind == Ast.NodeKind::MemberExpression) {
                 owner = @LinkedModule(@LinkedPrefix(typePath.Children[0]))
             }
+            string fieldType = ""
             for (Ast.Node member in owner.AllFields(definition)) {
                 if (member.Name == field.Name) {
                     known = true
+                    fieldType = member.TypeName
                 }
             }
             if (not known) {
                 @Fail(field, "def " .: definition.Name .: " has no field '" .: field.Name .: "'")
+            }
+            << Field types of a linked def are written in that module: only
+            << this module's defs get `Field = {}` target typing.
+            if (typePath.Kind == Ast.NodeKind::IdentifierExpression) {
+                field.Children[0] = @TargetTyped(field.Children[0], fieldType)
             }
             @Emit("SETF r" .: object .: " " .: field.Name .: " r" .: @Operand(field.Children[0]))
             index += 1

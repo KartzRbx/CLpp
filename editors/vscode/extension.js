@@ -5,6 +5,7 @@ const vscode = require('vscode');
 const fs = require('fs');
 const path = require('path');
 const { LspClient } = require('./client');
+const colors = require('./colors');
 
 let client = null;
 let extensionPath = __dirname;
@@ -78,6 +79,7 @@ function toDocumentSymbol(s) {
 function toCompletion(item) {
   const c = new vscode.CompletionItem(item.label, COMPLETION_KINDS[item.kind] || vscode.CompletionItemKind.Text);
   if (item.detail) c.detail = item.detail;
+  if (item.insertText) c.insertText = item.insertText;
   if (item.documentation) c.documentation = new vscode.MarkdownString(item.documentation);
   return c;
 }
@@ -246,6 +248,24 @@ function activate(context) {
       '@',
       ':'
     ),
+    vscode.languages.registerColorProvider(selector, {
+      provideDocumentColors(doc) {
+        return colors.findColors(doc.getText()).map(({ start, end, color }) =>
+          new vscode.ColorInformation(
+            new vscode.Range(doc.positionAt(start), doc.positionAt(end)),
+            new vscode.Color(color.red, color.green, color.blue, color.alpha)
+          )
+        );
+      },
+      provideColorPresentations(color, context) {
+        const original = context && context.document && context.range ? context.document.getText(context.range) : '';
+        return colors.presentations(color, original).map((label) => {
+          const p = new vscode.ColorPresentation(label);
+          if (context && context.range) p.textEdit = vscode.TextEdit.replace(context.range, label);
+          return p;
+        });
+      },
+    }),
     vscode.commands.registerCommand('clppDev.runFile', async () => {
       const editor = vscode.window.activeTextEditor;
       if (!editor || !isClpp(editor.document)) {

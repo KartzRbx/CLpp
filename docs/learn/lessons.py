@@ -597,6 +597,28 @@ Counter b = a
 b.Value = 5
 post(a.Value)
 post(a == b)'''),
+        ("h2", "Creating from the declared type"),
+        ("p", "When the variable already says its type, `{ }` is enough: `Player p = { Name = \"Ada\" }` creates a Player, and `Player p = {}` creates one with every field at its default. The same works for field defaults and for fields set inside another object."),
+        ("example", '''def Bag {
+    array<string> Items
+    number Gold = 5
+}
+
+def Hero {
+    string Name
+    Bag Pack = { Gold = 10 }
+}
+
+Hero ada = { Name = "Ada" }
+Hero rui = { Name = "Rui", Pack = { Items = { "sword" } } }
+Hero nobody = {}
+post(ada.Name .: " " .: ada.Pack.Gold)
+post(rui.Pack.Items .: " " .: rui.Pack.Gold)
+post(nobody.Pack.Gold)'''),
+        ("error", '''def Hero {
+    string Name
+}
+Hero ada = { Nmae = "Ada" }'''),
     ]},
     {"title": "Methods", "menu": "CL++ Methods", "blocks": [
         ("p", "Functions inside a `def` are methods. Inside a method, `@this` is the object, and `@Name` is short for `@this.Name`."),
@@ -684,6 +706,34 @@ Box<number> count = Box<number> { Value = 5 }
 Pair<string, number> entry = Pair<string, number> { Key = "hp", Value = 30 }
 post(count.Value + 1)
 post(entry.Key .: " = " .: entry.Value)'''),
+        ("p", "The declared type is enough here too: `Box<number> count = {}` creates an empty `Box<number>`."),
+        ("example", '''def Box<T> {
+    T Value
+    array<T> History
+
+    void Set(T value) {
+        push(@History, @Value)
+        @Value = value
+    }
+}
+
+Box<string> label = { Value = "a" }
+label.Set("b")
+post(label.Value .: " " .: label.History)'''),
+        ("h2", "Inheriting from a generic def"),
+        ("p", "Give the base its types: in `def Player:Pair<number, string>`, the inherited `Key` is a number and `Value` is a string. Without the types (`def Player:Pair`), the editor warns that `K` and `V` stay open."),
+        ("example", '''def Pair<K, V> {
+    K Key
+    V Value
+}
+
+def Player:Pair<number, string> {
+    string Name
+}
+
+Player ada = { Name = "Ada", Key = 1, Value = "first" }
+post(ada.Key + 1)
+post(ada.Name .: " " .: ada.Value)'''),
         ("h2", "Generic functions"),
         ("example", '''template<typename T> T Last(array<T> values) {
     return values[len(values) - 1]

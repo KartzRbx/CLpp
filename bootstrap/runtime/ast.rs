@@ -70,7 +70,8 @@ pub struct Expr {
 
 #[derive(Debug, Clone)]
 pub enum StmtKind {
-    Var { name: String, ty: Option<TypeName>, init: Option<Expr>, pos: Pos },
+    /// `is_const`: declared with `const`, so it cannot be assigned again.
+    Var { name: String, ty: Option<TypeName>, init: Option<Expr>, pos: Pos, is_const: bool },
     Expr(Expr),
     If(Expr, Vec<Stmt>, Option<Vec<Stmt>>),
     While(Expr, Vec<Stmt>),

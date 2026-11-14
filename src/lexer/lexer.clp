@@ -98,6 +98,8 @@ export def Lexer {
     number Position;
     number Line;
     number Column;
+    << Inside `<<{ ... }>>`: tag values may be written without quotes.
+    bool InDocComment;
 
     void Advance() {
         string character = @this.Source[@this.Position];
@@ -522,6 +524,11 @@ export def Lexer {
                     @this.Advance();
                 }
                 @this.Emit(rule.Kind, startPosition, startLine, startColumn);
+                if (rule.Kind == TokenModule.TokenKind::DocCommentStart) {
+                    @this.InDocComment = true;
+                } else if (rule.Kind == TokenModule.TokenKind::DocCommentEnd) {
+                    @this.InDocComment = false;
+                }
                 return;
             }
             index += 1;
@@ -530,13 +537,70 @@ export def Lexer {
         report("unexpected character at " .: startLine .: ":" .: startColumn);
     }
 
+    void SkipSpaces() {
+        while (
+            @this.Position < @this.SourceLength
+            and (@this.Source[@this.Position] == " " or @this.Source[@this.Position] == "\t")
+        ) {
+            @this.Advance();
+        }
+    }
+
+    << `!desc = "text"`, `!desc "text"` or `!desc text until the end of the
+    << line`: the tag, an optional '=', and the value. An unquoted value
+    << becomes a StringLiteral token without quotes.
+    void ScanDocTag(number startPosition, number startLine, number startColumn) {
+        @this.ScanSymbol(startPosition, startLine, startColumn);
+        @this.SkipSpaces();
+        if (@this.Position >= @this.SourceLength or not @this.IsIdentifierStart(@this.Source[@this.Position])) {
+            return;
+        }
+        @this.ScanIdentifier(@this.Position, @this.Line, @this.Column);
+        @this.SkipSpaces();
+        if (@this.Position < @this.SourceLength and @this.Source[@this.Position] == "=" and not @this.Match("==")) {
+            @this.ScanSymbol(@this.Position, @this.Line, @this.Column);
+            @this.SkipSpaces();
+        }
+        if (@this.Position >= @this.SourceLength) {
+            return;
+        }
+        string next = @this.Source[@this.Position];
+        if (next == "\"" or next == "'" or next == "\n" or next == "\r" or @this.Match("}>>")) {
+            return;
+        }
+        number valueStart = @this.Position;
+        number valueLine = @this.Line;
+        number valueColumn = @this.Column;
+        number valueEnd = @this.Position;
+        while (
+            @this.Position < @this.SourceLength
+            and @this.Source[@this.Position] != "\n"
+            and @this.Source[@this.Position] != "\r"
+            and not @this.Match("}>>")
+        ) {
+            if (@this.Source[@this.Position] != " " and @this.Source[@this.Position] != "\t") {
+                valueEnd = @this.Position + 1;
+            }
+            @this.Advance();
+        }
+        push(@this.Tokens, TokenModule.Token {
+            Kind = TokenModule.TokenKind::StringLiteral,
+            Start = valueStart,
+            End = valueEnd,
+            Line = valueLine,
+            Column = valueColumn
+        });
+    }
+
     void ScanToken() {
         number startPosition = @this.Position;
         number startLine = @this.Line;
         number startColumn = @this.Column;
         string character = @this.Source[@this.Position];
 
-        if (@this.IsIdentifierStart(character)) {
+        if (@this.InDocComment and character == "!") {
+            @this.ScanDocTag(startPosition, startLine, startColumn);
+        } else if (@this.IsIdentifierStart(character)) {
             @this.ScanIdentifier(startPosition, startLine, startColumn);
         } else if (@this.IsDigit(character)) {
             @this.ScanNumber(startPosition, startLine, startColumn);

@@ -222,15 +222,21 @@ export def Parser {
                     report("duplicate doc tag '!" .: tagName .: "' at " .: tagToken.Line .: ":" .: tagToken.Column)
                 }
             }
-            @ExpectText("=", "'=' after doc tag name")
+            << `!desc = "text"`, `!desc "text"` or `!desc text` (the lexer
+            << turns an unquoted value into a string token without quotes).
+            @MatchText("=")
             TokenModule.Token valueToken = @ExpectKind(
                 TokenModule.TokenKind::StringLiteral,
-                "quoted doc tag value"
+                "doc tag value"
             )
             string quoted = TokenModule.GetLexeme(@Source, valueToken)
+            string value = quoted
+            if (len(quoted) >= 2 and (quoted[0] == "\"" or quoted[0] == "'")) {
+                value = quoted[1 .. len(quoted) - 1]
+            }
             push(tags, Ast.DocTag {
                 Name = tagName,
-                Value = quoted[1 .. len(quoted) - 1]
+                Value = value
             })
             @MatchKind(TokenModule.TokenKind::Semicolon)
             @MatchKind(TokenModule.TokenKind::Comma)

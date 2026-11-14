@@ -1,7 +1,7 @@
 {
   "name": "clpp-dev",
   "displayName": "CL++ (self-hosted)",
-  "description": "CL++ self-hosted dialect: highlighting, snippets, diagnostics, hover, go to definition, outline, completion and formatting via clpp-boot.",
+  "description": "CL++ self-hosted dialect: highlighting, snippets, diagnostics, hover, go to definition, outline, completion, formatting and color swatches via clpp-boot.",
   "version": "0.1.0",
   "publisher": "kartzrbx",
   "license": "MIT",

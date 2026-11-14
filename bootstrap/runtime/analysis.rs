@@ -87,6 +87,9 @@ pub struct Analysis {
     pub diags: Vec<Diag>,
     /// Indexes of linked files, keyed by alias.
     pub linked: HashMap<String, FileIndex>,
+    /// Types worked out for `auto` declarations, keyed by the declared
+    /// name's position, written as in this file (`Player`, `Shapes.Shape`).
+    pub inferred: HashMap<(usize, usize), String>,
 }
 
 pub const BUILTINS: &[(&str, &str, &str)] = &[
@@ -159,6 +162,45 @@ fn parse_text(text: &str, stem: &str) -> (Vec<Token>, Option<Program>, Option<Di
     }
 }
 
+/// After a syntax error: the analysis of the text with the broken line (or
+/// two lines) blanked out, without diagnostics on the blanked lines. Lines
+/// near the error are tried, closest first; None when nothing parses.
+fn recover(path: &Path, text: &str, error: &Diag, loader: Loader) -> Option<Analysis> {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Main").to_string();
+    // Blank with spaces so every other token keeps its line and column.
+    let blanked = |from: usize, to: usize| -> String {
+        lines
+            .iter()
+            .enumerate()
+            .map(|(i, l)| if i + 1 >= from && i + 1 <= to { " ".repeat(l.chars().count()) } else { l.to_string() })
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    let last = error.line.min(lines.len()).max(1);
+    let mut candidates: Vec<(usize, usize)> = Vec::new();
+    for back in 0..40 {
+        let Some(line) = last.checked_sub(back).filter(|l| *l >= 1) else { break };
+        candidates.push((line, line));
+        if line > 1 {
+            candidates.push((line - 1, line));
+        }
+    }
+    for (from, to) in candidates {
+        if lines.get(from - 1).map(|l| l.trim().is_empty()).unwrap_or(true) && from == to {
+            continue;
+        }
+        let candidate = blanked(from, to);
+        if parse_text(&candidate, &stem).2.is_some() {
+            continue;
+        }
+        let mut a = analyze(path, &candidate, loader);
+        a.diags.retain(|d| d.line < from || d.line > to);
+        return Some(a);
+    }
+    None
+}
+
 pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Main").to_string();
     let (tokens, program, error) = parse_text(text, &stem);
@@ -169,15 +211,23 @@ pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
         index: None,
         diags: Vec::new(),
         linked: HashMap::new(),
+        inferred: HashMap::new(),
     };
     if let Some(d) = error {
+        // While typing, one broken line must not hide every other error:
+        // analyze the text without it and show both.
+        if let Some(mut recovered) = recover(path, text, &d, loader) {
+            recovered.diags.push(d);
+            recovered.diags.sort_by_key(|d| (d.line, d.col));
+            return recovered;
+        }
         analysis.diags.push(d);
     }
     let program = match program {
         Some(p) => p,
         None => return analysis,
     };
-    let index = build_index(path, &program, text);
+    let mut index = build_index(path, &program, text);
     analysis.diags.extend(annotations(text));
 
     for link in &index.links {
@@ -230,12 +280,31 @@ pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
         }
     }
 
-    let mut checker = Checker { a: &analysis, index: &index, diags: Vec::new(), scopes: Vec::new(), def: None };
+    // Overrides without their own doc comment show the base method's.
+    inherit_docs(&mut index, &analysis.linked);
+    let linked_snapshot = analysis.linked.clone();
+    for linked in analysis.linked.values_mut() {
+        inherit_docs(linked, &linked_snapshot);
+    }
+
+    let mut checker = Checker { a: &analysis, index: &index, diags: Vec::new(), scopes: Vec::new(), def: None, loops: 0, program: None };
     checker.check_program(&program);
     let diags = checker.diags;
-    let mut types = crate::types::TypeChecker::new(&analysis, &index);
-    types.check(&program);
-    let type_diags = types.diags;
+    let (type_diags, inferred) = {
+        let mut types = crate::types::TypeChecker::new(&analysis, &index);
+        types.check(&program);
+        (types.diags, types.inferred)
+    };
+    for (pos, canonical) in inferred {
+        analysis.inferred.insert(pos, written_type(&canonical, &index));
+    }
+    // `auto` globals: the index gets the inferred type too.
+    for s in index.symbols.iter_mut().filter(|s| s.kind == SymKind::Variable && s.ty.is_none()) {
+        if let Some(t) = analysis.inferred.get(&(s.pos.line, s.pos.col)) {
+            s.ty = Some(t.clone());
+            s.signature = s.signature.replacen("auto", t, 1);
+        }
+    }
     analysis.diags.extend(diags);
     analysis.diags.extend(type_diags);
     analysis.diags.sort_by_key(|d| (d.line, d.col));
@@ -262,7 +331,8 @@ pub fn member_in_chain<'a>(def: &'a Sym, index: &'a FileIndex, linked: &'a HashM
 
 /// The base def of `def`, with the file that declares it.
 pub fn base_of<'a>(def: &Sym, ctx: &'a FileIndex, linked: &'a HashMap<String, FileIndex>) -> Option<(&'a FileIndex, &'a Sym)> {
-    let base = def.ty.as_deref()?;
+    // `def Player:Pair<number, string>`: the base is `Pair`.
+    let base = def.ty.as_deref()?.split('<').next()?.trim();
     let (next, name) = match base.split_once('.') {
         Some((alias, n)) => {
             let link = ctx.links.iter().find(|l| l.alias == alias)?;
@@ -271,6 +341,67 @@ pub fn base_of<'a>(def: &Sym, ctx: &'a FileIndex, linked: &'a HashMap<String, Fi
         None => (ctx, base),
     };
     next.find(name).filter(|s| s.kind == SymKind::Def).map(|s| (next, s))
+}
+
+/// Every member of a def including inherited ones, own members first, with
+/// type parameters replaced by type arguments: `args` for the def's own
+/// (`Box<number>`), and the ones written in `def Player:Pair<number, string>`
+/// for each base. `convert` turns an argument written in a file into the form
+/// the caller wants (identity for display, canonical for the type checker).
+/// Each member comes with the index of the file that declares it.
+pub fn typed_members<'a>(
+    def: &'a Sym,
+    index: &'a FileIndex,
+    linked: &'a HashMap<String, FileIndex>,
+    args: &[String],
+    convert: &dyn Fn(&str, &FileIndex) -> String,
+) -> Vec<(Sym, &'a FileIndex)> {
+    let mut out: Vec<(Sym, &FileIndex)> = Vec::new();
+    let bind = |params: &[String], args: Vec<String>| -> Vec<(String, String)> {
+        if params.len() == args.len() {
+            params.iter().cloned().zip(args).collect()
+        } else {
+            Vec::new()
+        }
+    };
+    let apply = |t: &str, map: &[(String, String)]| -> String {
+        if map.is_empty() {
+            return t.to_string();
+        }
+        let (params, values): (Vec<String>, Vec<String>) = map.iter().cloned().unzip();
+        crate::types::substitute(t, &params, &values)
+    };
+    let mut map = bind(&def.params, args.to_vec());
+    let mut current = def;
+    let mut ctx = index;
+    for _ in 0..16 {
+        for c in &current.children {
+            if out.iter().any(|(o, _)| o.name == c.name) {
+                continue;
+            }
+            let mut m = c.clone();
+            if !map.is_empty() {
+                m.ty = m.ty.as_deref().map(|t| apply(t, &map));
+                m.params = m.params.iter().map(|t| apply(t, &map)).collect();
+                m.signature = apply(&m.signature, &map);
+            }
+            out.push((m, ctx));
+        }
+        let Some((next, base)) = base_of(current, ctx, linked) else { break };
+        // The arguments written after the base name, in the current file.
+        let written = crate::types::split_type(current.ty.as_deref().unwrap_or("")).1;
+        let base_args: Vec<String> = written.iter().map(|a| apply(&convert(a, ctx), &map)).collect();
+        map = bind(&base.params, base_args);
+        current = base;
+        ctx = next;
+    }
+    out
+}
+
+/// One member of `typed_members`, for display: the type is written as in
+/// the source (`number Pair.Key` for `def Player:Pair<number, string>`).
+pub fn typed_member(def: &Sym, index: &FileIndex, linked: &HashMap<String, FileIndex>, args: &[String], name: &str) -> Option<Sym> {
+    typed_members(def, index, linked, args, &|t, _| t.to_string()).into_iter().find(|(m, _)| m.name == name).map(|(m, _)| m)
 }
 
 /// Every member of a def including inherited ones, own members first.
@@ -293,6 +424,183 @@ pub fn all_members<'a>(def: &'a Sym, index: &'a FileIndex, linked: &'a HashMap<S
         }
     }
     out
+}
+
+/// Doc tags of the first method or field called `name` in the base chain
+/// of `def` that has a doc comment, with the def that declares it.
+fn inherited_docs(def: &Sym, ctx: &FileIndex, linked: &HashMap<String, FileIndex>, name: &str) -> Option<(String, Vec<(String, String)>)> {
+    let (mut ctx, mut current) = base_of(def, ctx, linked)?;
+    for _ in 0..16 {
+        if let Some(m) = current.children.iter().find(|c| c.name == name && !c.docs.is_empty()) {
+            return Some((current.name.clone(), m.docs.clone()));
+        }
+        let (next, base) = base_of(current, ctx, linked)?;
+        current = base;
+        ctx = next;
+    }
+    None
+}
+
+/// Copies doc comments from base defs onto overriding methods and fields
+/// that have none of their own.
+pub fn inherit_docs(index: &mut FileIndex, linked: &HashMap<String, FileIndex>) {
+    let mut updates = Vec::new();
+    for (di, def) in index.symbols.iter().enumerate() {
+        if def.kind != SymKind::Def || def.ty.is_none() {
+            continue;
+        }
+        for (ci, member) in def.children.iter().enumerate() {
+            if !member.docs.is_empty() || !matches!(member.kind, SymKind::Method | SymKind::Field) {
+                continue;
+            }
+            if let Some((owner, mut docs)) = inherited_docs(def, index, linked, &member.name) {
+                docs.retain(|(n, _)| n != "inherited");
+                docs.push(("inherited".into(), format!("{}.{}", owner, member.name)));
+                updates.push((di, ci, docs));
+            }
+        }
+    }
+    for (di, ci, docs) in updates {
+        index.symbols[di].children[ci].docs = docs;
+    }
+}
+
+/// A canonical type from the type checker (`Player@c:/x/a.clp`) written the
+/// way the file `index` would write it (`Player`, or `Alias.Player`).
+pub fn written_type(canonical: &str, index: &FileIndex) -> String {
+    let own = crate::types::path_key(&index.path);
+    let mut out = String::new();
+    let mut word = String::new();
+    let flush = |word: &mut String, out: &mut String| {
+        match word.split_once('@') {
+            Some((name, path)) if path == own => out.push_str(name),
+            Some((name, path)) => match index.links.iter().find(|l| !l.native && crate::types::path_key(&l.target) == path) {
+                Some(link) => out.push_str(&format!("{}.{}", link.alias, name)),
+                None => out.push_str(name),
+            },
+            None => out.push_str(word),
+        }
+        word.clear();
+    };
+    for c in canonical.chars() {
+        match c {
+            '<' | '>' => {
+                flush(&mut word, &mut out);
+                out.push(c);
+            }
+            ',' => {
+                flush(&mut word, &mut out);
+                out.push_str(", ");
+            }
+            _ => word.push(c),
+        }
+    }
+    flush(&mut word, &mut out);
+    out
+}
+
+/// `optional<Player>` -> `Player`; other types unchanged.
+pub fn strip_optional(ty: &str) -> String {
+    let (outer, args) = crate::types::split_type(ty.trim());
+    if outer == "optional" && args.len() == 1 {
+        args[0].clone()
+    } else {
+        ty.trim().to_string()
+    }
+}
+
+/// The def that a type written in the file `from` refers to, with the index
+/// of the file that declares it.
+pub fn def_in_context<'a>(analysis: &'a Analysis, ty: &str, from: &Path) -> Option<(&'a FileIndex, &'a Sym)> {
+    let main = analysis.index.as_ref()?;
+    let ctx: &FileIndex = if from.as_os_str().is_empty() || from == analysis.path {
+        main
+    } else {
+        analysis.linked.values().find(|l| l.path == from).unwrap_or(main)
+    };
+    // `optional<Player>`: members of Player.
+    let ty = strip_optional(ty);
+    let base = ty.split('<').next().unwrap_or(&ty).trim().to_string();
+    let base = base.as_str();
+    let lookup = |ctx: &'a FileIndex| -> Option<(&'a FileIndex, &'a Sym)> {
+        match base.split_once('.') {
+            Some((alias, name)) => {
+                let link = ctx.links.iter().find(|l| l.alias == alias)?;
+                let target = analysis.linked.values().find(|l| l.path == link.target)?;
+                target.find(name).filter(|s| s.kind == SymKind::Def).map(|s| (target, s))
+            }
+            None => ctx.find(base).filter(|s| s.kind == SymKind::Def).map(|s| (ctx, s)),
+        }
+    };
+    lookup(ctx).or_else(|| lookup(main))
+}
+
+/// Does running `stmts` always leave the enclosing block (for `guard`)?
+/// `return`, `break`, `continue`, or a call that never comes back.
+fn leaves(stmts: &[Stmt], program: &Program) -> bool {
+    ends(stmts, program, true, 0)
+}
+
+/// `report(...)`, or a function/method whose body always ends in one
+/// (like a `Fail(...)` helper): the call never comes back.
+fn ends(stmts: &[Stmt], program: &Program, jumps: bool, depth: usize) -> bool {
+    if depth > 8 {
+        return false;
+    }
+    match stmts.last().map(|s| &s.kind) {
+        Some(StmtKind::Return(_) | StmtKind::Break | StmtKind::Continue) => jumps,
+        Some(StmtKind::Expr(Expr { kind: ExprKind::Call(callee, _), .. })) => never_returns(callee, program, depth),
+        Some(StmtKind::Block(b)) => ends(b, program, jumps, depth),
+        Some(StmtKind::If(_, a, Some(b))) => ends(a, program, jumps, depth) && ends(b, program, jumps, depth),
+        Some(StmtKind::Try { body, handler, .. }) => ends(body, program, jumps, depth) && ends(handler, program, jumps, depth),
+        Some(StmtKind::Match(_, arms)) => {
+            arms.iter().any(|a| a.patterns.iter().any(|p| p.is_none())) && arms.iter().all(|a| ends(&a.body, program, jumps, depth))
+        }
+        _ => false,
+    }
+}
+
+fn never_returns(callee: &Expr, program: &Program, depth: usize) -> bool {
+    let name = match &callee.kind {
+        ExprKind::Ident(n) if n == "report" => return true,
+        ExprKind::Ident(n) => n,
+        ExprKind::Member(_, n) => n,
+        _ => return false,
+    };
+    let method = matches!(callee.kind, ExprKind::Member(..));
+    program.items.iter().any(|item| match item {
+        Item::Function { decl, .. } if !method && &decl.name == name => ends(&decl.body, program, false, depth + 1),
+        Item::Def { decl, .. } if method => decl.methods.iter().any(|m| &m.name == name && ends(&m.body, program, false, depth + 1)),
+        _ => false,
+    })
+}
+
+/// `def A:B` and `def B:A`: the chain of names when a def inherits from
+/// itself, through its bases.
+fn inheritance_loop(def: &Sym, index: &FileIndex, linked: &HashMap<String, FileIndex>) -> Option<String> {
+    let mut names = vec![def.name.clone()];
+    let mut current = def;
+    let mut ctx = index;
+    for _ in 0..32 {
+        let (next, base) = base_of(current, ctx, linked)?;
+        names.push(base.name.clone());
+        if base.name == def.name && next.path == index.path {
+            return Some(names.join(" -> "));
+        }
+        current = base;
+        ctx = next;
+    }
+    None
+}
+
+/// Hint for a call with the wrong number of arguments: the signature.
+pub fn arity_help(s: &Sym) -> String {
+    let signature = s.signature.lines().next().unwrap_or("");
+    if s.arity == Some(0) {
+        format!("call it without arguments: {}", signature)
+    } else {
+        format!("pass {} argument(s): {}", s.arity.unwrap_or(0), signature)
+    }
 }
 
 /// `<< TODO: ...` style notes inside comments, listed as information.
@@ -414,8 +722,28 @@ pub fn doc_tags(text: &str, line: usize) -> Vec<(String, String)> {
             }
             let name: String = chars[i + 1..j].iter().collect();
             let mut k = j;
-            while k < chars.len() && chars[k] != '"' && chars[k] != '!' {
+            while k < chars.len() && (chars[k] == ' ' || chars[k] == '\t') {
                 k += 1;
+            }
+            if k < chars.len() && chars[k] == '=' {
+                k += 1;
+                while k < chars.len() && (chars[k] == ' ' || chars[k] == '\t') {
+                    k += 1;
+                }
+            }
+            if k < chars.len() && chars[k] != '"' {
+                // `!desc Some text`: an unquoted value is the rest of the line.
+                let mut m = k;
+                while m < chars.len() && chars[m] != '\n' {
+                    m += 1;
+                }
+                let raw: String = chars[k..m].iter().collect();
+                let value = raw.trim_end().trim_end_matches("}>>").trim();
+                if !name.is_empty() && !value.is_empty() {
+                    tags.push((name, value.to_string()));
+                }
+                i = m;
+                continue;
             }
             if k < chars.len() && chars[k] == '"' {
                 let mut value = String::new();
@@ -511,14 +839,18 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                 sym.end_line = decl.end_line;
                 sym.params = decl.type_params.clone();
                 let generic = if decl.type_params.is_empty() { String::new() } else { format!("<{}>", decl.type_params.join(", ")) };
-                let mut lines = vec![format!("def {}{} {{", decl.name, generic)];
+                let base = decl.base.as_ref().map(|b| format!(":{}", b.render())).unwrap_or_default();
+                let mut lines = vec![format!("def {}{}{} {{", decl.name, generic, base)];
                 for f in &decl.fields {
-                    lines.push(format!("    {} {}", f.ty.render(), f.name));
+                    match &f.default {
+                        Some(d) => lines.push(format!("    {} {} = {}", f.ty.render(), f.name, render_expr(d))),
+                        None => lines.push(format!("    {} {}", f.ty.render(), f.name)),
+                    }
                     sym.children.push(leaf(
                         f.pos,
                         &f.name,
                         SymKind::Field,
-                        format!("{} {}.{}", f.ty.render(), decl.name, f.name),
+                        match &f.default { Some(d) => format!("{} {}.{} = {}", f.ty.render(), decl.name, f.name, render_expr(d)), None => format!("{} {}.{}", f.ty.render(), decl.name, f.name) },
                         true,
                         Some(f.ty.render()),
                     ));
@@ -550,9 +882,10 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                 symbols.push(leaf(*pos, name, SymKind::TypeAlias, format!("def {} = ...", name), *exported, None));
             }
             Item::Global { stmt, exported } => {
-                if let StmtKind::Var { name, ty, pos, .. } = &stmt.kind {
+                if let StmtKind::Var { name, ty, pos, init, .. } = &stmt.kind {
                     let ty_text = ty.as_ref().map(TypeName::render).unwrap_or_else(|| "auto".into());
-                    symbols.push(leaf(*pos, name, SymKind::Variable, format!("{} {}", ty_text, name), *exported, ty.as_ref().map(TypeName::render)));
+                    let signature = var_signature(&ty_text, name, init.as_ref());
+                    symbols.push(leaf(*pos, name, SymKind::Variable, signature, *exported, ty.as_ref().map(TypeName::render)));
                 }
             }
             Item::Stmt(_) => {}
@@ -589,6 +922,9 @@ struct Checker<'a> {
     diags: Vec<Diag>,
     scopes: Vec<HashMap<String, Option<String>>>,
     def: Option<&'a Sym>,
+    /// Loops around the statement being checked (for `break`/`continue`).
+    loops: usize,
+    program: Option<&'a Program>,
 }
 
 impl<'a> Checker<'a> {
@@ -635,6 +971,7 @@ impl<'a> Checker<'a> {
     }
 
     fn check_program(&mut self, program: &'a Program) {
+        self.program = Some(program);
         // Top-level names may be declared twice by mistake.
         let mut seen: HashMap<&str, usize> = HashMap::new();
         for s in &self.index.symbols {
@@ -649,6 +986,63 @@ impl<'a> Checker<'a> {
                 Item::Function { decl, .. } => self.check_function(decl, None),
                 Item::Def { decl, .. } => {
                     let def_sym = self.index.find(&decl.name);
+                    // `def Orphan:Missing`: the base must be a def.
+                    if let (Some(d), Some(written)) = (def_sym, decl.base.as_ref()) {
+                        let qualified_unknown_alias = written.base.split_once('.').map(|(a, _)| !self.a.linked.contains_key(a)).unwrap_or(false);
+                        let base_name = written.base.rsplit('.').next().unwrap_or(&written.base);
+                        let same_file = if written.base.contains('.') { None } else { self.index.find(base_name) };
+                        if let Some(other) = same_file.filter(|o| o.kind != SymKind::Def) {
+                            let col = self.column_of(decl.pos.line, base_name);
+                            self.diags.push(Diag {
+                                line: decl.pos.line,
+                                col,
+                                len: base_name.chars().count(),
+                                severity: Severity::Error,
+                                message: format!("'{}' is not a def, so {} cannot inherit from it", other.name, decl.name),
+                                help: Some("a def can only inherit from another def".into()),
+                            });
+                        } else if let Some(cycle) = inheritance_loop(d, self.index, &self.a.linked) {
+                            let col = self.column_of(decl.pos.line, base_name);
+                            self.diags.push(Diag {
+                                line: decl.pos.line,
+                                col,
+                                len: base_name.chars().count(),
+                                severity: Severity::Error,
+                                message: format!("def inheritance loops: {}", cycle),
+                                help: Some("one of these defs must not inherit from the others".into()),
+                            });
+                        } else if base_of(d, self.index, &self.a.linked).is_none() && !qualified_unknown_alias {
+                            let name = written.base.rsplit('.').next().unwrap_or(&written.base).to_string();
+                            let defs = self.index.symbols.iter().filter(|s| s.kind == SymKind::Def && s.name != decl.name).map(|s| s.name.as_str());
+                            let help = crate::diag::closest(&name, defs).map(|c| format!("did you mean '{}'?", c));
+                            let msg = format!("unknown base def '{}' for def {}", written.base, decl.name);
+                            let col = self.column_of(decl.pos.line, &name);
+                            self.diags.push(Diag { line: decl.pos.line, col, len: name.chars().count(), severity: Severity::Error, message: msg, help });
+                        }
+                    }
+                    // `def Player:Pair` where Pair is `def Pair<K, V>`: K and V stay open.
+                    if let (Some(d), Some(written)) = (def_sym, decl.base.as_ref()) {
+                        if let Some((_, base)) = base_of(d, self.index, &self.a.linked) {
+                            if !base.params.is_empty() && written.args.len() != base.params.len() {
+                                let name = written.base.rsplit('.').next().unwrap_or(&written.base).to_string();
+                                let col = self.column_of(decl.pos.line, &name);
+                                let example = format!("{}<{}>", written.base, vec!["number"; base.params.len()].join(", "));
+                                self.diags.push(Diag {
+                                    line: decl.pos.line,
+                                    col,
+                                    len: name.chars().count(),
+                                    severity: Severity::Warning,
+                                    message: format!(
+                                        "def {} has type parameters <{}>: without them, its members keep the types {}",
+                                        base.name,
+                                        base.params.join(", "),
+                                        base.params.join(", ")
+                                    ),
+                                    help: Some(format!("give the types, for example: def {}:{}", decl.name, example)),
+                                });
+                            }
+                        }
+                    }
                     for f in &decl.fields {
                         if let Some(d) = &f.default {
                             self.expr(d);
@@ -680,6 +1074,7 @@ impl<'a> Checker<'a> {
 
     fn check_function(&mut self, f: &'a FnDecl, def: Option<&'a Sym>) {
         let saved = self.def;
+        let saved_loops = std::mem::take(&mut self.loops);
         self.def = def;
         let mut scope = HashMap::new();
         for (name, ty) in f.params.iter().zip(&f.param_types) {
@@ -689,6 +1084,7 @@ impl<'a> Checker<'a> {
         self.block(&f.body);
         self.scopes.pop();
         self.def = saved;
+        self.loops = saved_loops;
     }
 
     fn block(&mut self, stmts: &'a [Stmt]) {
@@ -701,7 +1097,7 @@ impl<'a> Checker<'a> {
 
     fn stmt(&mut self, s: &'a Stmt) {
         match &s.kind {
-            StmtKind::Var { name, ty, init, pos } => {
+            StmtKind::Var { name, ty, init, pos, .. } => {
                 if let Some(e) = init {
                     self.expr(e);
                 }
@@ -724,10 +1120,14 @@ impl<'a> Checker<'a> {
             }
             StmtKind::While(c, b) => {
                 self.expr(c);
+                self.loops += 1;
                 self.block(b);
+                self.loops -= 1;
             }
             StmtKind::DoWhile(b, c) => {
+                self.loops += 1;
                 self.block(b);
+                self.loops -= 1;
                 self.expr(c);
             }
             StmtKind::ForIn { name, iterable, body, .. } => {
@@ -735,7 +1135,9 @@ impl<'a> Checker<'a> {
                 let mut scope = HashMap::new();
                 scope.insert(name.clone(), None);
                 self.scopes.push(scope);
+                self.loops += 1;
                 self.block(body);
+                self.loops -= 1;
                 self.scopes.pop();
             }
             StmtKind::Match(subject, arms) => {
@@ -750,6 +1152,14 @@ impl<'a> Checker<'a> {
             StmtKind::Guard(c, b) => {
                 self.expr(c);
                 self.block(b);
+                if !self.program.map(|p| leaves(b, p)).unwrap_or(true) {
+                    self.error_help(
+                        s.line,
+                        "guard",
+                        "the else block of 'guard' must leave: end it with return, break, continue or report(...)".into(),
+                        Some("for example: guard (value != null) else { return }".into()),
+                    );
+                }
             }
             StmtKind::Try { body, binding, handler } => {
                 self.block(body);
@@ -762,6 +1172,10 @@ impl<'a> Checker<'a> {
                 self.scopes.pop();
             }
             StmtKind::Return(Some(e)) => self.expr(e),
+            StmtKind::Break | StmtKind::Continue if self.loops == 0 => {
+                let word = if matches!(s.kind, StmtKind::Break) { "break" } else { "continue" };
+                self.error_help(s.line, word, format!("'{}' outside of a loop", word), Some("use it inside while, do or for".into()));
+            }
             StmtKind::Return(None) | StmtKind::Break | StmtKind::Continue => {}
         }
     }
@@ -888,6 +1302,33 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// `zed::Get()`: members of objects are reached with `.`, not `::`.
+    fn dot_help(&self, s: &Sym, member: &str) -> Option<String> {
+        let (def, ctx, args, owner) = match s.kind {
+            SymKind::Variable => {
+                let ty = strip_optional(s.ty.as_deref()?);
+                let (base, args) = crate::types::split_type(&ty);
+                let (ctx, def): (&FileIndex, &Sym) = match base.split_once('.') {
+                    Some((alias, name)) => {
+                        let l = self.a.linked.get(alias)?;
+                        (l, l.find(name)?)
+                    }
+                    None => (self.index, self.index.find(&base)?),
+                };
+                (def, ctx, args, s.name.clone())
+            }
+            SymKind::Def => (s, self.index, Vec::new(), format!("a {}", s.name)),
+            _ => return None,
+        };
+        let m = typed_member(def, ctx, &self.a.linked, &args, member)?;
+        let call = match (m.kind, m.arity) { (SymKind::Method, Some(0)) => "()", (SymKind::Method, _) => "(...)", _ => "" };
+        Some(if s.kind == SymKind::Def {
+            format!("'::' is only for enum members; '{}' belongs to each object: use '.' on {}, for example value.{}{}", member, owner, member, call)
+        } else {
+            format!("'::' is only for enum members; use '.': {}.{}{}", owner, member, call)
+        })
+    }
+
     /// Resolves an expression to the def it names, for `Type { ... }`.
     fn def_of(&mut self, e: &Expr) -> Option<&'a Sym> {
         match &e.kind {
@@ -957,7 +1398,8 @@ impl<'a> Checker<'a> {
                     }
                     Some(s) => {
                         let msg = format!("'::' needs an enum class, but '{}' is not one", s.name);
-                        self.error(e.line, &s.name.clone(), msg);
+                        let help = self.dot_help(s, variant);
+                        self.error_help(e.line, &s.name.clone(), msg, help);
                     }
                     None => self.expr(base),
                 }
@@ -985,7 +1427,7 @@ impl<'a> Checker<'a> {
                     if let Some(n) = s.arity {
                         if n != args.len() {
                             let msg = format!("{} expects {} argument(s), got {}", s.name, n, args.len());
-                            self.error(e.line, &s.name.clone(), msg);
+                            self.error_help(e.line, &s.name.clone(), msg, Some(arity_help(s)));
                         }
                     } else if s.kind == SymKind::Def {
                         let msg = format!("use '{} {{ Field = value }}' to create a {}", s.name, s.name);
@@ -1000,9 +1442,12 @@ impl<'a> Checker<'a> {
                 match self.def_of(type_path) {
                     Some(def) => {
                         for (name, _) in fields {
-                            if !all_members(def, self.index, &self.a.linked).iter().any(|c| c.kind == SymKind::Field && &c.name == name) {
+                            let members = all_members(def, self.index, &self.a.linked);
+                            if !members.iter().any(|c| c.kind == SymKind::Field && &c.name == name) {
                                 let msg = format!("def {} has no field '{}'", def.name, name);
-                                self.error(e.line, name, msg);
+                                let help = crate::diag::closest(name, members.iter().filter(|c| c.kind == SymKind::Field).map(|c| c.name.as_str()))
+                                    .map(|c| format!("did you mean '{}'?", c));
+                                self.error_help(e.line, name, msg, help);
                             }
                         }
                     }
@@ -1028,7 +1473,9 @@ impl<'a> Checker<'a> {
                     scope.insert(name.clone(), Some(ty.render()));
                 }
                 self.scopes.push(scope);
+                let saved_loops = std::mem::take(&mut self.loops);
                 self.block(&decl.body);
+                self.loops = saved_loops;
                 self.scopes.pop();
             }
             ExprKind::Typed(ty, inner) => {
@@ -1041,7 +1488,21 @@ impl<'a> Checker<'a> {
                 }
             }
             ExprKind::DictLit(entries) => {
+                let mut seen: Vec<String> = Vec::new();
                 for (k, v) in entries {
+                    let literal = match k {
+                        DictKey::Name(n) => Some(n.clone()),
+                        DictKey::Expr(Expr { kind: ExprKind::Str(t), .. }) => Some(t.to_string()),
+                        DictKey::Expr(Expr { kind: ExprKind::Int(i), .. }) => Some(i.to_string()),
+                        _ => None,
+                    };
+                    if let Some(key) = literal {
+                        if seen.contains(&key) {
+                            let msg = format!("duplicate dictionary key {}", key);
+                            self.error_help(e.line, &key, msg, Some("each key may appear once".into()));
+                        }
+                        seen.push(key);
+                    }
                     if let DictKey::Expr(k) = k {
                         self.expr(k);
                     }
@@ -1068,12 +1529,12 @@ pub fn locals_at(program: &Program, index: &FileIndex, line: usize) -> Vec<Sym> 
             _ => None,
         })
     });
-    let make = |name: &str, kind: SymKind, pos: Pos, ty: Option<String>| Sym {
+    let make = |name: &str, kind: SymKind, pos: Pos, ty: Option<String>, init: Option<&Expr>| Sym {
         name: name.to_string(),
         kind,
         pos,
         end_line: pos.line,
-        signature: format!("{} {}", ty.clone().unwrap_or_else(|| "auto".into()), name),
+        signature: var_signature(&ty.clone().unwrap_or_else(|| "auto".into()), name, init),
         docs: Vec::new(),
         exported: false,
         arity: None,
@@ -1085,21 +1546,21 @@ pub fn locals_at(program: &Program, index: &FileIndex, line: usize) -> Vec<Sym> 
     let stmts: &[Stmt] = match decl {
         Some(f) => {
             for (n, t) in f.params.iter().zip(&f.param_types) {
-                out.push(make(n, SymKind::Param, f.pos, Some(t.render())));
+                out.push(make(n, SymKind::Param, f.pos, Some(t.render()), None));
             }
             &f.body
         }
         None => &[],
     };
-    fn walk(stmts: &[Stmt], line: usize, out: &mut Vec<Sym>, make: &dyn Fn(&str, SymKind, Pos, Option<String>) -> Sym) {
+    fn walk(stmts: &[Stmt], line: usize, out: &mut Vec<Sym>, make: &dyn Fn(&str, SymKind, Pos, Option<String>, Option<&Expr>) -> Sym) {
         for s in stmts {
             if s.line > line {
                 break;
             }
             match &s.kind {
-                StmtKind::Var { name, ty, pos, .. } => out.push(make(name, SymKind::Local, *pos, ty.as_ref().map(TypeName::render))),
+                StmtKind::Var { name, ty, pos, init, .. } => out.push(make(name, SymKind::Local, *pos, ty.as_ref().map(TypeName::render), init.as_ref())),
                 StmtKind::ForIn { name, ty, body, pos, .. } => {
-                    out.push(make(name, SymKind::Local, *pos, ty.as_ref().map(TypeName::render)));
+                    out.push(make(name, SymKind::Local, *pos, ty.as_ref().map(TypeName::render), None));
                     walk(body, line, out, make);
                 }
                 StmtKind::Block(b) | StmtKind::While(_, b) | StmtKind::DoWhile(b, _) | StmtKind::Guard(_, b) => walk(b, line, out, make),
@@ -1117,7 +1578,7 @@ pub fn locals_at(program: &Program, index: &FileIndex, line: usize) -> Vec<Sym> 
                 StmtKind::Try { body, handler, binding } => {
                     walk(body, line, out, make);
                     if let Some(b) = binding {
-                        out.push(make(b, SymKind::Local, Pos { line: s.line, col: 1 }, Some("string".into())));
+                        out.push(make(b, SymKind::Local, Pos { line: s.line, col: 1 }, Some("string".into()), None));
                     }
                     walk(handler, line, out, make);
                 }
@@ -1138,6 +1599,205 @@ pub fn locals_at(program: &Program, index: &FileIndex, line: usize) -> Vec<Sym> 
     out
 }
 
+/// `Type name`, plus ` = Type { Field = value, ... }` when the variable is
+/// created from a def, so hovers show the values it starts with.
+pub fn var_signature(ty: &str, name: &str, init: Option<&Expr>) -> String {
+    let collection = ["auto", "array", "dictionary"].iter().any(|c| ty == *c || ty.starts_with(&format!("{}<", c)));
+    match init {
+        Some(e @ Expr { kind: ExprKind::New(..), .. }) => format!("{} {} = {}", ty, name, render_new(e, 0)),
+        // `Player p = { Name = "Ada" }`: the literal creates the declared def.
+        Some(e) if !collection => match crate::types::TypeChecker::literal_fields(e) {
+            Some(fields) => {
+                let fake = Expr { kind: ExprKind::New(Box::new(Expr { kind: ExprKind::Ident(String::new()), line: e.line }), fields), line: e.line };
+                format!("{} {} = {}", ty, name, render_new(&fake, 0).trim_start())
+            }
+            None => format!("{} {}", ty, name),
+        },
+        _ => format!("{} {}", ty, name),
+    }
+}
+
+/// `Type { Field = value }` laid out one field per line.
+fn render_new(e: &Expr, depth: usize) -> String {
+    let ExprKind::New(path, fields) = &e.kind else { return render_expr(e) };
+    if fields.is_empty() {
+        return format!("{} {{}}", render_expr(path));
+    }
+    let pad = "    ".repeat(depth + 1);
+    let mut out = format!("{} {{", render_expr(path));
+    for (i, (name, value)) in fields.iter().enumerate() {
+        let v = match &value.kind {
+            ExprKind::New(..) => render_new(value, depth + 1),
+            _ => render_expr(value),
+        };
+        out.push_str(&format!("\n{}{} = {}{}", pad, name, v, if i + 1 < fields.len() { "," } else { "" }));
+    }
+    out.push_str(&format!("\n{}}}", "    ".repeat(depth)));
+    out
+}
+
+/// Source-like text of an expression, for hovers.
+pub fn render_expr(e: &Expr) -> String {
+    let list = |items: &[Expr]| items.iter().map(render_expr).collect::<Vec<_>>().join(", ");
+    match &e.kind {
+        ExprKind::Int(i) => i.to_string(),
+        ExprKind::Float(f) => {
+            let t = f.to_string();
+            if t.contains('.') || t.contains('e') || t.contains("inf") || t.contains("NaN") { t } else { format!("{}.0", t) }
+        }
+        ExprKind::Str(s) => format!("\"{}\"", s.replace('\\', "\\\\").replace('"', "\\\"").replace('\n', "\\n")),
+        ExprKind::Bool(b) => b.to_string(),
+        ExprKind::Null => "null".into(),
+        ExprKind::Ident(n) => n.clone(),
+        ExprKind::This => "@this".into(),
+        ExprKind::Member(base, m) => match base.kind {
+            ExprKind::This => format!("@{}", m),
+            _ => format!("{}.{}", render_expr(base), m),
+        },
+        ExprKind::Scope(base, v) => format!("{}::{}", render_expr(base), v),
+        ExprKind::Index(a, b) => format!("{}[{}]", render_expr(a), render_expr(b)),
+        ExprKind::Call(f, args) => format!("{}({})", render_expr(f), list(args)),
+        ExprKind::Unary(op, a) => {
+            if op.chars().all(char::is_alphabetic) {
+                format!("{} {}", op, render_expr(a))
+            } else {
+                format!("{}{}", op, render_expr(a))
+            }
+        }
+        ExprKind::Postfix(op, a) => format!("{}{}", render_expr(a), op),
+        ExprKind::Binary(op, a, b) | ExprKind::Assign(op, a, b) => format!("{} {} {}", render_expr(a), op, render_expr(b)),
+        ExprKind::Ternary(a, b, c) => format!("{} ? {} : {}", render_expr(a), render_expr(b), render_expr(c)),
+        ExprKind::New(path, fields) => {
+            let inner: Vec<String> = fields.iter().map(|(n, v)| format!("{} = {}", n, render_expr(v))).collect();
+            if inner.is_empty() {
+                format!("{} {{}}", render_expr(path))
+            } else {
+                format!("{} {{ {} }}", render_expr(path), inner.join(", "))
+            }
+        }
+        ExprKind::ArrayLit(items) => format!("{{ {} }}", list(items)),
+        ExprKind::DictLit(entries) => {
+            let inner: Vec<String> = entries
+                .iter()
+                .map(|(k, v)| match k {
+                    DictKey::Name(n) => format!("{} = {}", n, render_expr(v)),
+                    DictKey::Expr(k) => format!("[{}] = {}", render_expr(k), render_expr(v)),
+                })
+                .collect();
+            format!("{{ {} }}", inner.join(", "))
+        }
+        ExprKind::TypedCollection(t, items) => format!("{}({})", t.render(), list(items)),
+        ExprKind::Typed(t, inner) => format!("({} {})", t.render(), render_expr(inner)),
+        ExprKind::Lambda(_) => "func (...) { ... }".into(),
+    }
+}
+
+/// Every expression in the program, outermost first.
+pub fn each_expr<'p>(program: &'p Program, f: &mut dyn FnMut(&'p Expr)) {
+    fn expr<'p>(e: &'p Expr, f: &mut dyn FnMut(&'p Expr)) {
+        f(e);
+        match &e.kind {
+            ExprKind::Member(a, _) | ExprKind::Scope(a, _) | ExprKind::Unary(_, a) | ExprKind::Postfix(_, a) | ExprKind::Typed(_, a) => expr(a, f),
+            ExprKind::Index(a, b) | ExprKind::Binary(_, a, b) | ExprKind::Assign(_, a, b) => {
+                expr(a, f);
+                expr(b, f);
+            }
+            ExprKind::Ternary(a, b, c) => {
+                expr(a, f);
+                expr(b, f);
+                expr(c, f);
+            }
+            ExprKind::Call(callee, args) => {
+                expr(callee, f);
+                args.iter().for_each(|a| expr(a, f));
+            }
+            ExprKind::New(path, fields) => {
+                expr(path, f);
+                fields.iter().for_each(|(_, v)| expr(v, f));
+            }
+            ExprKind::ArrayLit(items) | ExprKind::TypedCollection(_, items) => items.iter().for_each(|i| expr(i, f)),
+            ExprKind::DictLit(entries) => {
+                for (k, v) in entries {
+                    if let DictKey::Expr(k) = k {
+                        expr(k, f);
+                    }
+                    expr(v, f);
+                }
+            }
+            ExprKind::Lambda(decl) => stmts(&decl.body, f),
+            _ => {}
+        }
+    }
+    fn stmts<'p>(list: &'p [Stmt], f: &mut dyn FnMut(&'p Expr)) {
+        for s in list {
+            stmt(s, f);
+        }
+    }
+    fn stmt<'p>(s: &'p Stmt, f: &mut dyn FnMut(&'p Expr)) {
+        match &s.kind {
+            StmtKind::Var { init, .. } => {
+                if let Some(e) = init {
+                    expr(e, f);
+                }
+            }
+            StmtKind::Expr(e) | StmtKind::Return(Some(e)) => expr(e, f),
+            StmtKind::If(c, a, b) => {
+                expr(c, f);
+                stmts(a, f);
+                if let Some(b) = b {
+                    stmts(b, f);
+                }
+            }
+            StmtKind::While(c, b) | StmtKind::DoWhile(b, c) | StmtKind::Guard(c, b) => {
+                expr(c, f);
+                stmts(b, f);
+            }
+            StmtKind::ForIn { iterable, body, .. } => {
+                expr(iterable, f);
+                stmts(body, f);
+            }
+            StmtKind::Try { body, handler, .. } => {
+                stmts(body, f);
+                stmts(handler, f);
+            }
+            StmtKind::Block(b) => stmts(b, f),
+            StmtKind::Match(subject, arms) => {
+                expr(subject, f);
+                for arm in arms {
+                    arm.patterns.iter().flatten().for_each(|p| expr(p, f));
+                    stmts(&arm.body, f);
+                }
+            }
+            StmtKind::Return(None) | StmtKind::Break | StmtKind::Continue => {}
+        }
+    }
+    for item in &program.items {
+        match item {
+            Item::Function { decl, .. } => stmts(&decl.body, f),
+            Item::Def { decl, .. } => {
+                decl.fields.iter().filter_map(|fd| fd.default.as_ref()).for_each(|d| expr(d, f));
+                decl.methods.iter().for_each(|m| stmts(&m.body, f));
+            }
+            Item::Global { stmt: s, .. } | Item::Stmt(s) => stmt(s, f),
+            _ => {}
+        }
+    }
+}
+
+/// Locals visible at `line`, with the types of `auto` variables filled in
+/// from the type checker.
+pub fn locals(analysis: &Analysis, line: usize) -> Vec<Sym> {
+    let (Some(program), Some(index)) = (analysis.program.as_ref(), analysis.index.as_ref()) else { return Vec::new() };
+    let mut out = locals_at(program, index, line);
+    for l in out.iter_mut().filter(|l| l.ty.is_none()) {
+        if let Some(t) = analysis.inferred.get(&(l.pos.line, l.pos.col)) {
+            l.ty = Some(t.clone());
+            l.signature = l.signature.replacen("auto", t, 1);
+        }
+    }
+    out
+}
+
 /// The def a type name refers to, looking through linked modules.
 pub fn def_for_type<'a>(analysis: &'a Analysis, ty: &str) -> Option<&'a Sym> {
     let base = ty.split('<').next().unwrap_or(ty);
@@ -1147,10 +1807,211 @@ pub fn def_for_type<'a>(analysis: &'a Analysis, ty: &str) -> Option<&'a Sym> {
     }
 }
 
+/// The type written by the tokens that end at `end`: `Player`, `Geo.Vec2`,
+/// `Box<number>`, `optional<Player>`. Returns the text and its first token.
+fn type_before(toks: &[Token], end: usize) -> Option<(String, usize)> {
+    let is = |i: usize, s: &str| toks[i].kind == Tk::Sym && toks[i].text == s;
+    let mut i = end;
+    let mut args = String::new();
+    if is(i, ">") {
+        let mut depth = 0i32;
+        let mut j = i;
+        loop {
+            if is(j, ">") {
+                depth += 1;
+            } else if is(j, "<") {
+                depth -= 1;
+                if depth == 0 {
+                    break;
+                }
+            }
+            j = j.checked_sub(1)?;
+        }
+        for t in &toks[j + 1..i] {
+            if t.kind == Tk::Sym && t.text == "," {
+                args.push_str(", ");
+            } else {
+                args.push_str(&t.text);
+            }
+        }
+        args = format!("<{}>", args);
+        i = j.checked_sub(1)?;
+    }
+    if toks[i].kind != Tk::Ident {
+        return None;
+    }
+    let mut start = i;
+    let mut base = toks[i].text.clone();
+    if i >= 2 && is(i - 1, ".") && toks[i - 2].kind == Tk::Ident {
+        base = format!("{}.{}", toks[i - 2].text, base);
+        start = i - 2;
+    }
+    Some((format!("{}{}", base, args), start))
+}
+
+/// The def created by the `{` at token `open`, with the type arguments of
+/// the declared type: `Player { ... }`, `Box<number> { ... }`, and where the
+/// type comes from the declaration, `Player p = { ... }`, a field default
+/// `Bag Items = { ... }`, or a field set inside another one, `Pos = { ... }`.
+fn initializer_def(analysis: &Analysis, open: usize, depth: usize) -> Option<(&FileIndex, &Sym, Vec<String>)> {
+    if depth > 16 || open == 0 {
+        return None;
+    }
+    let toks = &analysis.tokens;
+    let is = |i: usize, s: &str| toks[i].kind == Tk::Sym && toks[i].text == s;
+    let prev = open - 1;
+    let (ty, from) = if is(prev, "=") {
+        let name_i = prev.checked_sub(1)?;
+        if toks[name_i].kind != Tk::Ident {
+            return None;
+        }
+        let declared = name_i
+            .checked_sub(1)
+            .filter(|&t| toks[t].line == toks[name_i].line && (toks[t].kind == Tk::Ident || is(t, ">")))
+            .and_then(|t| type_before(toks, t));
+        match declared {
+            Some((ty, _)) => (ty, analysis.path.clone()),
+            None => {
+                // `Pos = { X = 1 }` inside another initializer.
+                let field = initializer_field_at(analysis, name_i, depth + 1)?;
+                (field.ty.clone()?, field.path.clone())
+            }
+        }
+    } else {
+        // `Player { ... }` / `Geo.Vec2 { ... }` / `Box<number> { ... }`.
+        (type_before(toks, prev)?.0, analysis.path.clone())
+    };
+    let ty = strip_optional(&ty);
+    let (ctx, def) = def_in_context(analysis, &ty, &from)?;
+    Some((ctx, def, crate::types::split_type(&ty).1))
+}
+
+/// `Player { Name = "Ada" }` or `Player p = { Name = "Ada" }`: the field
+/// that the name before `=` at `token_index` sets, with the value it is given.
+fn initializer_field(analysis: &Analysis, token_index: usize) -> Option<Sym> {
+    initializer_field_at(analysis, token_index, 0)
+}
+
+fn initializer_field_at(analysis: &Analysis, token_index: usize, depth: usize) -> Option<Sym> {
+    let toks = &analysis.tokens;
+    let is = |i: usize, s: &str| toks[i].kind == Tk::Sym && toks[i].text == s;
+    if !(token_index + 1 < toks.len() && is(token_index + 1, "=")) {
+        return None;
+    }
+    // The unmatched `{` before the name.
+    let mut level = 0usize;
+    let mut open = None;
+    for j in (0..token_index).rev() {
+        if is(j, "}") || is(j, ")") || is(j, "]") {
+            level += 1;
+        } else if is(j, "{") || is(j, "(") || is(j, "[") {
+            if level == 0 {
+                if is(j, "{") {
+                    open = Some(j);
+                }
+                break;
+            }
+            level -= 1;
+        }
+    }
+    let open = open?;
+    // The name must start an entry: right after `{`, `,` or a line break.
+    let before = token_index - 1;
+    if !(before == open || is(before, ",") || toks[before].line < toks[token_index].line) {
+        return None;
+    }
+    let (ctx, def, args) = initializer_def(analysis, open, depth)?;
+    let name = toks[token_index].text.as_str();
+    let mut field = typed_member(def, ctx, &analysis.linked, &args, name).filter(|m| m.kind == SymKind::Field)?;
+    // The value given here, from the syntax tree.
+    if let Some(program) = analysis.program.as_ref() {
+        let line = toks[open].line;
+        let mut value = None;
+        each_expr(program, &mut |e| {
+            if value.is_some() || e.line != line {
+                return;
+            }
+            let found = match &e.kind {
+                ExprKind::New(_, fields) => fields.iter().find(|(n, _)| n == name).map(|(_, v)| v),
+                ExprKind::DictLit(entries) => entries.iter().find(|(k, _)| matches!(k, DictKey::Name(n) if n == name)).map(|(_, v)| v),
+                _ => None,
+            };
+            value = found.map(render_expr);
+        });
+        if let Some(v) = value {
+            field.docs.insert(0, ("value".into(), format!("`{}`", v)));
+        }
+    }
+    Some(field)
+}
+
+/// The type of the value that ends at token `end` (right before a `.`),
+/// with the file its type is written in: a variable or field, a call
+/// `x.Make()` (the return type) or an element `party[0]`.
+fn value_type(analysis: &Analysis, end: usize, depth: usize) -> Option<(String, PathBuf)> {
+    if depth > 16 {
+        return None;
+    }
+    let toks = &analysis.tokens;
+    let is = |i: usize, s: &str| toks[i].kind == Tk::Sym && toks[i].text == s;
+    let matching = |close: usize, open_s: &str, close_s: &str| -> Option<usize> {
+        let mut level = 0i32;
+        let mut j = close;
+        loop {
+            if is(j, close_s) {
+                level += 1;
+            } else if is(j, open_s) {
+                level -= 1;
+                if level == 0 {
+                    return Some(j);
+                }
+            }
+            j = j.checked_sub(1)?;
+        }
+    };
+    if toks[end].kind == Tk::Ident {
+        let s = resolve_at(analysis, end, depth)?;
+        if !matches!(s.kind, SymKind::Local | SymKind::Param | SymKind::Variable | SymKind::Field) {
+            return None;
+        }
+        return Some((s.ty?, s.path));
+    }
+    if is(end, ")") {
+        let open = matching(end, "(", ")")?;
+        let callee = open.checked_sub(1)?;
+        if toks[callee].kind != Tk::Ident {
+            return None;
+        }
+        let s = resolve_at(analysis, callee, depth)?;
+        if !matches!(s.kind, SymKind::Method | SymKind::Function) {
+            return None;
+        }
+        return Some((s.ty?, s.path));
+    }
+    if is(end, "]") {
+        let open = matching(end, "[", "]")?;
+        let (ty, from) = value_type(analysis, open.checked_sub(1)?, depth + 1)?;
+        let (base, args) = crate::types::split_type(&ty);
+        let element = match base.as_str() {
+            "array" => args.first()?.clone(),
+            "dictionary" => args.get(1)?.clone(),
+            _ => return None,
+        };
+        return Some((element, from));
+    }
+    None
+}
+
 /// Resolves the identifier token at `token_index` to its declaration.
 pub fn resolve(analysis: &Analysis, token_index: usize) -> Option<Sym> {
+    resolve_at(analysis, token_index, 0)
+}
+
+fn resolve_at(analysis: &Analysis, token_index: usize, depth: usize) -> Option<Sym> {
+    if depth > 16 {
+        return None;
+    }
     let index = analysis.index.as_ref()?;
-    let program = analysis.program.as_ref()?;
     let toks = &analysis.tokens;
     let tok = toks.get(token_index)?;
     if tok.kind != Tk::Ident {
@@ -1161,26 +2022,23 @@ pub fn resolve(analysis: &Analysis, token_index: usize) -> Option<Sym> {
     let word_at = |i: usize| if i < toks.len() && toks[i].kind == Tk::Ident { Some(toks[i].text.as_str()) } else { None };
     let line = tok.line;
     let (_, def) = index.enclosing(line);
+    let in_def = |name: &str| def.and_then(|d| typed_member(d, index, &analysis.linked, &[], name));
 
     if token_index >= 1 && sym_at(token_index - 1, "@") {
-        return def?.children.iter().find(|c| c.name == name).cloned();
+        return in_def(name);
     }
     if token_index >= 2 && sym_at(token_index - 1, ".") {
-        let owner = word_at(token_index - 2)?;
-        if owner == "this" && token_index >= 3 && sym_at(token_index - 3, "@") {
-            return def?.children.iter().find(|c| c.name == name).cloned();
+        if word_at(token_index - 2) == Some("this") && token_index >= 3 && sym_at(token_index - 3, "@") {
+            return in_def(name);
         }
-        let local = locals_at(program, index, line).into_iter().rev().find(|l| l.name == owner);
-        if local.is_none() {
-            if let Some(linked) = analysis.linked.get(owner) {
-                return linked.find(name).cloned();
-            }
+        if let Some(owner_sym) = resolve_at(analysis, token_index - 2, depth + 1).filter(|s| s.kind == SymKind::Module) {
+            return analysis.linked.get(&owner_sym.name)?.find(name).cloned();
         }
-        let ty = match local {
-            Some(l) => l.ty,
-            None => index.find(owner).and_then(|g| g.ty.clone()),
-        }?;
-        return def_for_type(analysis, &ty)?.children.iter().find(|c| c.name == name).cloned();
+        let (ty, from) = value_type(analysis, token_index - 2, depth + 1)?;
+        let ty = strip_optional(&ty);
+        let (ctx, d) = def_in_context(analysis, &ty, &from)?;
+        let args = crate::types::split_type(&ty).1;
+        return typed_member(d, ctx, &analysis.linked, &args, name);
     }
     if token_index >= 2 && sym_at(token_index - 1, "::") {
         let enum_name = word_at(token_index - 2)?;
@@ -1191,8 +2049,31 @@ pub fn resolve(analysis: &Analysis, token_index: usize) -> Option<Sym> {
         };
         return enum_sym.children.iter().find(|c| c.name == name).cloned();
     }
-    if let Some(l) = locals_at(program, index, line).into_iter().rev().find(|l| l.name == name) {
+    // `Player { Name = ... }`: the field being set.
+    if sym_at(token_index + 1, "=") {
+        if let Some(field) = initializer_field(analysis, token_index) {
+            return Some(field);
+        }
+    }
+    // The name of a field or method where it is declared.
+    for s in index.symbols.iter().filter(|s| s.kind == SymKind::Def) {
+        if let Some(c) = s.children.iter().find(|c| c.pos.line == line && c.pos.col == tok.column && c.name == name) {
+            return Some(c.clone());
+        }
+    }
+    if let Some(l) = locals(analysis, line).into_iter().rev().find(|l| l.name == name) {
         return Some(l);
+    }
+    // `T` inside `def Box<T>`.
+    if let Some(d) = def.filter(|d| d.params.iter().any(|p| p == name)) {
+        let mut s = d.clone();
+        s.name = name.to_string();
+        s.kind = SymKind::TypeAlias;
+        s.signature = format!("type parameter {} of def {}<{}>", name, d.name, d.params.join(", "));
+        s.docs = Vec::new();
+        s.children = Vec::new();
+        s.ty = None;
+        return Some(s);
     }
     if let Some(s) = index.find(name) {
         return Some(s.clone());
@@ -1225,4 +2106,370 @@ pub fn token_at(tokens: &[Token], line: usize, col: usize) -> Option<usize> {
                 .iter()
                 .position(|t| t.line == line && t.kind == Tk::Ident && col == t.column + width(t))
         })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const SOURCE: &str = r#"def Base {
+    string Name
+    number Health = 100
+
+    <<{
+        !name GetValue
+        !desc Aki cria uma breve descrição
+        !params Aki insere os parametros
+        !return Insere o return da função
+        !example Aki insere exemplo
+    }>>
+    number GetValue() {
+        return @Health
+    }
+}
+
+def Derived:Base {
+    number GetValue() {
+        return 2
+    }
+}
+
+def Player {
+    string Name
+    number Health
+    Base Pet
+}
+
+Player p = Player { Name = "Ada", Health = 50 }
+auto x = Player { Name = "Bob", Health = 10 }
+post(x.Name)
+auto d = Derived { Name = "Zed" }
+post(d.GetValue())
+post(d.Health)
+post(x.Pet.Health)
+
+void Run() {
+    auto y = Player { Name = "Cy" }
+    post(y.Health)
+}
+"#;
+
+    fn analyzed() -> Analysis {
+        let a = analyze(Path::new("C:/x/main.clp"), SOURCE, &|_: &Path| None);
+        let errors: Vec<String> = a.diags.iter().filter(|d| d.severity == Severity::Error).map(|d| format!("{}:{} {}", d.line, d.col, d.message)).collect();
+        assert!(errors.is_empty(), "unexpected errors: {:?}", errors);
+        a
+    }
+
+    fn line_of(needle: &str) -> usize {
+        SOURCE.lines().position(|l| l.contains(needle)).expect(needle) + 1
+    }
+
+    /// The `nth` token spelled `text` on the line containing `needle`.
+    fn token(a: &Analysis, needle: &str, text: &str, nth: usize) -> usize {
+        let line = line_of(needle);
+        a.tokens.iter().enumerate().filter(|(_, t)| t.line == line && t.text == text).nth(nth).map(|(i, _)| i).expect(text)
+    }
+
+    #[test]
+    fn auto_variable_member_resolves_to_field() {
+        let a = analyzed();
+        let s = resolve(&a, token(&a, "post(x.Name)", "Name", 0)).expect("x.Name");
+        assert_eq!(s.kind, SymKind::Field);
+        assert_eq!(s.pos.line, line_of("def Player") + 1);
+    }
+
+    #[test]
+    fn auto_local_in_function_and_chained_members() {
+        let a = analyzed();
+        let s = resolve(&a, token(&a, "post(y.Health)", "Health", 0)).expect("y.Health");
+        assert_eq!((s.kind, s.pos.line), (SymKind::Field, line_of("def Player") + 2));
+        let x = resolve(&a, token(&a, "post(x.Name)", "x", 0)).expect("x");
+        assert_eq!(x.ty.as_deref(), Some("Player"));
+        assert!(x.signature.starts_with("Player x = Player {"), "{}", x.signature);
+        // Inherited field through an auto variable.
+        let h = resolve(&a, token(&a, "post(d.Health)", "Health", 0)).expect("d.Health");
+        assert_eq!(h.pos.line, line_of("number Health = 100"));
+        // x.Pet.Health: the field's type is followed.
+        let ph = resolve(&a, token(&a, "post(x.Pet.Health)", "Health", 0)).expect("x.Pet.Health");
+        assert_eq!(ph.pos.line, line_of("number Health = 100"));
+    }
+
+    #[test]
+    fn initializer_field_names_resolve_with_values() {
+        let a = analyzed();
+        let s = resolve(&a, token(&a, "Player p = Player", "Name", 0)).expect("Name in initializer");
+        assert_eq!((s.kind, s.pos.line), (SymKind::Field, line_of("def Player") + 1));
+        assert!(s.docs.iter().any(|(n, v)| n == "value" && v == "`\"Ada\"`"), "{:?}", s.docs);
+        let h = resolve(&a, token(&a, "Player p = Player", "Health", 0)).expect("Health in initializer");
+        assert!(h.docs.iter().any(|(n, v)| n == "value" && v == "`50`"), "{:?}", h.docs);
+        // Inherited field set in a derived def's initializer.
+        let n = resolve(&a, token(&a, "auto d = Derived", "Name", 0)).expect("Name in Derived initializer");
+        assert_eq!(n.pos.line, line_of("string Name"));
+        let p = resolve(&a, token(&a, "Player p = Player", "p", 0)).expect("p");
+        assert!(p.signature.contains("Name = \"Ada\",") && p.signature.contains("Health = 50"), "{}", p.signature);
+    }
+
+    #[test]
+    fn override_inherits_doc_comment() {
+        let a = analyzed();
+        let s = resolve(&a, token(&a, "post(d.GetValue())", "GetValue", 0)).expect("d.GetValue");
+        assert_eq!(s.pos.line, line_of("def Derived") + 1);
+        let tag = |n: &str| s.docs.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone());
+        assert_eq!(tag("desc").as_deref(), Some("Aki cria uma breve descrição"));
+        assert_eq!(tag("return").as_deref(), Some("Insere o return da função"));
+        assert_eq!(tag("example").as_deref(), Some("Aki insere exemplo"));
+        assert_eq!(tag("inherited").as_deref(), Some("Base.GetValue"));
+        // Hover on the overriding declaration itself.
+        let decl = resolve(&a, token(&a, "def Derived", "Derived", 0) + 0).map(|s| s.kind);
+        assert_eq!(decl, Some(SymKind::Def));
+        let own = resolve(&a, a.tokens.iter().position(|t| t.line == line_of("def Derived") + 1 && t.text == "GetValue").unwrap()).unwrap();
+        assert_eq!(tag("desc"), own.docs.iter().find(|(k, _)| k == "desc").map(|(_, v)| v.clone()));
+    }
+
+    #[test]
+    fn quoted_doc_values_still_work() {
+        let text = "<<{\n    !desc = \"Quoted\"\n    !return \"Also quoted\"\n}>>\nnumber F() {\n    return 1\n}\n";
+        let tags = doc_tags(text, 5);
+        assert_eq!(tags, vec![("desc".to_string(), "Quoted".to_string()), ("return".to_string(), "Also quoted".to_string())]);
+        assert_eq!(doc_tags("<<{ !desc Inline text }>>\nnumber G() {\n}\n", 2), vec![("desc".to_string(), "Inline text".to_string())]);
+    }
+}
+
+#[cfg(test)]
+mod generic_base_tests {
+    use super::*;
+
+    const SOURCE: &str = r#"def Pair<K, V> {
+    K Key
+    V Value
+
+    V Get(K key) {
+        return @Value
+    }
+}
+
+def Player:Pair<number, string> {
+    string Name
+
+    void Show() {
+        post(@Key)
+    }
+}
+
+def Loose:Pair {
+    string Name
+}
+
+Player player = Player { Name = "Teste", Key = 100, Value = "Teste" }
+post(player.Key + 1)
+post(player.Get(1))
+"#;
+
+    fn token(a: &Analysis, line_needle: &str, text: &str) -> usize {
+        let line = SOURCE.lines().position(|l| l.contains(line_needle)).unwrap() + 1;
+        a.tokens.iter().position(|t| t.line == line && t.text == text).expect(text)
+    }
+
+    #[test]
+    fn generic_base_arguments_apply_to_inherited_members() {
+        let a = analyze(Path::new("C:/x/pair.clp"), SOURCE, &|_: &Path| None);
+        let errors: Vec<String> = a.diags.iter().filter(|d| d.severity == Severity::Error).map(|d| d.message.clone()).collect();
+        assert!(errors.is_empty(), "{:?}", errors);
+        // Only `def Loose:Pair` (no arguments) is warned about.
+        let warnings: Vec<&Diag> = a.diags.iter().filter(|d| d.severity == Severity::Warning).collect();
+        assert_eq!(warnings.len(), 1, "{:?}", warnings.iter().map(|d| &d.message).collect::<Vec<_>>());
+        assert_eq!(warnings[0].line, 18);
+
+        let key = resolve(&a, token(&a, "post(player.Key", "Key")).unwrap();
+        assert_eq!((key.ty.as_deref(), key.signature.as_str()), (Some("number"), "number Pair.Key"));
+        let get = resolve(&a, token(&a, "post(player.Get", "Get")).unwrap();
+        assert_eq!(get.signature, "string Pair.Get(number key)");
+        let init = resolve(&a, token(&a, "Player player =", "Value")).unwrap();
+        assert_eq!(init.signature, "string Pair.Value");
+        let inside = resolve(&a, token(&a, "post(@Key)", "Key")).unwrap();
+        assert_eq!(inside.ty.as_deref(), Some("number"));
+    }
+
+    #[test]
+    fn generic_base_arguments_are_type_checked() {
+        let bad = SOURCE.replace("Key = 100", "Key = \"oops\"");
+        let a = analyze(Path::new("C:/x/pair.clp"), &bad, &|_: &Path| None);
+        assert!(a.diags.iter().any(|d| d.severity == Severity::Error && d.message.contains("field 'Key'")), "{:?}", a.diags.iter().map(|d| &d.message).collect::<Vec<_>>());
+    }
+}
+
+#[cfg(test)]
+mod def_qa_tests {
+    use super::*;
+
+    fn diags(src: &str) -> Vec<(Severity, String, Option<String>)> {
+        analyze(Path::new("C:/x/qa.clp"), src, &|_: &Path| None).diags.into_iter().map(|d| (d.severity, d.message, d.help)).collect()
+    }
+
+    const DEFS: &str = "def Box<T> {\n    T Value\n}\ndef Pair<K, V> {\n    K Key\n    V Value\n}\ndef Player:Pair<number, string> {\n    string Name\n    number Health = 100\n}\n";
+
+    #[test]
+    fn target_typed_literals_create_the_declared_def() {
+        let ok = format!("{}Box<number> a = {{}}\nBox<string> b = {{ Value = \"x\" }}\nPlayer p = {{ Name = \"Ada\", Key = 1 }}\noptional<Player> q = {{ Name = \"Bo\" }}\npost(a.Value + 1)\npost(p.Key + 1)\n", DEFS);
+        let errors: Vec<_> = diags(&ok).into_iter().filter(|d| d.0 == Severity::Error).collect();
+        assert!(errors.is_empty(), "{:?}", errors);
+
+        let bad = format!("{}Box<number> a = {{ Value = \"x\" }}\nPlayer p = {{ Nmae = \"Ada\" }}\nPlayer q = {{ 1, 2 }}\n", DEFS);
+        let d = diags(&bad);
+        assert!(d.iter().any(|x| x.1 == "field 'Value': expected number, got string"), "{:?}", d);
+        assert!(d.iter().any(|x| x.1 == "def Player has no field 'Nmae'" && x.2.as_deref() == Some("did you mean 'Name'?")), "{:?}", d);
+        assert!(d.iter().any(|x| x.1 == "'q': expected Player, got array<number>"), "{:?}", d);
+    }
+
+    #[test]
+    fn def_mistakes_are_reported() {
+        let src = format!(
+            "{}def Loose:Pair {{\n    number X\n}}\ndef Orphan:Mising {{\n    number X\n}}\nPlayer p = {{}}\np.Name()\npost(p.Helth)\n",
+            DEFS
+        );
+        let d = diags(&src);
+        assert!(d.iter().any(|x| x.0 == Severity::Warning && x.1.starts_with("def Pair has type parameters <K, V>")), "{:?}", d);
+        assert!(d.iter().any(|x| x.1 == "unknown base def 'Mising' for def Orphan"), "{:?}", d);
+        assert!(d.iter().any(|x| x.1 == "'Name' is a field, not a method"), "{:?}", d);
+        assert!(d.iter().any(|x| x.1 == "Player has no member 'Helth'" && x.2.as_deref() == Some("did you mean 'Health'?")), "{:?}", d);
+    }
+
+    #[test]
+    fn def_hover_shows_base_and_defaults() {
+        let a = analyze(Path::new("C:/x/qa.clp"), DEFS, &|_: &Path| None);
+        let player = a.index.as_ref().unwrap().find("Player").unwrap();
+        assert!(player.signature.starts_with("def Player:Pair<number, string> {"), "{}", player.signature);
+        assert!(player.signature.contains("number Health = 100"), "{}", player.signature);
+        let health = player.children.iter().find(|c| c.name == "Health").unwrap();
+        assert_eq!(health.signature, "number Player.Health = 100");
+    }
+
+    #[test]
+    fn swapped_letters_count_as_one_edit() {
+        assert_eq!(crate::diag::distance("Nmae", "Name"), 1);
+        assert_eq!(crate::diag::closest("Nmae", ["Name", "Health"]), Some("Name".to_string()));
+    }
+}
+
+#[cfg(test)]
+mod scope_on_objects_tests {
+    use super::*;
+
+    #[test]
+    fn double_colon_on_an_object_suggests_a_dot() {
+        let src = "def Pair<K, V> {\n    K Key\n    V Value\n    V Get() {\n        return @Value\n    }\n}\ndef Hero:Pair<number, string> {\n    string Name\n}\nHero zed = { Name = \"Zed\", Key = 9 }\nzed::Get()\npost(zed::Name)\nvoid Run() {\n    Hero bo = {}\n    bo::Get()\n}\n";
+        let d: Vec<(String, Option<String>)> = analyze(Path::new("C:/x/s.clp"), src, &|_: &Path| None).diags.into_iter().map(|d| (d.message, d.help)).collect();
+        let has = |help: &str| d.iter().any(|(m, h)| m.starts_with("'::' needs an enum class") && h.as_deref() == Some(help));
+        assert!(has("'::' is only for enum members; use '.': zed.Get()"), "{:?}", d);
+        assert!(has("'::' is only for enum members; use '.': zed.Name"), "{:?}", d);
+        assert!(has("'::' is only for enum members; use '.': bo.Get()"), "{:?}", d);
+    }
+}
+
+#[cfg(test)]
+mod method_arity_tests {
+    use super::*;
+
+    #[test]
+    fn method_calls_on_objects_check_the_argument_count() {
+        let src = "def Pair<K, V> {\n    K Key\n    V Value\n    V Get(string IncrementeValue) {\n        return @Value\n    }\n}\ndef Player:Pair<number, string> {\n    string Name\n}\ndef Hero:Player {\n    number Level = 1\n}\nHero zed = { Name = \"Zed\" }\nzed.Get()\nzed.Get(\"a\", \"b\")\nzed.Get(\"ok\")\nvoid Run() {\n    Hero h = {}\n    h.Get()\n}\n";
+        let d: Vec<(usize, String, Option<String>)> =
+            analyze(Path::new("C:/x/m.clp"), src, &|_: &Path| None).diags.into_iter().filter(|d| d.severity == Severity::Error).map(|d| (d.line, d.message, d.help)).collect();
+        let at = |line: usize, msg: &str| d.iter().any(|(l, m, h)| *l == line && m == msg && h.as_deref() == Some("pass 1 argument(s): string Pair.Get(string IncrementeValue)"));
+        assert!(at(15, "Get expects 1 argument(s), got 0"), "{:?}", d);
+        assert!(at(16, "Get expects 1 argument(s), got 2"), "{:?}", d);
+        assert!(at(20, "Get expects 1 argument(s), got 0"), "{:?}", d);
+        assert!(!d.iter().any(|(l, _, _)| *l == 17), "{:?}", d);
+    }
+}
+
+#[cfg(test)]
+mod static_runtime_errors_tests {
+    use super::*;
+
+    fn messages(src: &str) -> Vec<(usize, String)> {
+        analyze(Path::new("C:/x/r.clp"), src, &|_: &Path| None)
+            .diags
+            .into_iter()
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| (d.line, d.message))
+            .collect()
+    }
+
+    #[test]
+    fn errors_that_used_to_appear_only_when_running() {
+        let src = "def Hero {\n    string Name\n    string Get() {\n        return @Name\n    }\n}\nenum class Kind {\n    A\n}\ndef Loop1:Loop2 {\n    number X\n}\ndef Loop2:Loop1 {\n    number Y\n}\ndef FromEnum:Kind {\n    number Z\n}\nconst number LIMIT = 3\nHero zed = { Name = \"Zed\" }\nstring text = \"abc\"\nvoid Cases() {\n    break\n    guard (true) else {\n        post(1)\n    }\n    LIMIT = 4\n    dictionary<string, number> dup = { a = 1, a = 2 }\n    auto m = zed.Get\n    5 = 3\n    auto n = 5\n    n()\n    post(len(5))\n    push(5, 1)\n    pop(text)\n    sort(text)\n    text[0] = \"z\"\n    post(n[0])\n    post(\"a\" .. 3)\n    post(n / 0)\n    post(len())\n    while (true) {\n        break\n    }\n    guard (true) else {\n        return\n    }\n}\n";
+        let m = messages(src);
+        let has = |line: usize, text: &str| m.iter().any(|(l, msg)| *l == line && msg.contains(text));
+        let expected = [
+            (10, "def inheritance loops: Loop1 -> Loop2 -> Loop1"),
+            (16, "'Kind' is not a def"),
+            (23, "'break' outside of a loop"),
+            (24, "the else block of 'guard' must leave"),
+            (27, "'LIMIT' is a const and cannot change"),
+            (28, "duplicate dictionary key a"),
+            (29, "method 'Get' must be called"),
+            (30, "the left side of '=' cannot be assigned to"),
+            (32, "'n' has type number: it is not a function"),
+            (33, "len() needs text, an array or a dictionary"),
+            (34, "push() needs an array"),
+            (35, "pop() needs an array"),
+            (36, "sort() needs an array"),
+            (37, "strings are immutable"),
+            (38, "cannot index number"),
+            (39, "'..' needs two whole numbers"),
+            (40, "division by zero"),
+            (41, "len expects 1 argument(s), got 0"),
+        ];
+        for (line, text) in expected {
+            assert!(has(line, text), "missing line {}: {}\n{:?}", line, text, m);
+        }
+        // The valid loop and guard at the end are fine.
+        assert!(!m.iter().any(|(l, _)| *l >= 42), "{:?}", m);
+    }
+
+    #[test]
+    fn a_syntax_error_does_not_hide_the_other_errors() {
+        let src = "def Hero {\n    string Name\n    string Get(string x) {\n        return x\n    }\n}\nHero zed = { Name = \"Zed\" }\nzed.Get()\nzed.Levl = 2\npost(zed.Name\n";
+        let m = messages(src);
+        assert!(m.iter().any(|(l, msg)| *l == 8 && msg.starts_with("Get expects 1 argument(s)")), "{:?}", m);
+        assert!(m.iter().any(|(l, msg)| *l == 9 && msg.contains("no member 'Levl'")), "{:?}", m);
+        assert!(m.iter().any(|(_, msg)| msg.contains("expected ')'")), "{:?}", m);
+    }
+}
+
+#[cfg(test)]
+mod guard_helper_tests {
+    use super::*;
+
+    #[test]
+    fn guard_accepts_helpers_that_always_report() {
+        let src = "def Gen {\n    void Fail(string m) {\n        report(m)\n    }\n    void Run(bool ok) {\n        guard (ok) else {\n            @Fail(\"no\")\n        }\n        guard (ok) else {\n            Stop()\n        }\n        guard (ok) else {\n            Soft()\n        }\n    }\n}\nvoid Stop() {\n    report(\"stop\")\n}\nvoid Soft() {\n    return\n}\n";
+        let d: Vec<usize> = analyze(Path::new("C:/x/g.clp"), src, &|_: &Path| None)
+            .diags
+            .into_iter()
+            .filter(|d| d.message.contains("guard"))
+            .map(|d| d.line)
+            .collect();
+        assert_eq!(d, vec![12], "only the guard that calls Soft() (which returns) is wrong");
+    }
+}
+
+#[cfg(test)]
+mod const_tests {
+    use super::*;
+
+    #[test]
+    fn consts_cannot_change_anywhere() {
+        let src = "const number LIMIT = 3\nLIMIT = 4\nLIMIT += 1\nvoid F() {\n    const number x = 1\n    x = 2\n    x++\n    number LIMIT = 9\n    LIMIT = 10\n    number y = 1\n    y = 2\n}\n";
+        let lines: Vec<usize> = analyze(Path::new("C:/x/c.clp"), src, &|_: &Path| None)
+            .diags
+            .into_iter()
+            .filter(|d| d.message.contains("is a const"))
+            .map(|d| d.line)
+            .collect();
+        // A local that hides the global const (line 8) can change.
+        assert_eq!(lines, vec![2, 3, 6, 7], "{:?}", lines);
+    }
 }

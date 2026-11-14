@@ -121,19 +121,263 @@ fn completion_kind(kind: SymKind) -> f64 {
     }
 }
 
+/// The def a chain from `initializer_at` creates, with type arguments:
+/// `[Player]`, `[Box<number>]`, `[Player, Pos]` (the type of field Pos).
+fn chain_def<'a>(a: &'a analysis::Analysis, chain: &[String]) -> Option<(&'a analysis::FileIndex, &'a Sym, Vec<String>)> {
+    let ty = analysis::strip_optional(chain.first()?);
+    let (mut ctx, mut def) = analysis::def_in_context(a, &ty, &a.path)?;
+    let mut args = crate::types::split_type(&ty).1;
+    for field in &chain[1..] {
+        let m = analysis::typed_member(def, ctx, &a.linked, &args, field)?;
+        let ty = analysis::strip_optional(m.ty.as_deref()?);
+        let (c, d) = analysis::def_in_context(a, &ty, &m.path)?;
+        ctx = c;
+        def = d;
+        args = crate::types::split_type(&ty).1;
+    }
+    Some((ctx, def, args))
+}
+
+/// The value before a `.` being typed, split into segments:
+/// `p.Bag.` -> [p, Bag], `@Bag.` -> [@Bag], `x.Make().` -> [x, Make()],
+/// `party[0].` -> [party[0]].
+fn member_chain(text: &str) -> Vec<String> {
+    let chars: Vec<char> = text.chars().collect();
+    let mut i = chars.len();
+    let mut depth = 0i32;
+    while i > 0 {
+        let c = chars[i - 1];
+        match c {
+            ')' | ']' => depth += 1,
+            '(' | '[' if depth > 0 => depth -= 1,
+            _ if depth > 0 => {}
+            c if c.is_alphanumeric() || c == '_' || c == '.' || c == '@' => {}
+            _ => break,
+        }
+        i -= 1;
+    }
+    let owner: String = chars[i..].iter().collect();
+    let mut segments = Vec::new();
+    let mut current = String::new();
+    let mut level = 0i32;
+    for c in owner.chars() {
+        match c {
+            '(' | '[' => level += 1,
+            ')' | ']' => level -= 1,
+            '.' if level == 0 => {
+                segments.push(std::mem::take(&mut current));
+                continue;
+            }
+            _ => {}
+        }
+        current.push(c);
+    }
+    if !current.is_empty() {
+        segments.push(current);
+    }
+    segments.retain(|s| !s.is_empty());
+    segments
+}
+
+/// Type of a value written as `member_chain` segments, with the file its
+/// type is written in.
+fn segments_type(a: &analysis::Analysis, line: usize, segments: &[String]) -> Option<(String, std::path::PathBuf)> {
+    let index = a.index.as_ref()?;
+    let (_, enclosing) = index.enclosing(line);
+    let name_of = |s: &str| s.split(['(', '[']).next().unwrap_or("").to_string();
+    let elements = |s: &str| s.matches('[').count();
+    let mut current: Option<(String, std::path::PathBuf)> = None;
+    for (i, seg) in segments.iter().enumerate() {
+        let name = name_of(seg);
+        let sym_ty: Option<(String, std::path::PathBuf)> = if i == 0 {
+            if name == "@this" {
+                enclosing.map(|d| (d.name.clone(), a.path.clone()))
+            } else if let Some(member) = name.strip_prefix('@') {
+                enclosing.and_then(|d| analysis::typed_member(d, index, &a.linked, &[], member)).and_then(|m| Some((m.ty?, m.path)))
+            } else {
+                analysis::locals(a, line)
+                    .into_iter()
+                    .rev()
+                    .find(|l| l.name == name)
+                    .and_then(|l| Some((l.ty?, l.path)))
+                    .or_else(|| index.find(&name).filter(|g| g.kind == SymKind::Variable || g.kind == SymKind::Function).and_then(|g| Some((g.ty.clone()?, g.path.clone()))))
+            }
+        } else {
+            let (ty, from) = current.clone()?;
+            let ty = analysis::strip_optional(&ty);
+            let (ctx, d) = analysis::def_in_context(a, &ty, &from)?;
+            let args = crate::types::split_type(&ty).1;
+            analysis::typed_member(d, ctx, &a.linked, &args, &name).and_then(|m| Some((m.ty?, m.path)))
+        };
+        let (mut ty, from) = sym_ty?;
+        for _ in 0..elements(seg) {
+            let (base, args) = crate::types::split_type(&ty);
+            ty = match base.as_str() {
+                "array" => args.first()?.clone(),
+                "dictionary" => args.get(1)?.clone(),
+                _ => return None,
+            };
+        }
+        current = Some((ty, from));
+    }
+    current
+}
+
+/// The type written at the end of `head`: `Player`, `Geo.Vec2`,
+/// `Box<number>`, `optional<Player>`.
+fn type_suffix(head: &str) -> Option<String> {
+    let chars: Vec<char> = head.trim_end().chars().collect();
+    let mut i = chars.len();
+    if i > 0 && chars[i - 1] == '>' {
+        let mut depth = 0;
+        loop {
+            i = i.checked_sub(1)?;
+            match chars[i] {
+                '>' => depth += 1,
+                '<' => {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let end = chars.len();
+    while i > 0 && (chars[i - 1].is_alphanumeric() || chars[i - 1] == '_' || chars[i - 1] == '.') {
+        i -= 1;
+    }
+    let text: String = chars[i..end].iter().collect();
+    let first = text.chars().next()?;
+    (first.is_alphabetic() || first == '_').then_some(text)
+}
+
+/// What a `{` that ends `head` creates: `[type]` for `Player {` and
+/// `Player p = {`, or the outer chain plus a field name for `Pos = {`
+/// inside another initializer (`[Player, Pos]`).
+fn initializer_chain(head: &str) -> Option<Vec<String>> {
+    let head = head.trim_end();
+    if let Some(rest) = head.strip_suffix('=') {
+        if rest.ends_with(['=', '!', '<', '>', '+', '-', '*', '/']) {
+            return None;
+        }
+        let rest = rest.trim_end();
+        let name_len = rest.chars().rev().take_while(|c| c.is_alphanumeric() || *c == '_').count();
+        if name_len == 0 {
+            return None;
+        }
+        let split = rest.char_indices().rev().nth(name_len - 1).map(|(i, _)| i)?;
+        let (before_name, name) = (&rest[..split], &rest[split..]);
+        let same_line = before_name.rsplit('\n').next().unwrap_or("");
+        if !same_line.trim().is_empty() {
+            if let Some(ty) = type_suffix(same_line) {
+                if ty != "auto" && !same_line.trim_end().ends_with([',', '{']) {
+                    return Some(vec![ty]);
+                }
+            }
+        }
+        // `Pos = {` inside another initializer.
+        let mut outer = initializer_at(before_name)?.0;
+        outer.push(name.to_string());
+        return Some(outer);
+    }
+    type_suffix(head).map(|t| vec![t])
+}
+
+/// When `prefix` (the text before the cursor, without the word being typed)
+/// ends where a field name goes in `Type { Field = value, ... }`, returns the
+/// written type and the fields already set.
+pub fn initializer_at(prefix: &str) -> Option<(Vec<String>, Vec<String>)> {
+    let chars: Vec<char> = prefix.chars().collect();
+    // Open brackets: (char, index, index of the last separator inside it).
+    let mut stack: Vec<(char, usize, usize)> = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        match c {
+            '"' | '`' => {
+                i += 1;
+                while i < chars.len() && chars[i] != c {
+                    if chars[i] == '\\' {
+                        i += 1;
+                    }
+                    i += 1;
+                }
+            }
+            '<' if chars.get(i + 1) == Some(&'<') => {
+                // `<<{ ... }>>` / `<<[ ... ]>>` blocks, else to the end of the line.
+                let close = match chars.get(i + 2) {
+                    Some('{') => Some("}>>"),
+                    Some('[') => Some("]>>"),
+                    _ => None,
+                };
+                let rest: String = chars[i..].iter().collect();
+                let skip = match close {
+                    Some(end) => rest.find(end).map(|p| rest[..p + end.len()].chars().count()),
+                    None => rest.find('\n').map(|p| rest[..p].chars().count()),
+                };
+                match skip {
+                    Some(n) => i += n.max(1) - 1,
+                    None => return None, // the cursor is inside a comment
+                }
+            }
+            '{' | '(' | '[' => stack.push((c, i, i)),
+            '}' | ')' | ']' => {
+                stack.pop();
+            }
+            ',' | '\n' => {
+                if let Some(top) = stack.last_mut() {
+                    top.2 = i;
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    let &(open, at, sep) = stack.last()?;
+    if open != '{' {
+        return None;
+    }
+    // Only whitespace since the last separator: a field name goes here.
+    if !chars[sep + 1..].iter().all(|c| c.is_whitespace()) {
+        return None;
+    }
+    let head: String = chars[..at].iter().collect();
+    let chain = initializer_chain(head.trim_end())?;
+    let body: String = chars[at + 1..].iter().collect();
+    let set = body
+        .split([',', '\n'])
+        .filter_map(|part| {
+            let part = part.trim_start();
+            let name: String = part.chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+            let after = part[name.len()..].trim_start();
+            (!name.is_empty() && after.starts_with('=') && !after.starts_with("==")).then_some(name)
+        })
+        .collect();
+    Some((chain, set))
+}
+
 pub fn hover_markdown(sym: &Sym) -> String {
     let mut out = format!("```clpp\n{}\n```", sym.signature);
     let mut tags: Vec<(String, String)> = sym.docs.iter().filter(|(n, _)| n != "name").cloned().collect();
     tags.sort_by_key(|(n, _)| match n.as_str() {
-        "deprecated" => 0,
-        "desc" => 1,
-        "params" => 2,
-        "return" => 3,
-        "example" => 4,
-        _ => 5,
+        "value" => 0,
+        "deprecated" => 1,
+        "desc" => 2,
+        "params" => 3,
+        "return" => 4,
+        "example" => 5,
+        "inherited" => 7,
+        _ => 6,
     });
     for (name, value) in tags {
+        if name == "inherited" {
+            out.push_str(&format!("\n\n_Documentation inherited from `{}`_", value));
+            continue;
+        }
         let label = match name.as_str() {
+            "value" => "**Value:** ".into(),
             "desc" => String::new(),
             "params" => "**Parameters:** ".into(),
             "return" => "**Returns:** ".into(),
@@ -207,16 +451,36 @@ impl Server {
                 self.good.borrow_mut().insert(key(&uri_to_path(uri)), a.clone());
             }
         }
+        let text = self.docs.get(&key(&uri_to_path(uri))).map(|(_, t)| t.clone()).unwrap_or_default();
+        // A diagnostic without a column underlines its whole line, so it is
+        // visible in the editor instead of a zero-width mark.
+        let place = |d: &analysis::Diag| -> (usize, usize, usize) {
+            if d.col > 0 && d.len > 0 {
+                return (d.line, d.col, d.len);
+            }
+            let line = text.split('\n').nth(d.line.saturating_sub(1)).unwrap_or("").trim_end_matches('\r');
+            let indent = line.chars().take_while(|c| c.is_whitespace()).count();
+            let len = line.trim().chars().count().max(1);
+            (d.line, indent + 1, len)
+        };
         let items = match analysis {
             Some(a) => a
                 .diags
                 .iter()
                 .map(|d| {
+                    let (line, col, len) = place(d);
                     Json::obj(vec![
-                        ("range", range(d.line, d.col, d.len)),
+                        ("range", range(line, col, len)),
                         ("severity", Json::num(d.severity as i32)),
                         ("source", Json::str("clpp")),
-                        ("message", Json::str(d.message.clone())),
+                        // The suggestion goes under the message, as in the terminal.
+                        (
+                            "message",
+                            Json::str(match &d.help {
+                                Some(h) => format!("{}\nhelp: {}", d.message, h),
+                                None => d.message.clone(),
+                            }),
+                        ),
                     ])
                 })
                 .collect(),
@@ -322,13 +586,38 @@ impl Server {
         let def = index.and_then(|i| i.enclosing(line).1);
 
         if before.ends_with('@') || before.ends_with("@this.") {
-            if let Some(d) = def {
-                items.extend(d.children.iter().map(item));
+            if let (Some(d), Some(i)) = (def, index) {
+                // Inherited members too, with the base's type arguments.
+                items.extend(analysis::typed_members(d, i, &a.linked, &[], &|t, _| t.to_string()).iter().map(|(m, _)| item(m)));
             }
             if before.ends_with('@') {
                 items.push(Json::obj(vec![("label", Json::str("this")), ("kind", Json::num(14))]));
             }
             return Json::Arr(items);
+        }
+        // `Player { N|`: the fields of the def that are not set yet.
+        let prefix: String = {
+            let earlier: Vec<&str> = text.split('\n').take(line - 1).collect();
+            let mut p = earlier.join("\n");
+            if line > 1 {
+                p.push('\n');
+            }
+            p.push_str(before);
+            p
+        };
+        if let Some((chain, set)) = initializer_at(&prefix) {
+            if let Some((ctx, d, args)) = chain_def(&a, &chain) {
+                for (f, _) in analysis::typed_members(d, ctx, &a.linked, &args, &|t, _| t.to_string()) {
+                    if f.kind == SymKind::Field && !set.contains(&f.name) {
+                        let mut entry = item(&f);
+                        if let Json::Obj(pairs) = &mut entry {
+                            pairs.push(("insertText".into(), Json::str(format!("{} = ", f.name))));
+                        }
+                        items.push(entry);
+                    }
+                }
+                return Json::Arr(items);
+            }
         }
         if let Some(owner_text) = before.strip_suffix("::") {
             let owner: Vec<&str> = owner_text.rsplit(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')).next().unwrap_or("").split('.').collect();
@@ -343,20 +632,18 @@ impl Server {
             return Json::Arr(items);
         }
         if let Some(owner_text) = before.strip_suffix('.') {
-            let owner = owner_text.rsplit(|c: char| !(c.is_alphanumeric() || c == '_')).next().unwrap_or("");
-            if let Some(linked) = a.linked.get(owner) {
-                items.extend(linked.symbols.iter().filter(|s| s.exported).map(item));
-                return Json::Arr(items);
+            let segments = member_chain(owner_text);
+            if let [only] = segments.as_slice() {
+                if let Some(linked) = a.linked.get(only.as_str()) {
+                    items.extend(linked.symbols.iter().filter(|s| s.exported).map(item));
+                    return Json::Arr(items);
+                }
             }
-            if let (Some(index), Some(program)) = (index, a.program.as_ref()) {
-                let ty = analysis::locals_at(program, index, line)
-                    .into_iter()
-                    .rev()
-                    .find(|l| l.name == owner)
-                    .and_then(|l| l.ty)
-                    .or_else(|| index.find(owner).and_then(|g| g.ty.clone()));
-                if let Some(d) = ty.and_then(|t| analysis::def_for_type(&a, &t)) {
-                    items.extend(d.children.iter().map(item));
+            if let Some((ty, from)) = segments_type(&a, line, &segments) {
+                let ty = analysis::strip_optional(&ty);
+                if let Some((ctx, d)) = analysis::def_in_context(&a, &ty, &from) {
+                    let args = crate::types::split_type(&ty).1;
+                    items.extend(analysis::typed_members(d, ctx, &a.linked, &args, &|t, _| t.to_string()).iter().map(|(m, _)| item(m)));
                 }
             }
             return Json::Arr(items);
@@ -375,12 +662,10 @@ impl Server {
         }
         if let Some(index) = index {
             items.extend(index.symbols.iter().map(item));
-            if let Some(program) = a.program.as_ref() {
-                let mut seen = std::collections::HashSet::new();
-                for l in analysis::locals_at(program, index, line).into_iter().rev() {
-                    if seen.insert(l.name.clone()) {
-                        items.push(item(&l));
-                    }
+            let mut seen = std::collections::HashSet::new();
+            for l in analysis::locals(&a, line).into_iter().rev() {
+                if seen.insert(l.name.clone()) {
+                    items.push(item(&l));
                 }
             }
         }
@@ -541,4 +826,52 @@ pub fn run() -> i32 {
         }
     }
     0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::initializer_at;
+
+    #[test]
+    fn field_positions_in_initializers() {
+        let names = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let at = |p: &str| initializer_at(p);
+        assert_eq!(at("auto player = Player {
+    "), Some((names(&["Player"]), names(&[]))));
+        assert_eq!(at("Player p = Player { Name = \"A, b\", "), Some((names(&["Player"]), names(&["Name"]))));
+        assert_eq!(at("x = Shapes.Shape {
+    Size = f(1, 2)
+    "), Some((names(&["Shapes.Shape"]), names(&["Size"]))));
+        // After `=` a value goes there, not a field name.
+        assert_eq!(at("Player p = Player { Name = "), None);
+        // Blocks and calls are not initializers.
+        assert_eq!(at("if (x) {
+    "), None);
+        assert_eq!(at("post("), None);
+        assert_eq!(at("auto p = Player { << note {
+    "), Some((names(&["Player"]), names(&[]))));
+        // The type comes from the declaration.
+        assert_eq!(at("Player p = {
+    "), Some((names(&["Player"]), names(&[]))));
+        assert_eq!(at("Box<number> count = { "), Some((names(&["Box<number>"]), names(&[]))));
+        assert_eq!(at("optional<Geo.Vec2> v = { X = 1, "), Some((names(&["optional<Geo.Vec2>"]), names(&["X"]))));
+        assert_eq!(at("    Inventory Bag = { "), Some((names(&["Inventory"]), names(&[]))));
+        // A field set inside another initializer.
+        assert_eq!(at("Player p = { Name = \"A\", Pos = { "), Some((names(&["Player", "Pos"]), names(&[]))));
+        assert_eq!(at("Player p = Player {
+    Pos = {
+        X = 1
+        "), Some((names(&["Player", "Pos"]), names(&["X"]))));
+        assert_eq!(at("auto p = { "), None);
+        assert_eq!(at("if (a == { "), None);
+    }
+
+    #[test]
+    fn member_chains() {
+        let v = |x: &[&str]| x.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        assert_eq!(super::member_chain("post(p.Bag"), v(&["p", "Bag"]));
+        assert_eq!(super::member_chain("    @Bag"), v(&["@Bag"]));
+        assert_eq!(super::member_chain("x = q.Make(1, f(2))"), v(&["q", "Make(1, f(2))"]));
+        assert_eq!(super::member_chain("post(party[i + 1]"), v(&["party[i + 1]"]));
+    }
 }

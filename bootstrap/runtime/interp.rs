@@ -325,6 +325,8 @@ pub struct Module {
     exports: RefCell<HashSet<String>>,
     /// Declared numeric types of globals (`u8 count`), enforced on assignment.
     types: RefCell<HashMap<String, String>>,
+    /// Globals declared with `const`.
+    consts: RefCell<HashSet<String>>,
 }
 
 struct Frame {
@@ -401,6 +403,7 @@ impl Interp {
             globals: RefCell::new(HashMap::new()),
             exports: RefCell::new(HashSet::new()),
             types: RefCell::new(HashMap::new()),
+            consts: RefCell::new(HashSet::new()),
         });
 
         self.loading.push(canonical.clone());
@@ -545,7 +548,10 @@ impl Interp {
         for item in &program.items {
             match item {
                 Item::Global { stmt, exported } => {
-                    if let StmtKind::Var { name, ty, init, .. } = &stmt.kind {
+                    if let StmtKind::Var { name, ty, init, is_const, .. } = &stmt.kind {
+                        if *is_const {
+                            module.consts.borrow_mut().insert(name.clone());
+                        }
                         let value = self
                             .init_value(&mut frame, ty.as_ref(), init.as_ref())
                             .map_err(|f| locate(f, file, stmt.line))?;
@@ -600,13 +606,20 @@ impl Interp {
 
     fn exec_inner(&mut self, frame: &mut Frame, stmt: &Stmt) -> R<()> {
         match &stmt.kind {
-            StmtKind::Var { name, ty, init, .. } => {
+            StmtKind::Var { name, ty, init, is_const, .. } => {
                 let value = self.init_value(frame, ty.as_ref(), init.as_ref())?;
                 let scope = frame.scopes.last_mut().unwrap();
                 if scope.contains_key(name) {
                     return fail(format!("'{}' is already declared in this scope", name));
                 }
                 scope.insert(name.clone(), value);
+                // A marker next to the name, so const-ness follows its scope.
+                let marker = const_marker(name);
+                if *is_const {
+                    scope.insert(marker, Value::Null);
+                } else {
+                    scope.remove(&marker);
+                }
                 match ty.as_ref().filter(|t| stdlib::is_numeric_type(&t.base)) {
                     Some(t) => frame.types.insert(name.clone(), t.base.clone()),
                     None => frame.types.remove(name),
@@ -756,6 +769,23 @@ impl Interp {
     /// Target typing: an empty `{}` becomes a dictionary when the declared
     /// type is `dictionary<...>`.
     fn eval_typed(&mut self, frame: &mut Frame, e: &Expr, ty: Option<&TypeName>) -> R<Value> {
+        // `Box<number> b = {}` / `Player p = { Name = "Ada" }`: a `{ }` literal
+        // creates the declared def.
+        if let (Some(t), Some(fields)) = (ty, crate::types::TypeChecker::literal_fields(e)) {
+            let t = if t.base == "optional" { t.args.first().unwrap_or(t) } else { t };
+            let path = match t.base.split_once('.') {
+                Some((alias, name)) => Expr {
+                    kind: ExprKind::Member(Box::new(Expr { kind: ExprKind::Ident(alias.to_string()), line: e.line }), name.to_string()),
+                    line: e.line,
+                },
+                None => Expr { kind: ExprKind::Ident(t.base.clone()), line: e.line },
+            };
+            let is_def = !matches!(t.base.as_str(), "array" | "dictionary" | "string" | "bool" | "number" | "float")
+                && matches!(self.eval(frame, &path), Ok(Value::Type(_)));
+            if is_def {
+                return self.eval(frame, &Expr { kind: ExprKind::New(Box::new(path), fields), line: e.line });
+            }
+        }
         if let (ExprKind::ArrayLit(items), Some(t)) = (&e.kind, ty) {
             if t.base == "dictionary" {
                 if items.is_empty() {
@@ -790,6 +820,13 @@ impl Interp {
     }
 
     fn assign_name(&self, frame: &mut Frame, name: &str, value: Value) -> R<()> {
+        let constant = match frame.scopes.iter().rev().find(|s| s.contains_key(name)) {
+            Some(scope) => scope.contains_key(&const_marker(name)),
+            None => frame.module.consts.borrow().contains(name),
+        };
+        if constant {
+            return fail(format!("'{}' is a const and cannot change", name));
+        }
         let in_scope = frame.scopes.iter().any(|s| s.contains_key(name));
         let declared = if in_scope { frame.types.get(name).cloned() } else { frame.module.types.borrow().get(name).cloned() };
         let value = match declared {
@@ -1363,6 +1400,7 @@ fn native_module(name: &str) -> Option<Rc<Module>> {
         globals: RefCell::new(HashMap::new()),
         exports: RefCell::new(HashSet::new()),
         types: RefCell::new(HashMap::new()),
+        consts: RefCell::new(HashSet::new()),
     };
     for (m, member, signature, _) in stdlib::members(key) {
         let value = if stdlib::is_constant(signature) {
@@ -1661,4 +1699,9 @@ fn binary(op: &str, l: &Value, r: &Value) -> R<Value> {
         },
         other => fail(format!("unknown operator '{}'", other)),
     }
+}
+
+/// Key stored in a scope next to a local declared with `const`.
+fn const_marker(name: &str) -> String {
+    format!("\0const:{}", name)
 }
