@@ -1,170 +1,131 @@
 # CL++ Roadmap
 
-This file lists everything CL++ needs to be a complete language, and how far each
-part has got. Status values: **done**, **partial**, **planned**.
+This file lists what CL++ has, what is still missing to be a complete language,
+and in which order to build it. Status values: **done**, **partial**, **planned**.
 
 The compiler is written in CL++. Semicolons are optional: a line break ends a
 statement, and `;` is still accepted.
 
-## Status (2026-11-13)
+## Status (2026-11-14)
 
-Done since the first roadmap: the self-hosted parser reads all compiler sources
-(`tests/selfhost`); bytecode codegen in CL++ (`src/codegen`) and the register VM
-`clpp-vm` with golden tests (interpreter output == compiled output); language server
-(diagnostics with suggestions, hover with doc comments, definition, outline, completion,
-formatting); VS Code extension with icons; `clpp-boot fmt`; readable error reports;
-`@clpp.math`, `@clpp.text`, `@clpp.table`, `@clpp.fs`; sized numbers including `f16`;
-`(Type value)`; `TODO`/`FIXME` annotations.
+CL++ runs real programs and compiles itself:
 
-Self-hosting reached: `clpp-boot bootstrap` compiles the compiler with itself and the
-stage 1, 2 and 3 bytecode files are identical; `link` between files is compiled.
+- **Self-hosting:** `clpp-boot bootstrap` compiles the compiler with itself; the
+  stage 1, 2 and 3 bytecode files are byte for byte identical.
+- **Two runtimes that agree:** the `clpp-boot` interpreter and the `clpp-vm`
+  register VM. `clpp-boot golden` runs every golden test on both and compares
+  the output.
+- **Static type checker** (gradual: an unknown type never causes an error) in
+  `clpp-boot check`, in `clpp-boot build` and in the editor while typing.
+- **VS Code extension** with a language server, bundled in a self-contained `.vsix`.
+- **CI** runs every suite on Linux and Windows; a tutorial site with 62 lessons
+  runs every example.
 
-Static type checker added (gradual: unknown types never raise errors) in `clpp-boot check`
-and the editor; `tests/typecheck/*.fail.clp` pin the expected errors. CI runs every suite on
-Linux and Windows (`.github/workflows/ci.yml`).
-
-`match` (with enum exhaustiveness checks) and lambdas `func (T x) -> R { }` (captures by
-value) work in the interpreter, the self-hosted compiler and the VM.
-
-Generics (`def Box<T>`, `template<typename T>`, `Box<number> { }`) and `optional<T>` with
-null narrowing (`if (x != null)`, `guard (x != null)`) are checked by the type checker.
-
-Template strings `` `Hello ${name}` `` work everywhere. `clpp-boot build` type checks before
-compiling (the checker itself is still in Rust, not in CL++).
-
-Inheritance `def Mage:Entity` (overriding, base defaults, polymorphism, bases in other
-files), `@clpp.time` and `@clpp.json`, and a self-contained `.vsix` that bundles clpp-boot,
-clpp-vm and the compiler (`python editors/vscode/package.py`).
-
-Still open, in order: type checking inside the self-hosted compiler, generics, `match`, lambdas, buffers, concurrency,
-package manager, debugger.
-
-## 0. Bootstrap (critical path)
-
-A compiler written in CL++ needs something that already runs CL++ before it can
-compile itself. `clpp-boot` is that stage 0.
-
-| Item | Status | Notes |
-| --- | --- | --- |
-| Bootstrap host that runs `src/**/*.clp` | done | `clpp-boot`, a tree-walking interpreter in Rust (`bootstrap/runtime/`). No type checking. |
-| Run `tests/**/*.clp` from one command | done | `clpp-boot test tests`. |
-| Stage 2: the self-hosted compiler compiles itself | done | `clpp-boot bootstrap`: stages 1, 2 and 3 are byte for byte identical. |
+Before a 1.0, the decisions that change how programs behave matter most, because
+they get more expensive once other people write code in CL++: the memory model,
+interfaces, typed errors and enforced visibility. See [Suggested order](#suggested-order).
 
 ## 1. Core language
 
 | Item | Status | Notes |
 | --- | --- | --- |
-| `!as Name` module directive | done | Lexer + parser. |
-| `!style` naming directives | done | Checker emits warnings. |
-| `link "./file.clp" as Alias` | partial | Parsed. Module resolution and cross-file checking are not written yet. |
-| Line comments `<<` and block comments `<<[ ... ]>>` | done | Lexer. |
-| Doc comments `<<{ !tag = "..." }>>` | done | Lexer + parser attach tags to the next declaration. LSP hover will read them. |
-| `@Name` shorthand for `@this.Name` | done | Parser + `clpp-boot`. |
-| Optional `;` | done | Line break ends a statement. |
-| `number`, `float`, `string`, `bool`, `void` | partial | Parsed as type names; nothing checks them yet. |
-| Sized numbers `i8 i16 i32 i64 u8 u16 u32 u64 f32 f64` | planned | See section 9. |
-| `array<T>`, `dictionary<K, V>`, `{ ... }` literals, empty `{}` | partial | Parser picks array vs dictionary from the declared type. Real type inference is checker work. |
-| Structural types `def X = A & { F: T }`, `typeof(...)` | done | Parser + duplicate checks. |
-| Nominal types `def X { fields; methods }` | planned | The compiler itself depends on this. |
-| `enum class` | planned | The compiler itself depends on this. |
-| `if` / `else if` / `else`, `while`, `do ... while` | done | Parser. |
-| `for (T item in values)`, `break`, `continue` | done | Parser. |
-| `guard (cond) else { }` | done | Parser. |
-| `try` / `catch` | done | Parser. The compiler's own tests use it. |
-| `match` with exhaustiveness | done | See section 10. |
-| `const`, `auto`, `export` | done | Parser. |
-| Functions with typed parameters and return type | done | Parser. |
-| Lambdas `func (T x) -> R { }` | done | |
-| Ternary `?:`, compound assignment, `@this`, `::`, `Type { Field = v }` | done | Parser. |
-| Top-level statements run in order (no `main`) | planned | Runtime behaviour. |
+| `!as Name` module directive, `!style` naming rules | done | |
+| `link "./file.clp" as Alias`, `link @clpp.math` | done | Cross-file checking, `export`, circular links reported. |
+| Comments `<<`, `<<[ ]>>`, doc comments `<<{ !tag value }>>` | done | Values may be quoted or not. `TODO`/`FIXME` are listed as notes. |
+| Optional `;` | done | |
+| `number`, `float`, `string`, `bool`, `void` | done | Checked. |
+| Sized numbers `i8`…`u64`, `f16`, `f32`, `f64`, `(Type value)` | done | A literal that does not fit is an error. |
+| `array<T>`, `dictionary<K, V>`, `{ }` literals | done | `{}` follows the declared type. |
+| `def` with fields, defaults and methods, `@Name`, `@this` | done | |
+| Creation `Type { Field = v }` and `Type x = { Field = v }` | done | `{ }` creates the declared def, also for field defaults and nested fields. |
+| Inheritance `def Mage:Entity`, overriding, polymorphism | done | Bases in other files and with type arguments (`def P:Pair<number, string>`); loops and non-def bases are errors. |
+| Generics `def Box<T>`, `template<typename T>` | done | No bounds/constraints yet. |
+| `enum class`, `match` with exhaustiveness | done | Enums carry no data. |
+| `optional<T>` with null narrowing | done | `if (x != null)`, `guard (x != null)`. |
+| Lambdas `func (T x) -> R { }` | done | Capture by value. |
+| Template strings `` `Hello ${name}` `` | done | |
+| `if`, `while`, `do`, `for in`, `break`, `continue`, `guard`, `try`/`catch` | done | `break` outside a loop and a `guard` that does not leave are errors. |
+| `const`, `auto`, `export` | done | `const` cannot be assigned again (checker and interpreter). |
+| Structural types `def X = A & { F: T }`, `typeof(...)` | partial | Parsed and checked for duplicates; not used by the type checker. |
+| `public` / `private` | partial | Parsed, not enforced. |
+| Interfaces / contracts | planned | Structural (like Go/TypeScript) fits the existing `&` types. |
+| Enums with data / tagged unions | planned | `def Shape = Circle \| Square` + `match`. |
+| Typed errors | planned | Errors carry only a string today. `Result<T, E>` + `?`, or error defs for `catch`. |
+| Iterator protocol | planned | `for in` works on arrays, dictionaries, strings and ranges only. |
+| `defer` / cleanup | planned | |
+| Concurrency | planned | Tasks + channels suit game logic. |
+| Operator overloading, attributes, macros/comptime, FFI | planned | Proposals in section 6. |
 
-## 2. Self-hosted compiler pipeline
+## 2. Compiler and runtimes
 
-| Stage | Status | Notes |
+| Item | Status | Notes |
 | --- | --- | --- |
-| A. Lexer (index-based, line/column, escapes, comments) | done | `src/lexer/`. |
-| B. Parser (recursive descent + Pratt) and AST | partial | `src/parser/`, `src/ast/`. Missing: nominal `def`, `enum class`, `match`, lambdas, generic object construction. |
-| C. Type checker + symbol tables | partial | Only naming rules and duplicate type checks so far. Needs nested scopes, type compatibility, `{}` target typing, and cross-module contracts. |
-| D. Codegen to register-VM bytecode | planned | Includes register allocation for locals and globals. |
+| Self-hosted lexer and parser (`src/lexer`, `src/parser`) | done | Parse every compiler and test source (`tests/selfhost`). |
+| Self-hosted codegen to register bytecode (`src/codegen`) | done | |
+| `clpp-vm` register VM | done | Inline caches for fields; typed field stores. |
+| Type checker | partial | Complete in Rust (`bootstrap/runtime/types.rs`, `analysis.rs`). The CL++ checker (`src/checker`) only has naming and duplicate type rules. |
+| Error-tolerant analysis | partial | After a syntax error the line is skipped and the rest is still checked. The parser itself stops at the first error. |
+| Memory model | planned | Both runtimes use reference counting and leak cycles. Decide: tracing GC, refcount + cycle collector, or arenas. |
+| Performance | partial | Register VM done. Next: computed-goto dispatch, typed opcodes, contiguous `array<T>`. LLVM is a long-term option. |
+| REPL | planned | `clpp-vm --repl`. |
 
-## 3. Runtime and VM (`clpp-vm`)
+## 3. Tooling
 
-| Item | Status |
+| Command | Status |
 | --- | --- |
-| `clpp-vm file.clp [args...]` and `args()` | planned |
-| Register-based bytecode dispatch, call frames | planned |
-| REPL: `clpp-vm --repl` | planned |
-| Built-ins: `post`, `warn`, `report`, `len`, `push`, ... | planned |
+| `clpp-boot <file.clp>` run, `clpp-boot test <dir>` | done |
+| `clpp-boot check`, `clpp-boot build [--run]` | done |
+| `clpp-boot fmt` (one canonical style) | done |
+| `clpp-boot golden`, `clpp-boot bootstrap` | done |
+| `clpp-boot lsp` | done |
+| Benchmarks (`benchmarks/run.py`) | done |
+| Project build (`clpp build` over a folder), incremental cache | planned |
+| Package manager (`clpp.toml`, lockfile, git dependencies) | planned |
+| Test framework: `assert`, per-function discovery, failure diffs | planned |
+| Doc generator from `<<{ }>>` | planned |
+| Debugger (line tables + Debug Adapter Protocol), profiler | planned |
+| Online playground (VM in WebAssembly) | planned |
 
-Performance work, in order: register VM, then computed-goto dispatch, then inline
-caches for member and global lookups, then typed opcodes (`ADD_I32`, `ADD_F32`),
-then contiguous `array<T>` storage. An LLVM backend for native code is a long-term
-option, not a near-term goal.
+## 4. Editor (VS Code + language server)
 
-## 4. Language server (`clpp-vm --lsp`)
+| Feature | Status | Notes |
+| --- | --- | --- |
+| Syntax highlighting (TextMate) and snippets | done | |
+| Diagnostics while typing, with help lines | done | Includes errors that used to appear only at run time (argument counts, built-in misuse, `const`, `break`, `guard`, ...). |
+| Hover with types, values and doc comments | done | Overrides show the base method's doc comment. |
+| Go to definition | done | Members, inherited members, member chains, initializer fields, other files. |
+| Completion | done | Members (with type arguments applied), fields left to set in `{ }`, enum members. |
+| Document symbols (outline), format document | done | |
+| Color swatches and picker | done | `#hex`, `rgb()`, `rgba()`, `hsl()`, `hsla()`. |
+| Run file / run tests from the editor | done | |
+| Find references, rename symbol | planned | |
+| Signature help | planned | |
+| Inlay hints (inferred `auto` types) | planned | Types are already inferred for hover. |
+| Code actions / quick fixes | planned | The "did you mean" help lines are a ready source. |
+| Debugging in the editor (DAP) | planned | Needs the debugger. |
+| Tree-sitter grammar (Neovim, Zed, GitHub) | planned | |
 
-| Item | Status |
+## 5. Standard library
+
+| Area | Status |
 | --- | --- |
-| JSON-RPC over stdio | planned |
-| `publishDiagnostics` | planned |
-| Completion driven by the expected type | planned |
-| Hover with types and signatures | planned |
-| Index of symbols across `link`ed modules | planned |
+| Built-ins: `post`, `warn`, `report`, `len`, `push`, `pop`, `insert`, `remove`, `find`, `sort`, `args` | done |
+| `@clpp.text`: split, trim, replace, contains, format, upper/lower, char codes, padding | done |
+| `@clpp.math`: roots, rounding, trigonometry, random, ... | done |
+| `@clpp.table`, `@clpp.fs` (exists, read, write), `@clpp.time`, `@clpp.json` | done |
+| Collections: set, queue, stack, sorted map | planned |
+| Paths, environment, exit codes, processes | planned |
+| Regular expressions | planned |
+| Networking / HTTP | planned |
 
-## 5. VS Code extension
-
-| Item | Status |
-| --- | --- |
-| Self-contained `.vsix` with the VM bundled (Windows x64 first) | planned |
-| TextMate grammar (`!as`, `<<`, `<<[ ]>>`, keywords) | planned |
-| `clpp.serverPath` setting | planned |
-
-## 6. Tooling
-
-`clpp build`, `clpp watch`, `clpp fmt <file>`, `clpp manifest` are all planned.
-An incremental build cache keyed by a content hash of each file and its `link`
-dependencies is also planned.
-
-## 7. Tests
-
-| Suite | Status |
-| --- | --- |
-| Lexer unit tests | passing under `clpp-boot` |
-| Parser/AST tests | passing under `clpp-boot` |
-| Checker regression tests (programs that must fail) | partial |
-| Golden end-to-end tests (compile, run, compare output) | planned |
-
-## 8. Documentation
-
-English reference pages live in [`docs/`](docs/). Every page follows the same
-layout: syntax in one line, a complete runnable example, the expected output, then
-common mistakes. Aim for about 80% examples and 20% explanation.
-
-## 9. Sized numeric types (proposal)
-
-| Type | Range |
-| --- | --- |
-| `i8` / `i16` / `i32` / `i64` | -2^(n-1) .. 2^(n-1)-1 |
-| `u8` / `u16` / `u32` / `u64` | 0 .. 2^n-1 |
-| `f32` / `f64` | IEEE 754 single / double |
-
-Rules:
-
-- `number` stays as the name for `i64`, and `float` as the name for `f64`.
-- If a literal does not fit its declared type, the compiler warns. At run time,
-  overflow wraps (two's complement) unless strict debug checks are on.
-- In mixed integer arithmetic, the narrower operand widens to the wider type.
-- Assigning a negative literal to a `u*` type is a compile error.
-- Integers and floats never convert implicitly: use `static_cast<f32>(x)` or a
-  float literal (`10.0`).
-
-## 10. Advanced features (proposals)
+## 6. Proposals
 
 | Feature | Sketch |
 | --- | --- |
-| `match` | `match (status) { "active" => post("ok"), _ => post("?") }`, checked for exhaustiveness on enums and literal unions |
-| Flow-sensitive narrowing | After `if (input != null)`, `optional<string>` narrows to `string` |
 | Errors as values | `Result<T, E>` plus a postfix `?` that propagates the error; `try`/`catch` stays |
+| Interfaces | `def Named = { string Describe() }`, satisfied by any def with those members |
+| Tagged unions | `def Shape = Circle \| Square`, taken apart with `match` |
+| `defer` | `defer file.Close()` runs when the block ends |
 | `comptime` | `number size = comptime { return 1024 * 512 }` is evaluated by the compiler |
 | FFI | `extern "C" { u32 get_system_ticks() }` |
 | Arena allocation | Free a whole block of memory at once, at the end of a frame or task |
@@ -182,121 +143,32 @@ syntax was kept in each case:
 | `//` comments | `<<` | `<<` is the CL++ comment syntax. |
 | `<<` / `>>` bit shifts | `shl` / `shr` | `<<` already starts a comment. |
 | `string \| void` and `!= void` | `optional<string>` and `null` | `void` is a return type only, not a value. |
-| `10.0f` suffix | `10.0` with `static_cast<f32>` | No literal suffixes until the sized types are designed. |
+| `10.0f` suffix, `static_cast<f32>(x)` | `(f32 x)` | One conversion syntax for every type. |
+| `Type::Method()` on objects | `value.Method()` | `::` is only for enum members. |
 
-## 11. Gap review against Rust, TypeScript, Python, Go and C++
+## Project infrastructure
 
-Reviewed 2026-11-13. ✅ = has it, 🟡 = partial or only specified, ❌ = missing.
-The CL++ column describes this repository, not the official C++20 checkout.
-
-### Language
-
-| Feature | Rust | TS | Python | Go | C++ | CL++ | What CL++ needs |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Memory model | ownership | GC | GC + refcount | GC | RAII / manual | ❌ | Decide: tracing GC, refcount + cycle collector, or arenas. `clpp-boot` uses refcounting and leaks cycles. |
-| Static types | ✅ | ✅ | hints only | ✅ | ✅ | 🟡 | Real type checker (stage C). |
-| Generics | ✅ | ✅ | ✅ | ✅ | templates | ✅ | `def Box<T>`, generic functions, bounds. |
-| Interfaces / traits | traits | interfaces | protocols | interfaces | concepts | ❌ | A contract mechanism: structural like Go/TS fits the existing `&` types. |
-| Enums with data | ✅ | unions | ❌ | ❌ | `variant` | 🟡 | Payload unions `def Shape = Circle \| Square` + `match`. |
-| Pattern matching | ✅ | narrowing | `match` | `switch` | ❌ | ✅ | `match` with exhaustiveness. |
-| Null safety | `Option` | strict null | ❌ | ❌ | `optional` | ✅ | `optional<T>` + flow narrowing. |
-| Error handling | `Result` + `?` | exceptions | exceptions | error values | exceptions | 🟡 | `try`/`catch` exists; add `Result<T, E>` + `?`. Errors carry only a string today. |
-| Closures | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | `func (T x) -> R { }` capturing variables. |
-| Iterators / generators | ✅ | ✅ | ✅ | range-over-func | ranges | 🟡 | `for-in` only over arrays/dicts/strings; add an iterator protocol. |
-| String API | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ | split, trim, contains, replace, format, upper/lower, char codes. |
-| String interpolation | `format!` | template | f-strings | `Sprintf` | `std::format` | ✅ | Lexer has `` `${}` ``; parser and `clpp-boot` don't evaluate it. |
-| Sized numbers | ✅ | ❌ | ❌ | ✅ | ✅ | ❌ | `i8`…`f64` (section 9). |
-| Concurrency | async + threads | async | asyncio | goroutines | threads | ❌ | Pick one model: tasks + channels (Go) suits game logic. |
-| Operator overloading | traits | ❌ | dunders | ❌ | ✅ | ❌ | Decide yes/no (`operator` is already a keyword). |
-| Attributes / decorators | `#[...]` | ✅ | ✅ | tags | `[[...]]` | ❌ | Needed for `test`, `deprecated`, `inline`, serialization. |
-| Macros / comptime | ✅ | ❌ | ❌ | `go generate` | templates/constexpr | ❌ | Section 10. |
-| Visibility | ✅ | ✅ | convention | case | ✅ | 🟡 | `export` enforced by `clpp-boot`; `public`/`private` parsed but not enforced. |
-| Destructors / cleanup | `Drop` | ❌ | `with` | `defer` | RAII | ❌ | `defer` is the simplest fit. |
-| FFI | ✅ | N-API | C API | cgo | native | ❌ | `extern "C"` (section 10). |
-
-### Tooling
-
-| Tool | Rust | TS | Python | Go | C++ | CL++ | What CL++ needs |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| Compiler driver | `rustc` | `tsc` | `python` | `go` | `clang` | 🟡 | `clpp-boot` runs files; the self-hosted `clpp` driver does not exist. |
-| Package manager | cargo | npm | pip / uv | go mod | vcpkg / conan | ❌ | Manifest (`clpp.toml`), lockfile, dependency resolution. |
-| Package registry | crates.io | npm | PyPI | proxy | ❌ | ❌ | Can start as git URLs. |
-| Build system | cargo | tsc / bundlers | ❌ | go build | CMake | ❌ | `clpp build` over a project. |
-| Formatter | rustfmt | prettier | black / ruff | gofmt | clang-format | ❌ | `clpp fmt`, one canonical style (gofmt approach). |
-| Linter | clippy | eslint | ruff | go vet | clang-tidy | 🟡 | Naming checker only. |
-| Test framework | `cargo test` | jest / vitest | pytest | `go test` | gtest | 🟡 | `clpp-boot test` runs files. Needs `assert`, per-function test discovery, failure diffs. |
-| Benchmarks | criterion | ✅ | ✅ | `go test -bench` | ✅ | ❌ | |
-| Doc generator | rustdoc | TypeDoc | Sphinx | godoc | Doxygen | 🟡 | `<<{ }>>` doc comments are parsed; no generator yet. |
-| REPL | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ | `clpp-vm --repl`. |
-| Debugger | gdb / lldb | Chrome DevTools | pdb | delve | gdb / lldb | ❌ | Line tables in bytecode + Debug Adapter Protocol. |
-| Profiler | perf | DevTools | cProfile | pprof | perf | ❌ | Sampling profiler in the VM. |
-| Diagnostics quality | excellent | good | good | good | poor | 🟡 | Error codes, source line with `^` caret, suggestions. |
-| Incremental builds | ✅ | ✅ | `.pyc` | ✅ | ✅ | ❌ | Section 6. |
-| Online playground | ✅ | ✅ | ✅ | ✅ | Compiler Explorer | ❌ | Compile the VM to WebAssembly. |
-
-### IDE
-
-| Feature | Rust | TS | Python | Go | C++ | CL++ |
-| --- | --- | --- | --- | --- | --- | --- |
-| Syntax highlighting (TextMate) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Tree-sitter grammar (Neovim, Zed, GitHub) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Language server | rust-analyzer | tsserver | Pylance | gopls | clangd | ❌ |
-| Diagnostics while typing | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Completion | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Hover (types + doc comments) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Go to definition / find references | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Rename symbol | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Signature help | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Inlay hints (inferred `auto` types) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Code actions / quick fixes | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Format on save | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Debugging in the editor (DAP) | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Run / test from the editor | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-| Snippets | ✅ | ✅ | ✅ | ✅ | ✅ | ❌ |
-
-The language server must reuse the compiler's lexer, parser and checker, as
-rust-analyzer and tsserver do. That needs an error-tolerant parser (it keeps going
-after the first error) and positions on every AST node. Both are missing today:
-`report` stops at the first error.
-
-### Standard library
-
-| Area | CL++ |
+| Item | Status |
 | --- | --- |
-| Collections: array, dictionary | 🟡 basic built-ins only |
-| Collections: set, queue, stack, sorted map | ❌ |
-| Strings, char codes, UTF-8 | ❌ |
-| Math (`Sqrt`, `Floor`, `Random`, ...) | ❌ |
-| Files and paths (`@clpp.fs`, `@clpp.path`) | ❌ (also needed by the compiler itself) |
-| Process, args, environment, exit codes | 🟡 `args()` only |
-| Time and dates | ❌ |
-| JSON | ❌ |
-| Regular expressions | ❌ |
-| Networking / HTTP | ❌ |
+| CI on Linux and Windows (`.github/workflows/ci.yml`) | done |
+| LICENSE (MIT) | done |
+| Tutorial site (`docs/learn`), reference pages (`docs/reference`) | done |
+| CONTRIBUTING guide | planned |
+| Formal grammar (EBNF) and language specification | planned |
+| Versioning and stability policy, changelog | planned |
 
-### Project infrastructure
+## Suggested order
 
-| Item | CL++ |
-| --- | --- |
-| CI that runs `clpp-boot test` on every push | ❌ |
-| LICENSE | ❌ |
-| CONTRIBUTING guide | ❌ |
-| Formal grammar (EBNF) in the repo | ❌ |
-| Language specification | ❌ (site documents the C++20 checkout) |
-| Versioning and stability policy (Rust-style editions) | ❌ |
-| Changelog | ❌ |
-| Examples folder (`examples/*.clp`) used as golden tests | ❌ |
-
-### Suggested order
-
-1. **Self-hosting:** the compiler must parse its own sources (`enum class`, nominal
-   `def` bodies, multi-argument `array<T>(...)`, the `\r` escape bug).
-2. **Type checker:** generics, interfaces and `optional` all depend on it.
-3. **Tests, CI and diagnostics:** an `assert` built-in, CI, and error messages
-   with a caret under the problem.
-4. **Language server + VS Code extension:** highlighting first, then diagnostics,
-   hover, completion and go-to-definition.
-5. **Standard library basics:** strings, math, files.
-6. **Bytecode codegen + `clpp-vm`**, then the debugger (DAP) and REPL.
-7. **Package manager**, formatter, doc generator.
+1. **Memory model:** pick tracing GC, refcount + cycle collector, or arenas, before
+   programs start to rely on today's behaviour.
+2. **Interfaces and enforced `public`/`private`:** contracts between defs without
+   inheritance, and real encapsulation.
+3. **Typed errors:** `Result<T, E>` + `?`, or error defs that `catch` can tell apart.
+4. **Type checker in CL++:** move the Rust checker into `src/checker` so the
+   compiler is fully self-hosted.
+5. **Editor:** find references and rename, then signature help, inlay hints and
+   quick fixes.
+6. **Test framework and project build:** `assert`, per-function tests, `clpp build`
+   over a folder, then the package manager.
+7. **Iterators, `defer`, tagged unions**, then the debugger (DAP) and REPL.
 8. Concurrency, FFI, macros/comptime, LLVM.
