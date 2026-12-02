@@ -43,7 +43,9 @@ export enum class NodeKind {
     LambdaExpression,
     MatchArm,
     BreakStatement,
-    ContinueStatement
+    ContinueStatement,
+    << `catch (Type name) { }`: Name is the binding, TypeName the type ("" catches everything).
+    CatchClause
 }
 
 export def DocTag {
@@ -59,6 +61,10 @@ export def Node {
     bool IsExported;
     bool IsAuto;
     bool IsConst;
+    << `abstract def Shape { }`: only a base and a type, never created itself.
+    bool IsAbstract;
+    << `final def Coin { }`: no def may inherit from it.
+    bool IsFinal;
     number StartToken;
     number EndToken;
     array<Node> Children;

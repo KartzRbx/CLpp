@@ -1,6 +1,7 @@
 
 
 link "../ast/ast.clp" as Ast;
+link @clpp.text as Text
 
 export def TypeDeclarationChecker {
     bool ContainsName(array<Ast.Node> declarations, string name, number endIndex) {
@@ -42,7 +43,7 @@ export def TypeDeclarationChecker {
 
         number childIndex = 0;
         while (childIndex < len(node.Children)) {
-            errors = @this.CheckNode(node.Children[childIndex], errors);
+            errors = @CheckNode(node.Children[childIndex], errors);
             childIndex += 1;
         }
         return errors;
@@ -65,10 +66,9 @@ export array<string> CheckTypeDeclarations(Ast.Module module) {
         index += 1;
     }
 
-    index = 0;
-    while (index < len(errors)) {
-        report(errors[index]);
-        index += 1;
+    << Every problem at once: report() stops at the first one it is given.
+    if (len(errors) > 0) {
+        report(Text.join(errors, "\n"));
     }
     return errors;
 }

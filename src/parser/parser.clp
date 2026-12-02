@@ -12,75 +12,74 @@ export def Parser {
     number Current;
 
     bool IsAtEnd() {
-        return @this.Tokens[@this.Current].Kind == TokenModule.TokenKind::EndOfFile;
+        return @Tokens[@Current].Kind == TokenModule.TokenKind::EndOfFile;
     }
 
     string Text(number index) {
-        return TokenModule.GetLexeme(@this.Source, @this.Tokens[index]);
+        return TokenModule.GetLexeme(@Source, @Tokens[index]);
     }
 
     bool CheckText(string text) {
-        return not @this.IsAtEnd() and @this.Text(@this.Current) == text;
+        return not @IsAtEnd() and @Text(@Current) == text;
     }
 
     bool MatchText(string text) {
-        if (not @this.CheckText(text)) {
+        if (not @CheckText(text)) {
             return false;
         }
-        @this.Current += 1;
+        @Current += 1;
         return true;
     }
 
     bool CheckKind(TokenModule.TokenKind kind) {
-        return not @this.IsAtEnd() and @this.Tokens[@this.Current].Kind == kind;
+        return not @IsAtEnd() and @Tokens[@Current].Kind == kind;
     }
 
     bool MatchKind(TokenModule.TokenKind kind) {
-        if (not @this.CheckKind(kind)) {
+        if (not @CheckKind(kind)) {
             return false;
         }
-        @this.Current += 1;
+        @Current += 1;
         return true;
     }
 
     void ExpectStatementTerminator(string statement) {
-        if (@this.MatchKind(TokenModule.TokenKind::Semicolon)) {
+        if (@MatchKind(TokenModule.TokenKind::Semicolon)) {
             return;
         }
 
         if (
-            @this.IsAtEnd()
-            or @this.CheckKind(TokenModule.TokenKind::RightBrace)
-            or @this.Tokens[@this.Current].Line > @this.Tokens[@this.Current - 1].Line
+            @IsAtEnd()
+            or @CheckKind(TokenModule.TokenKind::RightBrace)
+            or @Tokens[@Current].Line > @Tokens[@Current - 1].Line
         ) {
             return;
         }
 
         report(
             "expected ';' or line break after " .: statement .: " at "
-                .: @this.Tokens[@this.Current].Line .: ":" .: @this.Tokens[@this.Current].Column
+                .: @Tokens[@Current].Line .: ":" .: @Tokens[@Current].Column
         );
     }
 
     TokenModule.Token ExpectKind(TokenModule.TokenKind kind, string expectation) {
-        if (@this.CheckKind(kind)) {
-            TokenModule.Token token = @this.Tokens[@this.Current];
-            @this.Current += 1;
+        if (@CheckKind(kind)) {
+            TokenModule.Token token = @Tokens[@Current];
+            @Current += 1;
             return token;
         }
 
-        report(
-            "expected " .: expectation .: " at " .: @this.Tokens[@this.Current].Line
-                .: ":" .: @this.Tokens[@this.Current].Column
+        report("expected " .: expectation .: " at " .: @Tokens[@Current].Line
+                .: ":" .: @Tokens[@Current].Column
         );
-        return @this.Tokens[@this.Current];
+        return @Tokens[@Current];
     }
 
     void ExpectText(string text, string expectation) {
-        if (not @this.MatchText(text)) {
+        if (not @MatchText(text)) {
             report(
-                "expected " .: expectation .: " at " .: @this.Tokens[@this.Current].Line
-                    .: ":" .: @this.Tokens[@this.Current].Column
+                "expected " .: expectation .: " at " .: @Tokens[@Current].Line
+                    .: ":" .: @Tokens[@Current].Column
             );
         }
     }
@@ -110,25 +109,25 @@ export def Parser {
     }
 
     Ast.NamingRule ParseNamingRule() {
-        TokenModule.Token targetToken = @this.ExpectKind(
+        TokenModule.Token targetToken = @ExpectKind(
             TokenModule.TokenKind::Identifier,
             "naming target"
         );
-        string target = TokenModule.GetLexeme(@this.Source, targetToken);
-        if (not @this.IsNamingTarget(target)) {
+        string target = TokenModule.GetLexeme(@Source, targetToken);
+        if (not @IsNamingTarget(target)) {
             report(
                 "unknown naming target '" .: target
                     .: "'; expected functions, variables, or parameters"
             );
         }
 
-        @this.ExpectKind(TokenModule.TokenKind::AssignmentOperator, "'=' after naming target");
-        TokenModule.Token conventionToken = @this.ExpectKind(
+        @ExpectKind(TokenModule.TokenKind::AssignmentOperator, "'=' after naming target");
+        TokenModule.Token conventionToken = @ExpectKind(
             TokenModule.TokenKind::Identifier,
             "naming convention"
         );
-        string convention = TokenModule.GetLexeme(@this.Source, conventionToken);
-        if (not @this.IsNamingConvention(convention)) {
+        string convention = TokenModule.GetLexeme(@Source, conventionToken);
+        if (not @IsNamingConvention(convention)) {
             report(
                 "unknown naming convention '" .: convention
                     .: "'; expected UPPERCASE, camelCase, PascalCase, or UPPER_SNAKE_CASE"
@@ -142,21 +141,21 @@ export def Parser {
     }
 
     array<Ast.NamingRule> ParseStyleDirective(array<Ast.NamingRule> rules) {
-        @this.ExpectText("!", "'!' before style directive");
-        @this.ExpectText("style", "'style' after '!'");
+        @ExpectText("!", "'!' before style directive");
+        @ExpectText("style", "'style' after '!'");
 
         while (true) {
-            Ast.NamingRule rule = @this.ParseNamingRule();
-            if (@this.HasNamingRule(rules, rule.Target)) {
+            Ast.NamingRule rule = @ParseNamingRule();
+            if (@HasNamingRule(rules, rule.Target)) {
                 report("duplicate naming target '" .: rule.Target .: "'");
             }
             push(rules, rule);
-            if (not @this.MatchKind(TokenModule.TokenKind::Comma)) {
+            if (not @MatchKind(TokenModule.TokenKind::Comma)) {
                 break;
             }
         }
 
-        @this.MatchKind(TokenModule.TokenKind::Semicolon);
+        @MatchKind(TokenModule.TokenKind::Semicolon);
         return rules;
     }
 
@@ -193,10 +192,10 @@ export def Parser {
             or name == "see";
     }
 
-    << <<{
-    <<     !name = "Distance"
-    <<     !desc = "Euclidean distance between two points"
-    << }>>
+    <<{
+        !name = "ParseDocComment"
+        !desc = "Reads the tags of a doc comment for the declaration that follows"
+    }>>
     array<Ast.DocTag> ParseDocComment() {
         @ExpectKind(TokenModule.TokenKind::DocCommentStart, "'<<{' to start doc comment")
         array<Ast.DocTag> tags = array<Ast.DocTag>()
@@ -296,16 +295,16 @@ export def Parser {
             NamingRules = array<Ast.NamingRule>(),
             Declarations = array<Ast.Node>()
         };
-        while (@this.CheckText("!") and @this.Current + 1 < len(@this.Tokens)
-            and @this.Text(@this.Current + 1) == "style") {
-            module.NamingRules = @this.ParseStyleDirective(module.NamingRules);
+        while (@CheckText("!") and @Current + 1 < len(@Tokens)
+            and @Text(@Current + 1) == "style") {
+            module.NamingRules = @ParseStyleDirective(module.NamingRules);
         }
 
-        while (not @this.IsAtEnd()) {
-            if (@this.CheckText("link")) {
-                push(module.Declarations, @this.ParseLink());
+        while (not @IsAtEnd()) {
+            if (@CheckText("link")) {
+                push(module.Declarations, @ParseLink());
             } else {
-                push(module.Declarations, @this.ParseDeclarationOrStatement());
+                push(module.Declarations, @ParseDeclarationOrStatement());
             }
         }
 
@@ -313,8 +312,8 @@ export def Parser {
     }
 
     Ast.Node ParseLink() {
-        number startToken = @this.Current;
-        @this.ExpectText("link", "'link'");
+        number startToken = @Current;
+        @ExpectText("link", "'link'");
         string target = ""
         if (@MatchKind(TokenModule.TokenKind::AtSign)) {
             << Standard module: link @clpp.fs as Fs
@@ -335,28 +334,28 @@ export def Parser {
             ))
         }
         string alias = "";
-        if (@this.MatchText("as")) {
-            TokenModule.Token aliasToken = @this.ExpectKind(
+        if (@MatchText("as")) {
+            TokenModule.Token aliasToken = @ExpectKind(
                 TokenModule.TokenKind::Identifier,
                 "link alias"
             );
-            alias = TokenModule.GetLexeme(@this.Source, aliasToken);
+            alias = TokenModule.GetLexeme(@Source, aliasToken);
         }
-        @this.ExpectStatementTerminator("link declaration");
+        @ExpectStatementTerminator("link declaration");
 
-        return @this.NewNode(
+        return @NewNode(
             Ast.NodeKind::LinkDeclaration,
             alias,
             "",
             target,
             startToken,
-            @this.Current
+            @Current
         );
     }
 
     bool IsTypeWord(number index) {
-        return @this.Tokens[index].Kind == TokenModule.TokenKind::Identifier
-            or @this.Tokens[index].Kind == TokenModule.TokenKind::Keyword;
+        return @Tokens[index].Kind == TokenModule.TokenKind::Identifier
+            or @Tokens[index].Kind == TokenModule.TokenKind::Keyword;
     }
 
     bool IsStatementKeyword(string text) {
@@ -376,25 +375,25 @@ export def Parser {
 
     bool LooksLikeDeclaration(number index) {
         if (
-            index >= len(@this.Tokens)
-            or not @this.IsTypeWord(index)
-            or @this.IsStatementKeyword(@this.Text(index))
+            index >= len(@Tokens)
+            or not @IsTypeWord(index)
+            or @IsStatementKeyword(@Text(index))
         ) {
             return false;
         }
 
         number cursor = index + 1;
         while (
-            cursor + 1 < len(@this.Tokens)
-            and @this.Tokens[cursor].Kind == TokenModule.TokenKind::MemberAccessOperator
-            and @this.IsTypeWord(cursor + 1)
+            cursor + 1 < len(@Tokens)
+            and @Tokens[cursor].Kind == TokenModule.TokenKind::MemberAccessOperator
+            and @IsTypeWord(cursor + 1)
         ) {
             cursor += 2;
         }
-        if (cursor < len(@this.Tokens) and @this.Text(cursor) == "<") {
+        if (cursor < len(@Tokens) and @Text(cursor) == "<") {
             number genericDepth = 0;
-            while (cursor < len(@this.Tokens)) {
-                string text = @this.Text(cursor);
+            while (cursor < len(@Tokens)) {
+                string text = @Text(cursor);
                 if (text == "<") {
                     genericDepth += 1;
                 } else if (text == ">") {
@@ -413,36 +412,36 @@ export def Parser {
 
         << Without semicolons the type and the name must share a line:
         << `break` followed by `index += 1` on the next line is not a declaration.
-        return cursor < len(@this.Tokens)
-            and @this.Tokens[cursor].Kind == TokenModule.TokenKind::Identifier
-            and @this.Tokens[cursor].Line == @this.Tokens[cursor - 1].Line;
+        return cursor < len(@Tokens)
+            and @Tokens[cursor].Kind == TokenModule.TokenKind::Identifier
+            and @Tokens[cursor].Line == @Tokens[cursor - 1].Line;
     }
 
     string ParseTypeName() {
-        string typeName = @this.Text(@this.Current);
-        if (not @this.IsTypeWord(@this.Current)) {
+        string typeName = @Text(@Current);
+        if (not @IsTypeWord(@Current)) {
             report(
-                "expected type name at " .: @this.Tokens[@this.Current].Line
-                    .: ":" .: @this.Tokens[@this.Current].Column
+                "expected type name at " .: @Tokens[@Current].Line
+                    .: ":" .: @Tokens[@Current].Column
             );
             return "";
         }
-        @this.Current += 1;
+        @Current += 1;
 
         while (
-            @this.CheckKind(TokenModule.TokenKind::MemberAccessOperator)
-            and @this.IsTypeWord(@this.Current + 1)
+            @CheckKind(TokenModule.TokenKind::MemberAccessOperator)
+            and @IsTypeWord(@Current + 1)
         ) {
-            typeName = typeName .: "." .: @this.Text(@this.Current + 1);
-            @this.Current += 2;
+            typeName = typeName .: "." .: @Text(@Current + 1);
+            @Current += 2;
         }
 
-        if (@this.MatchText("<")) {
-            typeName = typeName .: "<" .: @this.ParseTypeName();
-            while (@this.MatchKind(TokenModule.TokenKind::Comma)) {
-                typeName = typeName .: "," .: @this.ParseTypeName();
+        if (@MatchText("<")) {
+            typeName = typeName .: "<" .: @ParseTypeName();
+            while (@MatchKind(TokenModule.TokenKind::Comma)) {
+                typeName = typeName .: "," .: @ParseTypeName();
             }
-            @this.ExpectText(">", "'>' after generic type arguments");
+            @ExpectText(">", "'>' after generic type arguments");
             typeName = typeName .: ">";
         }
 
@@ -466,24 +465,24 @@ export def Parser {
     }
 
     bool IsCollectionTypeName(string typeName) {
-        return @this.IsArrayTypeName(typeName)
-            or @this.IsDictionaryTypeName(typeName);
+        return @IsArrayTypeName(typeName)
+            or @IsDictionaryTypeName(typeName);
     }
 
     Ast.Node CreateEmptyCollection(string typeName, number tokenIndex) {
         Ast.NodeKind kind = Ast.NodeKind::ArrayLiteral;
-        if (@this.IsDictionaryTypeName(typeName)) {
+        if (@IsDictionaryTypeName(typeName)) {
             kind = Ast.NodeKind::DictionaryLiteral;
         }
 
-        return @this.NewNode(kind, "", "", "", tokenIndex, tokenIndex);
+        return @NewNode(kind, "", "", "", tokenIndex, tokenIndex);
     }
 
     Ast.Node ApplyCollectionType(Ast.Node initializer, string typeName) {
         if (
             initializer.Kind == Ast.NodeKind::ArrayLiteral
             and len(initializer.Children) == 0
-            and @this.IsDictionaryTypeName(typeName)
+            and @IsDictionaryTypeName(typeName)
         ) {
             initializer.Kind = Ast.NodeKind::DictionaryLiteral;
         }
@@ -491,129 +490,155 @@ export def Parser {
     }
 
     Ast.Node ParseTypeExpression() {
-        Ast.Node left = @this.ParseTypePrimary();
-        while (@this.CheckText("&")) {
-            @this.Current += 1;
-            Ast.Node intersection = @this.NewNode(
+        Ast.Node left = @ParseTypePrimary();
+        while (@CheckText("&")) {
+            @Current += 1;
+            Ast.Node intersection = @NewNode(
                 Ast.NodeKind::TypeIntersection,
                 "&",
                 "",
                 "",
                 left.StartToken,
-                @this.Current
+                @Current
             );
             push(intersection.Children, left);
-            push(intersection.Children, @this.ParseTypePrimary());
-            intersection.EndToken = @this.Current;
+            push(intersection.Children, @ParseTypePrimary());
+            intersection.EndToken = @Current;
             left = intersection;
         }
         return left;
     }
 
     Ast.Node ParseTypePrimary() {
-        number startToken = @this.Current;
+        number startToken = @Current;
 
-        if (@this.MatchText("typeof")) {
-            @this.ExpectKind(TokenModule.TokenKind::LeftParen, "'(' after typeof");
-            Ast.Node expression = @this.ParseExpression(0);
-            @this.ExpectKind(TokenModule.TokenKind::RightParen, "')' after typeof expression");
-            Ast.Node typeOf = @this.NewNode(
+        if (@MatchText("typeof")) {
+            @ExpectKind(TokenModule.TokenKind::LeftParen, "'(' after typeof");
+            Ast.Node expression = @ParseExpression(0);
+            @ExpectKind(TokenModule.TokenKind::RightParen, "')' after typeof expression");
+            Ast.Node typeOf = @NewNode(
                 Ast.NodeKind::TypeofType,
                 "",
                 "",
                 "",
                 startToken,
-                @this.Current
+                @Current
             );
             push(typeOf.Children, expression);
             return typeOf;
         }
 
-        if (@this.CheckKind(TokenModule.TokenKind::LeftBrace)) {
-            @this.Current += 1;
-            Ast.Node objectType = @this.NewNode(
+        if (@CheckKind(TokenModule.TokenKind::LeftBrace)) {
+            @Current += 1;
+            Ast.Node objectType = @NewNode(
                 Ast.NodeKind::ObjectType,
                 "",
                 "",
                 "",
                 startToken,
-                @this.Current
+                @Current
             );
             while (
-                not @this.CheckKind(TokenModule.TokenKind::RightBrace)
-                and not @this.IsAtEnd()
+                not @CheckKind(TokenModule.TokenKind::RightBrace)
+                and not @IsAtEnd()
             ) {
-                number fieldStart = @this.Current;
-                TokenModule.Token fieldName = @this.ExpectKind(
-                    TokenModule.TokenKind::Identifier,
-                    "field name in object type"
-                );
-                @this.ExpectKind(TokenModule.TokenKind::Colon, "':' after object type field");
-                Ast.Node fieldType = @this.ParseTypeExpression();
-                Ast.Node field = @this.NewNode(
-                    Ast.NodeKind::TypeField,
-                    TokenModule.GetLexeme(@this.Source, fieldName),
-                    "",
-                    "",
-                    fieldStart,
-                    @this.Current
-                );
-                push(field.Children, fieldType);
+                number fieldStart = @Current;
+                Ast.Node field = @NewNode(Ast.NodeKind::TypeField, "", "", "", fieldStart, fieldStart);
+                bool colonStyle = @Current + 1 < len(@Tokens)
+                    and @Tokens[@Current + 1].Kind == TokenModule.TokenKind::Colon;
+                if (colonStyle) {
+                    << `Name: Type`
+                    TokenModule.Token fieldName = @ExpectKind(
+                        TokenModule.TokenKind::Identifier,
+                        "field name in object type"
+                    );
+                    @ExpectKind(TokenModule.TokenKind::Colon, "':' after object type field");
+                    field.Name = TokenModule.GetLexeme(@Source, fieldName);
+                    push(field.Children, @ParseTypeExpression());
+                } else {
+                    << Interface members: `string Name` and `string Describe(number width)`.
+                    field.TypeName = @ParseTypeName();
+                    TokenModule.Token memberName = @ExpectKind(
+                        TokenModule.TokenKind::Identifier,
+                        "member name in interface"
+                    );
+                    field.Name = TokenModule.GetLexeme(@Source, memberName);
+                    if (@MatchKind(TokenModule.TokenKind::LeftParen)) {
+                        field.Value = "method";
+                        while (not @CheckKind(TokenModule.TokenKind::RightParen) and not @IsAtEnd()) {
+                            @ParseTypeName();
+                            @ExpectKind(TokenModule.TokenKind::Identifier, "parameter name");
+                            if (not @MatchKind(TokenModule.TokenKind::Comma)) {
+                                break;
+                            }
+                        }
+                        @ExpectKind(TokenModule.TokenKind::RightParen, "')' after interface method parameters");
+                    }
+                }
+                field.EndToken = @Current;
                 push(objectType.Children, field);
 
                 if (
-                    @this.MatchKind(TokenModule.TokenKind::Comma)
-                    or @this.MatchKind(TokenModule.TokenKind::Semicolon)
+                    @MatchKind(TokenModule.TokenKind::Comma)
+                    or @MatchKind(TokenModule.TokenKind::Semicolon)
                 ) {
                     continue;
                 }
-                if (@this.CheckKind(TokenModule.TokenKind::RightBrace)) {
+                if (@CheckKind(TokenModule.TokenKind::RightBrace)) {
                     break;
                 }
                 if (
-                    @this.IsAtEnd()
-                    or @this.Tokens[@this.Current].Line
-                        > @this.Tokens[field.EndToken - 1].Line
+                    @IsAtEnd()
+                    or @Tokens[@Current].Line
+                        > @Tokens[field.EndToken - 1].Line
                 ) {
                     continue;
                 }
                 report(
                     "expected ',' or line break after object type field at "
-                        .: @this.Tokens[@this.Current].Line
-                        .: ":" .: @this.Tokens[@this.Current].Column
+                        .: @Tokens[@Current].Line
+                        .: ":" .: @Tokens[@Current].Column
                 );
                 break;
             }
-            @this.ExpectKind(TokenModule.TokenKind::RightBrace, "'}' after object type");
-            objectType.EndToken = @this.Current;
+            @ExpectKind(TokenModule.TokenKind::RightBrace, "'}' after object type");
+            objectType.EndToken = @Current;
             return objectType;
         }
 
-        TokenModule.Token typeToken = @this.Tokens[@this.Current];
-        if (not @this.IsTypeWord(@this.Current)) {
+        TokenModule.Token typeToken = @Tokens[@Current];
+        if (not @IsTypeWord(@Current)) {
             report(
                 "expected type name at " .: typeToken.Line .: ":" .: typeToken.Column
             );
         }
-        @this.Current += 1;
-        string typeName = TokenModule.GetLexeme(@this.Source, typeToken);
-        Ast.Node typeReference = @this.NewNode(
+        @Current += 1;
+        string typeName = TokenModule.GetLexeme(@Source, typeToken);
+        << `def Hero = Units.Player`: a def of a linked file.
+        while (
+            @CheckKind(TokenModule.TokenKind::MemberAccessOperator)
+            and @IsTypeWord(@Current + 1)
+        ) {
+            typeName = typeName .: "." .: @Text(@Current + 1)
+            @Current += 2
+        }
+        Ast.Node typeReference = @NewNode(
             Ast.NodeKind::TypeReference,
             "",
             typeName,
             "",
             startToken,
-            @this.Current
+            @Current
         );
-        if (@this.MatchText("<")) {
+        if (@MatchText("<")) {
             while (true) {
-                push(typeReference.Children, @this.ParseTypeExpression());
-                if (not @this.MatchKind(TokenModule.TokenKind::Comma)) {
+                push(typeReference.Children, @ParseTypeExpression());
+                if (not @MatchKind(TokenModule.TokenKind::Comma)) {
                     break;
                 }
             }
-            @this.ExpectText(">", "'>' after type arguments");
-            typeReference.EndToken = @this.Current;
+            @ExpectText(">", "'>' after type arguments");
+            typeReference.EndToken = @Current;
         }
         return typeReference;
     }
@@ -677,8 +702,8 @@ export def Parser {
     }
 
     Ast.Node ParseTypeDeclaration(bool isExported, number startToken) {
-        @this.ExpectText("def", "'def' before type name");
-        TokenModule.Token name = @this.ExpectKind(
+        @ExpectText("def", "'def' before type name");
+        TokenModule.Token name = @ExpectKind(
             TokenModule.TokenKind::Identifier,
             "type name after 'def'"
         );
@@ -701,20 +726,20 @@ export def Parser {
         if (baseName != "") {
             report("a def with a base needs a body: def " .: TokenModule.GetLexeme(@Source, name) .: ":" .: baseName .: " { ... }")
         }
-        @this.ExpectKind(TokenModule.TokenKind::AssignmentOperator, "'=' or '{' after type name");
-        Ast.Node typeExpression = @this.ParseTypeExpression();
-        Ast.Node declaration = @this.NewNode(
+        @ExpectKind(TokenModule.TokenKind::AssignmentOperator, "'=' or '{' after type name");
+        Ast.Node typeExpression = @ParseTypeExpression();
+        Ast.Node declaration = @NewNode(
             Ast.NodeKind::TypeDeclaration,
-            TokenModule.GetLexeme(@this.Source, name),
+            TokenModule.GetLexeme(@Source, name),
             "",
             "",
             startToken,
-            @this.Current
+            @Current
         );
         declaration.IsExported = isExported;
         push(declaration.Children, typeExpression);
-        @this.ExpectStatementTerminator("type declaration");
-        declaration.EndToken = @this.Current;
+        @ExpectStatementTerminator("type declaration");
+        declaration.EndToken = @Current;
         return declaration;
     }
 
@@ -728,6 +753,7 @@ export def Parser {
         Ast.Node definition = @NewNode(Ast.NodeKind::DefDeclaration, name, "", "", startToken, @Current)
         definition.IsExported = isExported
         @ExpectKind(TokenModule.TokenKind::LeftBrace, "'{' to start def body")
+        string section = "public"
 
         while (not @CheckKind(TokenModule.TokenKind::RightBrace) and not @IsAtEnd()) {
             if (@MatchKind(TokenModule.TokenKind::Semicolon)) {
@@ -738,8 +764,24 @@ export def Parser {
                 docs = @ParseDocComment()
             }
             number memberStart = @Current
-            string visibility = "public"
-            if (@MatchText("private")) {
+            string visibility = section
+            << `!private` alone on its line: the members after it are private until
+            << `!public`. `!private number Pin` on one line: only that member.
+            if (
+                @CheckText("!")
+                and @Current + 1 < len(@Tokens)
+                and (@Text(@Current + 1) == "private" or @Text(@Current + 1) == "public")
+                and @Tokens[@Current + 1].Line == @Tokens[@Current].Line
+            ) {
+                number markerLine = @Tokens[@Current].Line
+                string chosen = @Text(@Current + 1)
+                @Current += 2
+                if (@CheckKind(TokenModule.TokenKind::RightBrace) or @Tokens[@Current].Line != markerLine) {
+                    section = chosen
+                    continue
+                }
+                visibility = chosen
+            } else if (@MatchText("private")) {
                 visibility = "private"
             } else {
                 @MatchText("public")
@@ -881,120 +923,137 @@ export def Parser {
         if (@CheckKind(TokenModule.TokenKind::DocCommentStart)) {
             return @ParseDocumentedDeclaration()
         }
-        bool isExported = @this.MatchText("export");
+        bool isExported = @MatchText("export");
         << template<typename T> T First(array<T> values): parameters matter to the checker only.
         if (@MatchText("template")) {
             @ParseTypeParameters()
         }
-        number startToken = @this.Current;
+        number startToken = @Current;
 
-        if (@this.CheckText("def")) {
-            return @this.ParseTypeDeclaration(isExported, startToken);
+        << `abstract def Shape { ... }`: a def that is only inherited from.
+        if (
+            (@CheckText("abstract") or @CheckText("final"))
+            and @Current + 1 < len(@Tokens)
+            and @Text(@Current + 1) == "def"
+        ) {
+            bool isAbstract = @CheckText("abstract")
+            @Current += 1
+            Ast.Node definition = @ParseTypeDeclaration(isExported, startToken)
+            definition.IsAbstract = isAbstract
+            definition.IsFinal = not isAbstract
+            return definition
+        }
+        if (@CheckText("def")) {
+            return @ParseTypeDeclaration(isExported, startToken);
         }
         if (@CheckText("enum")) {
             return @ParseEnumDeclaration(isExported, startToken)
         }
 
-        bool isConst = @this.MatchText("const");
+        bool isConst = @MatchText("const");
 
-        if (@this.MatchText("auto")) {
-            TokenModule.Token nameToken = @this.ExpectKind(
+        if (@MatchText("auto")) {
+            TokenModule.Token nameToken = @ExpectKind(
                 TokenModule.TokenKind::Identifier,
                 "name after auto"
             );
-            Ast.Node declaration = @this.NewNode(
+            << `auto MakeCounter() { }`: a function whose return type is inferred.
+            if (not isConst and @MatchKind(TokenModule.TokenKind::LeftParen)) {
+                return @ParseFunctionRest(TokenModule.GetLexeme(@Source, nameToken), "auto", isExported, startToken)
+            }
+            Ast.Node declaration = @NewNode(
                 Ast.NodeKind::VariableDeclaration,
-                TokenModule.GetLexeme(@this.Source, nameToken),
+                TokenModule.GetLexeme(@Source, nameToken),
                 "auto",
                 "",
                 startToken,
-                @this.Current
+                @Current
             );
             declaration.IsAuto = true;
             declaration.IsConst = isConst;
             declaration.IsExported = isExported;
-            if (@this.MatchText("=")) {
-                declaration.Children = array<Ast.Node>(@this.ParseExpression(0));
+            if (@MatchText("=")) {
+                declaration.Children = array<Ast.Node>(@ParseExpression(0));
             } else if (isConst) {
-                @this.ReportConstWithoutValue(declaration.Name);
+                @ReportConstWithoutValue(declaration.Name);
             }
-            @this.ExpectStatementTerminator("variable declaration");
-            declaration.EndToken = @this.Current;
+            @ExpectStatementTerminator("variable declaration");
+            declaration.EndToken = @Current;
             return declaration;
         }
 
-        if (isExported or isConst or @this.LooksLikeDeclaration(@this.Current)) {
-            string typeName = @this.ParseTypeName();
-            TokenModule.Token nameToken = @this.ExpectKind(
+        if (isExported or isConst or @LooksLikeDeclaration(@Current)) {
+            string typeName = @ParseTypeName();
+            TokenModule.Token nameToken = @ExpectKind(
                 TokenModule.TokenKind::Identifier,
                 "declaration name"
             );
-            string name = TokenModule.GetLexeme(@this.Source, nameToken);
+            string name = TokenModule.GetLexeme(@Source, nameToken);
 
-            if (@this.MatchKind(TokenModule.TokenKind::LeftParen)) {
+            if (@MatchKind(TokenModule.TokenKind::LeftParen)) {
                 if (isConst) {
                     report("function '" .: name .: "' cannot be declared const");
                 }
                 return @ParseFunctionRest(name, typeName, isExported, startToken)
             }
 
-            Ast.Node declaration = @this.NewNode(
+            Ast.Node declaration = @NewNode(
                 Ast.NodeKind::VariableDeclaration,
                 name,
                 typeName,
                 "",
                 startToken,
-                @this.Current
+                @Current
             );
             declaration.IsExported = isExported;
             declaration.IsConst = isConst;
-            if (@this.MatchText("=")) {
-                Ast.Node initializer = @this.ParseExpression(0);
+            if (@MatchText("=")) {
+                Ast.Node initializer = @ParseExpression(0);
                 declaration.Children = array<Ast.Node>(
-                    @this.ApplyCollectionType(initializer, typeName)
+                    @ApplyCollectionType(initializer, typeName)
                 );
             } else if (isConst) {
-                @this.ReportConstWithoutValue(name);
-            } else if (@this.IsCollectionTypeName(typeName)) {
-                push(declaration.Children, @this.CreateEmptyCollection(typeName, @this.Current));
+                @ReportConstWithoutValue(name);
+            } else if (@IsCollectionTypeName(typeName)) {
+                push(declaration.Children, @CreateEmptyCollection(typeName, @Current));
             }
-            @this.ExpectStatementTerminator("variable declaration");
-            declaration.EndToken = @this.Current;
+            @ExpectStatementTerminator("variable declaration");
+            declaration.EndToken = @Current;
             return declaration;
         }
 
         if (isExported) {
             report("expected exported function or typed declaration");
         }
-        return @this.ParseStatement();
+        return @ParseStatement();
     }
 
     void ReportConstWithoutValue(string name) {
         report(
             "const declaration '" .: name .: "' requires an initializer at "
-                .: @this.Tokens[@this.Current].Line .: ":" .: @this.Tokens[@this.Current].Column
+                .: @Tokens[@Current].Line .: ":" .: @Tokens[@Current].Column
         );
     }
 
     Ast.Node ParseBlock() {
-        number startToken = @this.Current;
-        @this.ExpectKind(TokenModule.TokenKind::LeftBrace, "'{' to start block");
-        Ast.Node block = @this.NewNode(
+        number startToken = @Current;
+        @ExpectKind(TokenModule.TokenKind::LeftBrace, "'{' to start block");
+        Ast.Node block = @NewNode(
             Ast.NodeKind::Block,
             "",
             "",
             "",
             startToken,
-            @this.Current
+            @Current
         );
         while (
-            not @this.CheckKind(TokenModule.TokenKind::RightBrace)
-            and not @this.IsAtEnd()
+            not @CheckKind(TokenModule.TokenKind::RightBrace)
+            and not @IsAtEnd()
         ) {
-            push(block.Children, @this.ParseStatement());
+            push(block.Children, @ParseStatement());
         }
-        @this.ExpectKind(TokenModule.TokenKind::RightBrace, "'}' to close block");
-        block.EndToken = @this.Current;
+        @ExpectKind(TokenModule.TokenKind::RightBrace, "'}' to close block");
+        block.EndToken = @Current;
         return block;
     }
 
@@ -1002,198 +1061,189 @@ export def Parser {
         if (@CheckKind(TokenModule.TokenKind::DocCommentStart)) {
             return @ParseDocumentedDeclaration()
         }
-        if (@this.CheckKind(TokenModule.TokenKind::LeftBrace)) {
-            return @this.ParseBlock();
+        if (@CheckKind(TokenModule.TokenKind::LeftBrace)) {
+            return @ParseBlock();
         }
 
-        number startToken = @this.Current;
-        if (@this.MatchText("return")) {
-            Ast.Node statement = @this.NewNode(
+        number startToken = @Current;
+        if (@MatchText("return")) {
+            Ast.Node statement = @NewNode(
                 Ast.NodeKind::ReturnStatement,
                 "",
                 "",
                 "",
                 startToken,
-                @this.Current
+                @Current
             );
             if (
-                not @this.CheckKind(TokenModule.TokenKind::Semicolon)
-                and not @this.IsAtEnd()
-                and not @this.CheckKind(TokenModule.TokenKind::RightBrace)
-                and @this.Tokens[@this.Current].Line == @this.Tokens[@this.Current - 1].Line
+                not @CheckKind(TokenModule.TokenKind::Semicolon)
+                and not @IsAtEnd()
+                and not @CheckKind(TokenModule.TokenKind::RightBrace)
+                and @Tokens[@Current].Line == @Tokens[@Current - 1].Line
             ) {
-                statement.Children = array<Ast.Node>(@this.ParseExpression(0));
+                statement.Children = array<Ast.Node>(@ParseExpression(0));
             }
-            @this.ExpectStatementTerminator("return");
-            statement.EndToken = @this.Current;
+            @ExpectStatementTerminator("return");
+            statement.EndToken = @Current;
             return statement;
         }
 
-        if (@this.CheckText("if")) {
-            return @this.ParseIf();
-        }
-        if (@this.CheckText("while")) {
-            return @this.ParseWhile();
-        }
-        if (@this.CheckText("do")) {
-            return @this.ParseDoWhile();
-        }
-        if (@this.CheckText("for")) {
-            return @this.ParseFor();
-        }
-        if (@this.CheckText("guard")) {
-            return @this.ParseGuard();
-        }
-        if (@this.CheckText("try")) {
-            return @this.ParseTry();
-        }
-        if (@CheckText("match")) {
-            return @ParseMatch()
-        }
-        if (@this.CheckText("break") or @this.CheckText("continue")) {
-            string keyword = @this.Text(@this.Current);
-            @this.Current += 1;
-            Ast.NodeKind jumpKind = Ast.NodeKind::BreakStatement;
-            if (keyword == "continue") {
-                jumpKind = Ast.NodeKind::ContinueStatement;
+        if (not @IsAtEnd()) {
+            << One lexeme read instead of one per keyword.
+            string keyword = @Text(@Current)
+            match (keyword) {
+                "if" => return @ParseIf()
+                "while" => return @ParseWhile()
+                "do" => return @ParseDoWhile()
+                "for" => return @ParseFor()
+                "guard" => return @ParseGuard()
+                "try" => return @ParseTry()
+                "match" => return @ParseMatch()
+                "break", "continue" => {
+                    @Current += 1
+                    Ast.NodeKind jumpKind = Ast.NodeKind::BreakStatement
+                    if (keyword == "continue") {
+                        jumpKind = Ast.NodeKind::ContinueStatement
+                    }
+                    @ExpectStatementTerminator(keyword)
+                    return @NewNode(jumpKind, keyword, "", "", startToken, @Current)
+                }
+                "else", "catch" => {
+                    report(
+                        "'" .: keyword .: "' without a matching statement at "
+                            .: @Tokens[@Current].Line .: ":" .: @Tokens[@Current].Column
+                    )
+                }
+                _ => {}
             }
-            @this.ExpectStatementTerminator(keyword);
-            return @this.NewNode(jumpKind, keyword, "", "", startToken, @this.Current);
-        }
-        if (@this.CheckText("else") or @this.CheckText("catch")) {
-            report(
-                "'" .: @this.Text(@this.Current) .: "' without a matching statement at "
-                    .: @this.Tokens[@this.Current].Line .: ":" .: @this.Tokens[@this.Current].Column
-            );
-            @this.Current += 1;
         }
 
         if (
-            @this.CheckText("auto")
-            or @this.CheckText("const")
-            or @this.LooksLikeDeclaration(@this.Current)
+            @CheckText("auto")
+            or @CheckText("const")
+            or @LooksLikeDeclaration(@Current)
         ) {
-            return @this.ParseDeclarationOrStatement();
+            return @ParseDeclarationOrStatement();
         }
 
-        Ast.Node expression = @this.ParseExpression(0);
-        @this.ExpectStatementTerminator("expression");
-        Ast.Node statement = @this.NewNode(
+        Ast.Node expression = @ParseExpression(0);
+        @ExpectStatementTerminator("expression");
+        Ast.Node statement = @NewNode(
             Ast.NodeKind::ExpressionStatement,
             "",
             "",
             "",
             startToken,
-            @this.Current
+            @Current
         );
         statement.Children = array<Ast.Node>(expression);
         return statement;
     }
 
     Ast.Node ParseCondition(string statement) {
-        @this.ExpectKind(TokenModule.TokenKind::LeftParen, "'(' after " .: statement);
-        Ast.Node condition = @this.ParseExpression(0);
-        @this.ExpectKind(TokenModule.TokenKind::RightParen, "')' after " .: statement .: " condition");
+        @ExpectKind(TokenModule.TokenKind::LeftParen, "'(' after " .: statement);
+        Ast.Node condition = @ParseExpression(0);
+        @ExpectKind(TokenModule.TokenKind::RightParen, "')' after " .: statement .: " condition");
         return condition;
     }
 
     << if (cond) { } [else if (cond) { }] [else { }]
     << Children: condition, then-block, optional else (Block or IfStatement).
     Ast.Node ParseIf() {
-        number startToken = @this.Current;
-        @this.ExpectText("if", "'if'");
-        Ast.Node statement = @this.NewNode(Ast.NodeKind::IfStatement, "", "", "", startToken, @this.Current);
-        push(statement.Children, @this.ParseCondition("if"));
-        push(statement.Children, @this.ParseBlock());
-        if (@this.MatchText("else")) {
-            if (@this.CheckText("if")) {
-                push(statement.Children, @this.ParseIf());
+        number startToken = @Current;
+        @ExpectText("if", "'if'");
+        Ast.Node statement = @NewNode(Ast.NodeKind::IfStatement, "", "", "", startToken, @Current);
+        push(statement.Children, @ParseCondition("if"));
+        push(statement.Children, @ParseBlock());
+        if (@MatchText("else")) {
+            if (@CheckText("if")) {
+                push(statement.Children, @ParseIf());
             } else {
-                push(statement.Children, @this.ParseBlock());
+                push(statement.Children, @ParseBlock());
             }
         }
-        statement.EndToken = @this.Current;
+        statement.EndToken = @Current;
         return statement;
     }
 
     << while (cond) { }  -> Children: condition, body.
     Ast.Node ParseWhile() {
-        number startToken = @this.Current;
-        @this.ExpectText("while", "'while'");
-        Ast.Node statement = @this.NewNode(Ast.NodeKind::WhileStatement, "", "", "", startToken, @this.Current);
-        push(statement.Children, @this.ParseCondition("while"));
-        push(statement.Children, @this.ParseBlock());
-        statement.EndToken = @this.Current;
+        number startToken = @Current;
+        @ExpectText("while", "'while'");
+        Ast.Node statement = @NewNode(Ast.NodeKind::WhileStatement, "", "", "", startToken, @Current);
+        push(statement.Children, @ParseCondition("while"));
+        push(statement.Children, @ParseBlock());
+        statement.EndToken = @Current;
         return statement;
     }
 
     << do { } while (cond)  -> Children: body, condition.
     Ast.Node ParseDoWhile() {
-        number startToken = @this.Current;
-        @this.ExpectText("do", "'do'");
-        Ast.Node statement = @this.NewNode(Ast.NodeKind::DoWhileStatement, "", "", "", startToken, @this.Current);
-        push(statement.Children, @this.ParseBlock());
-        @this.ExpectText("while", "'while' after do block");
-        push(statement.Children, @this.ParseCondition("do-while"));
-        @this.ExpectStatementTerminator("do-while");
-        statement.EndToken = @this.Current;
+        number startToken = @Current;
+        @ExpectText("do", "'do'");
+        Ast.Node statement = @NewNode(Ast.NodeKind::DoWhileStatement, "", "", "", startToken, @Current);
+        push(statement.Children, @ParseBlock());
+        @ExpectText("while", "'while' after do block");
+        push(statement.Children, @ParseCondition("do-while"));
+        @ExpectStatementTerminator("do-while");
+        statement.EndToken = @Current;
         return statement;
     }
 
     << for (Type item in values) { }
     << Children: loop variable (VariableDeclaration), iterable, body.
     Ast.Node ParseFor() {
-        number startToken = @this.Current;
-        @this.ExpectText("for", "'for'");
-        @this.ExpectKind(TokenModule.TokenKind::LeftParen, "'(' after for");
+        number startToken = @Current;
+        @ExpectText("for", "'for'");
+        @ExpectKind(TokenModule.TokenKind::LeftParen, "'(' after for");
 
-        number variableStart = @this.Current;
-        bool isAuto = @this.MatchText("auto");
+        number variableStart = @Current;
+        bool isAuto = @MatchText("auto");
         string typeName = "auto";
         if (not isAuto) {
-            typeName = @this.ParseTypeName();
+            typeName = @ParseTypeName();
         }
-        TokenModule.Token nameToken = @this.ExpectKind(
+        TokenModule.Token nameToken = @ExpectKind(
             TokenModule.TokenKind::Identifier,
             "loop variable name"
         );
-        Ast.Node variable = @this.NewNode(
+        Ast.Node variable = @NewNode(
             Ast.NodeKind::VariableDeclaration,
-            TokenModule.GetLexeme(@this.Source, nameToken),
+            TokenModule.GetLexeme(@Source, nameToken),
             typeName,
             "",
             variableStart,
-            @this.Current
+            @Current
         );
         variable.IsAuto = isAuto;
 
-        if (not @this.MatchText("in")) {
+        if (not @MatchText("in")) {
             report(
-                "expected 'in' after loop variable at " .: @this.Tokens[@this.Current].Line
-                    .: ":" .: @this.Tokens[@this.Current].Column
+                "expected 'in' after loop variable at " .: @Tokens[@Current].Line
+                    .: ":" .: @Tokens[@Current].Column
                     .: "; CL++ loops use 'for (Type item in values)', use while for counters"
             );
         }
-        Ast.Node iterable = @this.ParseExpression(0);
-        @this.ExpectKind(TokenModule.TokenKind::RightParen, "')' after for iterable");
+        Ast.Node iterable = @ParseExpression(0);
+        @ExpectKind(TokenModule.TokenKind::RightParen, "')' after for iterable");
 
-        Ast.Node statement = @this.NewNode(Ast.NodeKind::ForInStatement, "", "", "", startToken, @this.Current);
+        Ast.Node statement = @NewNode(Ast.NodeKind::ForInStatement, "", "", "", startToken, @Current);
         push(statement.Children, variable);
         push(statement.Children, iterable);
-        push(statement.Children, @this.ParseBlock());
-        statement.EndToken = @this.Current;
+        push(statement.Children, @ParseBlock());
+        statement.EndToken = @Current;
         return statement;
     }
 
     << guard (cond) else { }  -> Children: condition, else-block.
     Ast.Node ParseGuard() {
-        number startToken = @this.Current;
-        @this.ExpectText("guard", "'guard'");
-        Ast.Node statement = @this.NewNode(Ast.NodeKind::GuardStatement, "", "", "", startToken, @this.Current);
-        push(statement.Children, @this.ParseCondition("guard"));
-        @this.ExpectText("else", "'else' after guard condition");
-        push(statement.Children, @this.ParseBlock());
-        statement.EndToken = @this.Current;
+        number startToken = @Current;
+        @ExpectText("guard", "'guard'");
+        Ast.Node statement = @NewNode(Ast.NodeKind::GuardStatement, "", "", "", startToken, @Current);
+        push(statement.Children, @ParseCondition("guard"));
+        @ExpectText("else", "'else' after guard condition");
+        push(statement.Children, @ParseBlock());
+        statement.EndToken = @Current;
         return statement;
     }
 
@@ -1320,6 +1370,13 @@ export def Parser {
             @ExpectKind(TokenModule.TokenKind::MatchArmOperator, "'=>' after match case")
             if (@CheckKind(TokenModule.TokenKind::LeftBrace)) {
                 push(arm.Children, @ParseBlock())
+            } else if (@CheckText("return") or @CheckText("break") or @CheckText("continue")) {
+                << `"a" => return 1`: a jump as the whole arm.
+                number jumpStart = @Current
+                Ast.Node block = @NewNode(Ast.NodeKind::Block, "", "", "", jumpStart, @Current)
+                push(block.Children, @ParseStatement())
+                block.EndToken = @Current
+                push(arm.Children, block)
             } else {
                 number bodyStart = @Current
                 Ast.Node expression = @ParseExpression(0)
@@ -1340,32 +1397,52 @@ export def Parser {
     << try { } catch (error) { }
     << Children: try-block, catch-block, optional binding (VariableDeclaration).
     Ast.Node ParseTry() {
-        number startToken = @this.Current;
-        @this.ExpectText("try", "'try'");
-        Ast.Node statement = @this.NewNode(Ast.NodeKind::TryStatement, "", "", "", startToken, @this.Current);
-        push(statement.Children, @this.ParseBlock());
-        @this.ExpectText("catch", "'catch' after try block");
-
-        Ast.Node binding = @this.NewNode(Ast.NodeKind::VariableDeclaration, "", "", "", @this.Current, @this.Current);
-        bool hasBinding = false;
-        if (@this.MatchKind(TokenModule.TokenKind::LeftParen)) {
-            TokenModule.Token bindingName = @this.ExpectKind(
-                TokenModule.TokenKind::Identifier,
-                "error name in catch"
-            );
-            @this.ExpectKind(TokenModule.TokenKind::RightParen, "')' after catch binding");
-            binding.Name = TokenModule.GetLexeme(@this.Source, bindingName);
-            binding.EndToken = @this.Current;
-            statement.Name = binding.Name;
-            hasBinding = true;
+        number startToken = @Current;
+        @ExpectText("try", "'try'");
+        Ast.Node statement = @NewNode(Ast.NodeKind::TryStatement, "", "", "", startToken, @Current)
+        push(statement.Children, @ParseBlock())
+        if (not @CheckText("catch")) {
+            @ExpectText("catch", "'catch' after try block")
         }
-
-        push(statement.Children, @this.ParseBlock());
-        if (hasBinding) {
-            push(statement.Children, binding);
+        << Children: the try block, then one CatchClause per `catch`, tried in order:
+        << `catch (NotFound e)` only takes errors reported with a NotFound object,
+        << `catch (e)` (or `catch`) takes every error.
+        bool catchesAll = false
+        while (@CheckText("catch")) {
+            number clauseStart = @Current
+            @Current += 1
+            Ast.Node clause = @NewNode(Ast.NodeKind::CatchClause, "", "", "", clauseStart, @Current)
+            if (@MatchKind(TokenModule.TokenKind::LeftParen)) {
+                bool untyped = @Current + 1 < len(@Tokens)
+                    and @Tokens[@Current + 1].Kind == TokenModule.TokenKind::RightParen
+                if (not untyped) {
+                    clause.TypeName = @ParseTypeName()
+                }
+                TokenModule.Token bindingName = @ExpectKind(
+                    TokenModule.TokenKind::Identifier,
+                    "error name in catch"
+                )
+                clause.Name = TokenModule.GetLexeme(@Source, bindingName)
+                @ExpectKind(TokenModule.TokenKind::RightParen, "')' after catch binding")
+            }
+            if (catchesAll) {
+                report(
+                    "a catch after 'catch (e)' never runs at " .: @Tokens[clauseStart].Line
+                        .: ": 'catch (e)' catches every error, so put it last"
+                )
+            }
+            if (clause.TypeName == "") {
+                catchesAll = true
+            }
+            push(clause.Children, @ParseBlock())
+            clause.EndToken = @Current
+            if (statement.Name == "") {
+                statement.Name = clause.Name
+            }
+            push(statement.Children, clause)
         }
-        statement.EndToken = @this.Current;
-        return statement;
+        statement.EndToken = @Current
+        return statement
     }
 
     << `(Type value)`: a type name directly followed by the start of a value.
@@ -1439,25 +1516,25 @@ export def Parser {
 
     bool LooksLikeTypedCollection() {
         if (
-            not @this.IsTypeWord(@this.Current)
-            or @this.Current + 1 >= len(@this.Tokens)
-            or @this.Text(@this.Current + 1) != "<"
+            not @IsTypeWord(@Current)
+            or @Current + 1 >= len(@Tokens)
+            or @Text(@Current + 1) != "<"
         ) {
             return false;
         }
 
-        number cursor = @this.Current + 1;
+        number cursor = @Current + 1;
         number genericDepth = 0;
-        while (cursor < len(@this.Tokens)) {
-            string text = @this.Text(cursor);
+        while (cursor < len(@Tokens)) {
+            string text = @Text(cursor);
             if (text == "<") {
                 genericDepth += 1;
             } else if (text == ">") {
                 genericDepth -= 1;
                 if (genericDepth == 0) {
                     cursor += 1;
-                    return cursor < len(@this.Tokens)
-                        and @this.Tokens[cursor].Kind == TokenModule.TokenKind::LeftParen;
+                    return cursor < len(@Tokens)
+                        and @Tokens[cursor].Kind == TokenModule.TokenKind::LeftParen;
                 }
             }
             cursor += 1;
@@ -1469,10 +1546,10 @@ export def Parser {
     << 6 range, 7 bitwise, 8 additive/concat, 9 multiplicative,
     << 10 prefix operand, 11 postfix.
     number Precedence(number index) {
-        if (@this.Tokens[index].Kind == TokenModule.TokenKind::AssignmentOperator) {
+        if (@Tokens[index].Kind == TokenModule.TokenKind::AssignmentOperator) {
             return 1;
         }
-        string op = @this.Text(index);
+        string op = @Text(index);
         if (op == "or") {
             return 3;
         }
@@ -1498,14 +1575,14 @@ export def Parser {
     }
 
     bool OnSameLine() {
-        return @this.Tokens[@this.Current].Line == @this.Tokens[@this.Current - 1].Line;
+        return @Tokens[@Current].Line == @Tokens[@Current - 1].Line;
     }
 
     << `Type { Field = value }` or `Type {}` right after a type path on the same line.
     bool LooksLikeObjectConstruction(Ast.Node left) {
         if (
-            not @this.CheckKind(TokenModule.TokenKind::LeftBrace)
-            or not @this.OnSameLine()
+            not @CheckKind(TokenModule.TokenKind::LeftBrace)
+            or not @OnSameLine()
             or not (
                 left.Kind == Ast.NodeKind::IdentifierExpression
                 or (left.Kind == Ast.NodeKind::MemberExpression and left.Name != "[]")
@@ -1513,50 +1590,50 @@ export def Parser {
         ) {
             return false;
         }
-        number next = @this.Current + 1;
-        if (next >= len(@this.Tokens)) {
+        number next = @Current + 1;
+        if (next >= len(@Tokens)) {
             return false;
         }
-        if (@this.Tokens[next].Kind == TokenModule.TokenKind::RightBrace) {
+        if (@Tokens[next].Kind == TokenModule.TokenKind::RightBrace) {
             return true;
         }
-        return @this.Tokens[next].Kind == TokenModule.TokenKind::Identifier
-            and next + 1 < len(@this.Tokens)
-            and @this.Text(next + 1) == "=";
+        return @Tokens[next].Kind == TokenModule.TokenKind::Identifier
+            and next + 1 < len(@Tokens)
+            and @Text(next + 1) == "=";
     }
 
     Ast.Node ParseObjectConstruction(Ast.Node typePath) {
-        Ast.Node construction = @this.NewNode(
+        Ast.Node construction = @NewNode(
             Ast.NodeKind::ObjectConstruction,
             "",
             "",
             "",
             typePath.StartToken,
-            @this.Current
+            @Current
         );
         push(construction.Children, typePath);
-        @this.ExpectKind(TokenModule.TokenKind::LeftBrace, "'{' to start object construction");
+        @ExpectKind(TokenModule.TokenKind::LeftBrace, "'{' to start object construction");
 
         while (
-            not @this.CheckKind(TokenModule.TokenKind::RightBrace)
-            and not @this.IsAtEnd()
+            not @CheckKind(TokenModule.TokenKind::RightBrace)
+            and not @IsAtEnd()
         ) {
-            number fieldStart = @this.Current;
-            TokenModule.Token fieldName = @this.ExpectKind(
+            number fieldStart = @Current;
+            TokenModule.Token fieldName = @ExpectKind(
                 TokenModule.TokenKind::Identifier,
                 "field name in object construction"
             );
-            @this.ExpectText("=", "'=' after field name");
-            Ast.Node field = @this.NewNode(
+            @ExpectText("=", "'=' after field name");
+            Ast.Node field = @NewNode(
                 Ast.NodeKind::FieldInitializer,
-                TokenModule.GetLexeme(@this.Source, fieldName),
+                TokenModule.GetLexeme(@Source, fieldName),
                 "",
                 "",
                 fieldStart,
-                @this.Current
+                @Current
             );
-            push(field.Children, @this.ParseExpression(2));
-            field.EndToken = @this.Current;
+            push(field.Children, @ParseExpression(2));
+            field.EndToken = @Current;
 
             number previous = 1;
             while (previous < len(construction.Children)) {
@@ -1568,58 +1645,58 @@ export def Parser {
             }
             push(construction.Children, field);
 
-            if (@this.MatchKind(TokenModule.TokenKind::Comma)) {
+            if (@MatchKind(TokenModule.TokenKind::Comma)) {
                 continue;
             }
-            if (@this.CheckKind(TokenModule.TokenKind::RightBrace) or @this.IsAtEnd()) {
+            if (@CheckKind(TokenModule.TokenKind::RightBrace) or @IsAtEnd()) {
                 break;
             }
-            if (not @this.OnSameLine()) {
+            if (not @OnSameLine()) {
                 continue;
             }
             report(
                 "expected ',' or line break after field initializer at "
-                    .: @this.Tokens[@this.Current].Line .: ":" .: @this.Tokens[@this.Current].Column
+                    .: @Tokens[@Current].Line .: ":" .: @Tokens[@Current].Column
             );
             break;
         }
 
-        @this.ExpectKind(TokenModule.TokenKind::RightBrace, "'}' after object construction");
-        construction.EndToken = @this.Current;
+        @ExpectKind(TokenModule.TokenKind::RightBrace, "'}' after object construction");
+        construction.EndToken = @Current;
         return construction;
     }
 
     Ast.Node ParseExpression(number minimumPrecedence) {
-        Ast.Node left = @this.ParsePrefix();
+        Ast.Node left = @ParsePrefix();
 
-        while (not @this.IsAtEnd()) {
-            if (@this.CheckKind(TokenModule.TokenKind::LeftParen) and @this.OnSameLine()) {
+        while (not @IsAtEnd()) {
+            if (@CheckKind(TokenModule.TokenKind::LeftParen) and @OnSameLine()) {
                 number startToken = left.StartToken;
-                @this.Current += 1;
-                Ast.Node call = @this.NewNode(
+                @Current += 1;
+                Ast.Node call = @NewNode(
                     Ast.NodeKind::CallExpression,
                     "",
                     "",
                     "",
                     startToken,
-                    @this.Current
+                    @Current
                 );
                 push(call.Children, left);
-                if (not @this.CheckKind(TokenModule.TokenKind::RightParen)) {
+                if (not @CheckKind(TokenModule.TokenKind::RightParen)) {
                     while (true) {
-                        push(call.Children, @this.ParseExpression(0));
-                        if (not @this.MatchKind(TokenModule.TokenKind::Comma)) {
+                        push(call.Children, @ParseExpression(0));
+                        if (not @MatchKind(TokenModule.TokenKind::Comma)) {
                             break;
                         }
                     }
                 }
-                @this.ExpectKind(TokenModule.TokenKind::RightParen, "')' after arguments");
-                call.EndToken = @this.Current;
+                @ExpectKind(TokenModule.TokenKind::RightParen, "')' after arguments");
+                call.EndToken = @Current;
                 left = call;
                 continue;
             }
 
-            if (@this.MatchKind(TokenModule.TokenKind::MemberAccessOperator)) {
+            if (@MatchKind(TokenModule.TokenKind::MemberAccessOperator)) {
                 number startToken = left.StartToken;
                 << Keywords are valid member names: Text.join, Fs.read.
                 TokenModule.Token member = @Tokens[@Current]
@@ -1628,59 +1705,59 @@ export def Parser {
                 } else {
                     member = @ExpectKind(TokenModule.TokenKind::Identifier, "member name after '.'")
                 }
-                Ast.Node access = @this.NewNode(
+                Ast.Node access = @NewNode(
                     Ast.NodeKind::MemberExpression,
-                    TokenModule.GetLexeme(@this.Source, member),
+                    TokenModule.GetLexeme(@Source, member),
                     "",
                     "",
                     startToken,
-                    @this.Current
+                    @Current
                 );
                 push(access.Children, left);
                 left = access;
                 continue;
             }
 
-            if (@this.MatchKind(TokenModule.TokenKind::ScopeResolutionOperator)) {
+            if (@MatchKind(TokenModule.TokenKind::ScopeResolutionOperator)) {
                 number startToken = left.StartToken;
-                TokenModule.Token member = @this.Tokens[@this.Current];
-                if (not @this.IsTypeWord(@this.Current)) {
+                TokenModule.Token member = @Tokens[@Current];
+                if (not @IsTypeWord(@Current)) {
                     report(
                         "expected name after '::' at " .: member.Line .: ":" .: member.Column
                     );
                 } else {
-                    @this.Current += 1;
+                    @Current += 1;
                 }
-                Ast.Node scoped = @this.NewNode(
+                Ast.Node scoped = @NewNode(
                     Ast.NodeKind::ScopeExpression,
-                    TokenModule.GetLexeme(@this.Source, member),
+                    TokenModule.GetLexeme(@Source, member),
                     "",
                     "",
                     startToken,
-                    @this.Current
+                    @Current
                 );
                 push(scoped.Children, left);
                 left = scoped;
                 continue;
             }
 
-            if (@this.LooksLikeObjectConstruction(left)) {
-                left = @this.ParseObjectConstruction(left);
+            if (@LooksLikeObjectConstruction(left)) {
+                left = @ParseObjectConstruction(left);
                 continue;
             }
 
-            if (@this.CheckKind(TokenModule.TokenKind::LeftBracket) and @this.OnSameLine()) {
+            if (@CheckKind(TokenModule.TokenKind::LeftBracket) and @OnSameLine()) {
                 number startToken = left.StartToken;
-                @this.Current += 1;
-                Ast.Node indexExpression = @this.ParseExpression(0);
-                @this.ExpectKind(TokenModule.TokenKind::RightBracket, "']' after index");
-                Ast.Node access = @this.NewNode(
+                @Current += 1;
+                Ast.Node indexExpression = @ParseExpression(0);
+                @ExpectKind(TokenModule.TokenKind::RightBracket, "']' after index");
+                Ast.Node access = @NewNode(
                     Ast.NodeKind::MemberExpression,
                     "[]",
                     "",
                     "",
                     startToken,
-                    @this.Current
+                    @Current
                 );
                 push(access.Children, left);
                 push(access.Children, indexExpression);
@@ -1689,20 +1766,20 @@ export def Parser {
             }
 
             if (
-                @this.CheckKind(TokenModule.TokenKind::IncrementOperator)
-                and @this.OnSameLine()
+                @CheckKind(TokenModule.TokenKind::IncrementOperator)
+                and @OnSameLine()
                 and 11 >= minimumPrecedence
             ) {
-                string op = @this.Text(@this.Current);
+                string op = @Text(@Current);
                 number startToken = left.StartToken;
-                @this.Current += 1;
-                Ast.Node unary = @this.NewNode(
+                @Current += 1;
+                Ast.Node unary = @NewNode(
                     Ast.NodeKind::UnaryExpression,
                     op,
                     "postfix",
                     "",
                     startToken,
-                    @this.Current
+                    @Current
                 );
                 push(unary.Children, left);
                 left = unary;
@@ -1710,21 +1787,21 @@ export def Parser {
             }
 
             if (
-                @this.CheckKind(TokenModule.TokenKind::ConditionalOperator)
+                @CheckKind(TokenModule.TokenKind::ConditionalOperator)
                 and 2 >= minimumPrecedence
             ) {
                 number startToken = left.StartToken;
-                @this.Current += 1;
-                Ast.Node whenTrue = @this.ParseExpression(0);
-                @this.ExpectKind(TokenModule.TokenKind::Colon, "':' in conditional expression");
-                Ast.Node whenFalse = @this.ParseExpression(2);
-                Ast.Node conditional = @this.NewNode(
+                @Current += 1;
+                Ast.Node whenTrue = @ParseExpression(0);
+                @ExpectKind(TokenModule.TokenKind::Colon, "':' in conditional expression");
+                Ast.Node whenFalse = @ParseExpression(2);
+                Ast.Node conditional = @NewNode(
                     Ast.NodeKind::ConditionalExpression,
                     "?",
                     "",
                     "",
                     startToken,
-                    @this.Current
+                    @Current
                 );
                 push(conditional.Children, left);
                 push(conditional.Children, whenTrue);
@@ -1733,31 +1810,31 @@ export def Parser {
                 continue;
             }
 
-            string op = @this.Text(@this.Current);
-            number precedence = @this.Precedence(@this.Current);
+            string op = @Text(@Current);
+            number precedence = @Precedence(@Current);
             if (precedence == 0 or precedence < minimumPrecedence) {
                 break;
             }
 
             bool isAssignment = precedence == 1;
             number startToken = left.StartToken;
-            @this.Current += 1;
+            @Current += 1;
             number nextMinimum = precedence + 1;
             if (isAssignment) {
                 nextMinimum = precedence;
             }
-            Ast.Node right = @this.ParseExpression(nextMinimum);
+            Ast.Node right = @ParseExpression(nextMinimum);
             Ast.NodeKind kind = Ast.NodeKind::BinaryExpression;
             if (isAssignment) {
                 kind = Ast.NodeKind::Assignment;
             }
-            Ast.Node binary = @this.NewNode(
+            Ast.Node binary = @NewNode(
                 kind,
                 op,
                 "",
                 "",
                 startToken,
-                @this.Current
+                @Current
             );
             push(binary.Children, left);
             push(binary.Children, right);
@@ -1767,20 +1844,71 @@ export def Parser {
         return left;
     }
 
+    << `255u8` -> "u8"; "" when the number has no type suffix.
+    string NumberSuffix(string lexeme) {
+        for (string suffix in array<string>("i16", "i32", "i64", "u16", "u32", "u64", "f16", "f32", "f64", "i8", "u8")) {
+            if (len(lexeme) > len(suffix) and lexeme[len(lexeme) - len(suffix) .. len(lexeme)] == suffix) {
+                string digits = lexeme[0 .. len(lexeme) - len(suffix)]
+                bool hex = len(digits) > 1 and (digits[0 .. 2] == "0x" or digits[0 .. 2] == "0X")
+                if (not (hex and suffix[0] == "f")) {
+                    return suffix
+                }
+            }
+        }
+        return ""
+    }
+
+    bool IsNumberToken(number index) {
+        if (index >= len(@Tokens)) {
+            return false
+        }
+        TokenModule.TokenKind kind = @Tokens[index].Kind
+        return kind == TokenModule.TokenKind::DecimalIntegerLiteral
+            or kind == TokenModule.TokenKind::BinaryIntegerLiteral
+            or kind == TokenModule.TokenKind::HexIntegerLiteral
+            or kind == TokenModule.TokenKind::FloatLiteral
+    }
+
+    << A number token as a literal; with a type suffix, `(Type literal)`.
+    Ast.Node NumberLiteral(number startToken, bool negative) {
+        string lexeme = @Text(@Current)
+        string suffix = @NumberSuffix(lexeme)
+        @Current += 1
+        string digits = lexeme[0 .. len(lexeme) - len(suffix)]
+        Ast.Node literal = @NewNode(Ast.NodeKind::LiteralExpression, "", "", digits, startToken, @Current)
+        if (negative) {
+            Ast.Node minus = @NewNode(Ast.NodeKind::UnaryExpression, "-", "prefix", "", startToken, @Current)
+            push(minus.Children, literal)
+            literal = minus
+        }
+        if (suffix == "") {
+            return literal
+        }
+        Ast.Node typed = @NewNode(Ast.NodeKind::TypedExpression, "", suffix, "", startToken, @Current)
+        push(typed.Children, literal)
+        return typed
+    }
+
     Ast.Node ParsePrefix() {
-        number startToken = @this.Current;
-        string text = @this.Text(@this.Current);
+        number startToken = @Current;
+        string text = @Text(@Current);
+
+        << `-128i8`: the negative literal has the type, so the smallest value fits.
+        if (text == "-" and @IsNumberToken(@Current + 1) and @NumberSuffix(@Text(@Current + 1)) != "") {
+            @Current += 1
+            return @NumberLiteral(startToken, true)
+        }
 
         if (text == "!" or text == "not" or text == "-" or text == "+" or text == "~") {
-            @this.Current += 1;
-            Ast.Node operand = @this.ParseExpression(10);
-            Ast.Node unary = @this.NewNode(
+            @Current += 1;
+            Ast.Node operand = @ParseExpression(10);
+            Ast.Node unary = @NewNode(
                 Ast.NodeKind::UnaryExpression,
                 text,
                 "prefix",
                 "",
                 startToken,
-                @this.Current
+                @Current
             );
             push(unary.Children, operand);
             return unary;
@@ -1793,7 +1921,7 @@ export def Parser {
                 return self
             }
 
-            << `@Name` is shorthand for `@this.Name`.
+            << `@Name` is shorthand for `@Name`.
             TokenModule.Token member = @Tokens[@Current]
             if (
                 member.Kind != TokenModule.TokenKind::Identifier
@@ -1830,9 +1958,9 @@ export def Parser {
             return typed
         }
 
-        if (@this.MatchKind(TokenModule.TokenKind::LeftParen)) {
-            Ast.Node expression = @this.ParseExpression(0);
-            @this.ExpectKind(TokenModule.TokenKind::RightParen, "')' after expression");
+        if (@MatchKind(TokenModule.TokenKind::LeftParen)) {
+            Ast.Node expression = @ParseExpression(0);
+            @ExpectKind(TokenModule.TokenKind::RightParen, "')' after expression");
             return expression;
         }
 
@@ -1842,9 +1970,9 @@ export def Parser {
             return @NewNode(Ast.NodeKind::IdentifierExpression, baseName, genericType, "", startToken, @Current)
         }
 
-        if (@this.LooksLikeTypedCollection()) {
-            string typeName = @this.ParseTypeName();
-            @this.ExpectKind(TokenModule.TokenKind::LeftParen, "'(' after collection type");
+        if (@LooksLikeTypedCollection()) {
+            string typeName = @ParseTypeName();
+            @ExpectKind(TokenModule.TokenKind::LeftParen, "'(' after collection type");
             array<Ast.Node> arguments = array<Ast.Node>()
             if (not @CheckKind(TokenModule.TokenKind::RightParen)) {
                 while (true) {
@@ -1854,7 +1982,7 @@ export def Parser {
                     }
                 }
             }
-            @this.ExpectKind(TokenModule.TokenKind::RightParen, "')' after collection initializer");
+            @ExpectKind(TokenModule.TokenKind::RightParen, "')' after collection initializer");
 
             << One `{ ... }` literal is the whole collection; anything else is the element list.
             Ast.Node initializer = @CreateEmptyCollection(typeName, @Current)
@@ -1873,64 +2001,63 @@ export def Parser {
                 initializer = @NewNode(Ast.NodeKind::ArrayLiteral, "", "", "", arguments[0].StartToken, @Current)
                 initializer.Children = arguments
             }
-            initializer = @this.ApplyCollectionType(initializer, typeName);
-            Ast.Node typed = @this.NewNode(
+            initializer = @ApplyCollectionType(initializer, typeName);
+            Ast.Node typed = @NewNode(
                 Ast.NodeKind::TypedCollectionExpression,
                 "",
                 typeName,
                 "",
                 startToken,
-                @this.Current
+                @Current
             );
             push(typed.Children, initializer);
             return typed;
         }
 
-        if (@this.CheckKind(TokenModule.TokenKind::LeftBrace)) {
-            return @this.ParseCollectionLiteral();
+        if (@CheckKind(TokenModule.TokenKind::LeftBrace)) {
+            return @ParseCollectionLiteral();
         }
 
         if (@CheckKind(TokenModule.TokenKind::TemplateStart)) {
             return @ParseTemplate()
         }
 
-        TokenModule.Token token = @this.Tokens[@this.Current];
+        TokenModule.Token token = @Tokens[@Current];
+        if (@IsNumberToken(@Current)) {
+            return @NumberLiteral(startToken, false)
+        }
         if (
-            token.Kind == TokenModule.TokenKind::DecimalIntegerLiteral
-            or token.Kind == TokenModule.TokenKind::BinaryIntegerLiteral
-            or token.Kind == TokenModule.TokenKind::HexIntegerLiteral
-            or token.Kind == TokenModule.TokenKind::FloatLiteral
-            or token.Kind == TokenModule.TokenKind::StringLiteral
+            token.Kind == TokenModule.TokenKind::StringLiteral
             or token.Kind == TokenModule.TokenKind::BooleanLiteral
             or token.Kind == TokenModule.TokenKind::NullLiteral
         ) {
-            @this.Current += 1;
-            return @this.NewNode(
+            @Current += 1;
+            return @NewNode(
                 Ast.NodeKind::LiteralExpression,
                 "",
                 "",
-                TokenModule.GetLexeme(@this.Source, token),
+                TokenModule.GetLexeme(@Source, token),
                 startToken,
-                @this.Current
+                @Current
             );
         }
 
         if (token.Kind == TokenModule.TokenKind::Identifier or token.Kind == TokenModule.TokenKind::Keyword) {
-            @this.Current += 1;
-            return @this.NewNode(
+            @Current += 1;
+            return @NewNode(
                 Ast.NodeKind::IdentifierExpression,
-                TokenModule.GetLexeme(@this.Source, token),
+                TokenModule.GetLexeme(@Source, token),
                 "",
                 "",
                 startToken,
-                @this.Current
+                @Current
             );
         }
 
         report(
             "expected expression at " .: token.Line .: ":" .: token.Column
         );
-        return @this.NewNode(
+        return @NewNode(
             Ast.NodeKind::LiteralExpression,
             "",
             "",
@@ -1941,9 +2068,9 @@ export def Parser {
     }
 
     Ast.Node ParseDictionaryKey() {
-        if (@this.MatchKind(TokenModule.TokenKind::LeftBracket)) {
-            Ast.Node keyNode = @this.ParseExpression(0);
-            @this.ExpectKind(TokenModule.TokenKind::RightBracket, "']' after dictionary key");
+        if (@MatchKind(TokenModule.TokenKind::LeftBracket)) {
+            Ast.Node keyNode = @ParseExpression(0);
+            @ExpectKind(TokenModule.TokenKind::RightBracket, "']' after dictionary key");
             return keyNode;
         }
         Ast.Node key = @ParseExpression(3)
@@ -1955,42 +2082,42 @@ export def Parser {
     }
 
     Ast.Node ParseCollectionLiteral() {
-        number startToken = @this.Current;
-        @this.ExpectKind(TokenModule.TokenKind::LeftBrace, "'{' to start collection literal");
+        number startToken = @Current;
+        @ExpectKind(TokenModule.TokenKind::LeftBrace, "'{' to start collection literal");
         bool isDictionary = false;
         if (
-            @this.CheckKind(TokenModule.TokenKind::LeftBracket)
-            or @this.Tokens[@this.Current].Kind == TokenModule.TokenKind::Identifier
-            or @this.Tokens[@this.Current].Kind == TokenModule.TokenKind::StringLiteral
+            @CheckKind(TokenModule.TokenKind::LeftBracket)
+            or @Tokens[@Current].Kind == TokenModule.TokenKind::Identifier
+            or @Tokens[@Current].Kind == TokenModule.TokenKind::StringLiteral
         ) {
-            number lookahead = @this.Current;
-            if (@this.Tokens[lookahead].Kind == TokenModule.TokenKind::LeftBracket) {
-                while (lookahead < len(@this.Tokens) and @this.Text(lookahead) != "]") {
+            number lookahead = @Current;
+            if (@Tokens[lookahead].Kind == TokenModule.TokenKind::LeftBracket) {
+                while (lookahead < len(@Tokens) and @Text(lookahead) != "]") {
                     lookahead += 1;
                 }
-                isDictionary = lookahead + 1 < len(@this.Tokens) and @this.Text(lookahead + 1) == "=";
+                isDictionary = lookahead + 1 < len(@Tokens) and @Text(lookahead + 1) == "=";
             } else {
-                isDictionary = lookahead + 1 < len(@this.Tokens)
-                    and @this.Text(lookahead + 1) == "=";
+                isDictionary = lookahead + 1 < len(@Tokens)
+                    and @Text(lookahead + 1) == "=";
             }
         }
 
-        Ast.Node literal = @this.NewNode(
+        Ast.Node literal = @NewNode(
             isDictionary ? Ast.NodeKind::DictionaryLiteral : Ast.NodeKind::ArrayLiteral,
             "",
             "",
             "",
             startToken,
-            @this.Current
+            @Current
         );
 
-        if (not @this.CheckKind(TokenModule.TokenKind::RightBrace)) {
+        if (not @CheckKind(TokenModule.TokenKind::RightBrace)) {
             while (true) {
                 if (isDictionary) {
-                    Ast.Node keyNode = @this.ParseDictionaryKey();
-                    @this.ExpectKind(TokenModule.TokenKind::AssignmentOperator, "'=' after dictionary key");
-                    Ast.Node value = @this.ParseExpression(0);
-                    Ast.Node entry = @this.NewNode(
+                    Ast.Node keyNode = @ParseDictionaryKey();
+                    @ExpectKind(TokenModule.TokenKind::AssignmentOperator, "'=' after dictionary key");
+                    Ast.Node value = @ParseExpression(0);
+                    Ast.Node entry = @NewNode(
                         Ast.NodeKind::ExpressionStatement,
                         "entry",
                         "",
@@ -2002,20 +2129,20 @@ export def Parser {
                     push(entry.Children, value);
                     push(literal.Children, entry);
                 } else {
-                    push(literal.Children, @this.ParseExpression(0));
+                    push(literal.Children, @ParseExpression(0));
                 }
 
-                if (not @this.MatchKind(TokenModule.TokenKind::Comma)) {
+                if (not @MatchKind(TokenModule.TokenKind::Comma)) {
                     break;
                 }
-                if (@this.CheckKind(TokenModule.TokenKind::RightBrace)) {
+                if (@CheckKind(TokenModule.TokenKind::RightBrace)) {
                     break;
                 }
             }
         }
 
-        @this.ExpectKind(TokenModule.TokenKind::RightBrace, "'}' after collection literal");
-        literal.EndToken = @this.Current;
+        @ExpectKind(TokenModule.TokenKind::RightBrace, "'}' after collection literal");
+        literal.EndToken = @Current;
         return literal;
     }
 }

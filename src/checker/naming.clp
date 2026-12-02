@@ -32,11 +32,11 @@ export def NamingChecker {
 
         string first = name[0 .. 1];
         if (
-            (convention == "camelCase" and not @this.IsLowerLetter(first))
+            (convention == "camelCase" and not @IsLowerLetter(first))
             or (
                 (convention == "PascalCase" or convention == "UPPERCASE"
                     or convention == "UPPER_SNAKE_CASE")
-                and not @this.IsUpperLetter(first)
+                and not @IsUpperLetter(first)
             )
         ) {
             return false;
@@ -46,9 +46,9 @@ export def NamingChecker {
         number index = 0;
         while (index < len(name)) {
             string character = name[index];
-            bool isUpper = @this.IsUpperLetter(character);
-            bool isLower = @this.IsLowerLetter(character);
-            bool isDigit = @this.IsDigit(character);
+            bool isUpper = @IsUpperLetter(character);
+            bool isLower = @IsLowerLetter(character);
+            bool isDigit = @IsDigit(character);
 
             if (convention == "UPPERCASE") {
                 if (not isUpper and not isDigit) {
@@ -107,12 +107,12 @@ export def NamingChecker {
         Ast.Node node,
         array<string> warnings
     ) {
-        string target = @this.TargetFor(node);
-        string convention = @this.ConventionFor(module, target);
+        string target = @TargetFor(node);
+        string convention = @ConventionFor(module, target);
         if (
             target != ""
             and convention != ""
-            and not @this.MatchesConvention(node.Name, convention)
+            and not @MatchesConvention(node.Name, convention)
         ) {
             push(
                 warnings,
@@ -123,7 +123,7 @@ export def NamingChecker {
 
         number index = 0;
         while (index < len(node.Children)) {
-            warnings = @this.CollectWarnings(module, node.Children[index], warnings);
+            warnings = @CollectWarnings(module, node.Children[index], warnings);
             index += 1;
         }
         return warnings;

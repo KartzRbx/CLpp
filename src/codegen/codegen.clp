@@ -21,7 +21,8 @@ const array<string> NUMERIC_TYPES = array<string>(
 )
 
 const array<string> BUILTINS = array<string>(
-    "post", "warn", "report", "len", "push", "pop", "insert", "remove", "find", "sort", "args"
+    "post", "warn", "report", "len", "push", "pop", "insert", "remove", "find", "sort", "args",
+    "freeze", "unfreeze", "isfreeze"
 )
 
 def Scope {
@@ -60,6 +61,9 @@ export def Generator {
     array<string> GlobalTypes
     array<string> NativeAliases
     array<string> NativeModules
+    << `def Hero = Units.Player`: alias names and the types they stand for.
+    array<string> AliasNames
+    array<string> AliasTargets
     array<Scope> Scopes
     array<Loop> Loops
     number Next
@@ -170,6 +174,9 @@ export def Generator {
             if (base.Name == "") {
                 @Fail(definition, "base def '" .: @BaseName(definition) .: "' not found")
             }
+            if (base.IsFinal) {
+                @Fail(definition, base.Name .: " is final, so " .: definition.Name .: " cannot inherit from it")
+            }
             for (Ast.Node inherited in owner.AllFields(base)) {
                 bool overridden = false
                 for (Ast.Node member in definition.Children) {
@@ -278,6 +285,8 @@ export def Generator {
             GlobalTypes = array<string>(),
             NativeAliases = array<string>(),
             NativeModules = array<string>(),
+            AliasNames = array<string>(),
+            AliasTargets = array<string>(),
             Scopes = array<Scope>(),
             Loops = array<Loop>()
         }
@@ -410,6 +419,68 @@ export def Generator {
         return Ast.Node { Name = "" }
     }
 
+    << The type an alias stands for: `Hero` -> `Units.Player`. Follows
+    << aliases of aliases, here and in linked modules; other names stay.
+    string Unalias(string written) {
+        string current = written
+        number steps = 0
+        while (steps < 8) {
+            steps += 1
+            number dot = Text.indexOf(current, ".")
+            if (dot > 0) {
+                number alias = find(@LinkAliases, current[0 .. dot])
+                if (alias < 0) {
+                    return current
+                }
+                string inner = @LinkedModule(@LinkPrefixes[alias]).Unalias(current[dot + 1 .. len(current)])
+                if (Text.contains(inner, ".")) {
+                    << An alias in the linked file that points into a third file.
+                    return current
+                }
+                return current[0 .. dot + 1] .: inner
+            }
+            number index = find(@AliasNames, current)
+            if (index < 0) {
+                return current
+            }
+            current = @AliasTargets[index]
+        }
+        return current
+    }
+
+    << The expression that names a type written `Name` or `Alias.Name`.
+    Ast.Node TypePath(string written, Ast.Node at) {
+        number dot = Text.indexOf(written, ".")
+        if (dot > 0) {
+            Ast.Node owner = Ast.Node { Kind = Ast.NodeKind::IdentifierExpression, Name = written[0 .. dot], StartToken = at.StartToken, EndToken = at.EndToken, Children = array<Ast.Node>() }
+            return Ast.Node { Kind = Ast.NodeKind::MemberExpression, Name = written[dot + 1 .. len(written)], StartToken = at.StartToken, EndToken = at.EndToken, Children = array<Ast.Node>({ owner }) }
+        }
+        return Ast.Node { Kind = Ast.NodeKind::IdentifierExpression, Name = written, StartToken = at.StartToken, EndToken = at.EndToken, Children = array<Ast.Node>() }
+    }
+
+    << Does the linked module with this prefix declare `name` itself?
+    bool LinkedDeclares(string prefix, string name) {
+        Generator linked = @LinkedModule(prefix)
+        return find(linked.Functions, name) >= 0
+            or find(linked.Globals, name) >= 0
+            or find(linked.Enums, name) >= 0
+            or linked.FindDef(name).Name != ""
+    }
+
+    << `Alias.Name` where Name is a member of the table the linked module
+    << returned (`return { Name = ... }`) instead of a declaration.
+    bool FromReturnedTable(string prefix, string name) {
+        return not @LinkedDeclares(prefix, name) and find(@LinkedModule(prefix).Globals, "__return") >= 0
+    }
+
+    << Reads `Alias.Name` from the returned table into `target`.
+    void ReturnedMember(string prefix, string name, number target) {
+        number key = @Alloc()
+        @Emit("GETG r" .: target .: " " .: prefix .: "$__return")
+        @Emit("LOADS r" .: key .: " \"" .: name .: "\"")
+        @Emit("INDEX r" .: target .: " r" .: target .: " r" .: key)
+    }
+
     << ------------------------------------------------------------ module
 
     string Generate(Ast.Module module) {
@@ -437,7 +508,24 @@ export def Generator {
                     push(@LinkAliases, declaration.Name)
                     push(@LinkPrefixes, @Link(declaration))
                 }
-            } else if (declaration.Kind != Ast.NodeKind::TypeDeclaration) {
+            } else if (declaration.Kind == Ast.NodeKind::TypeDeclaration) {
+                Ast.Node target = declaration.Children[0]
+                if (target.Kind == Ast.NodeKind::TypeReference and len(target.Children) == 0) {
+                    push(@AliasNames, declaration.Name)
+                    push(@AliasTargets, target.TypeName)
+                }
+            } else {
+                if (
+                    @Prefix != ""
+                    and declaration.Kind == Ast.NodeKind::ReturnStatement
+                    and len(declaration.Children) > 0
+                    and find(@Globals, "__return") < 0
+                ) {
+                    << A linked module that ends with `return { ... }`: the table is
+                    << kept in a global so `Alias.Member` can read it.
+                    push(@Globals, "__return")
+                    push(@GlobalTypes, "")
+                }
                 push(topLevel, declaration)
             }
         }
@@ -629,94 +717,108 @@ export def Generator {
         number mark = @Next
         Ast.NodeKind kind = node.Kind
 
-        if (kind == Ast.NodeKind::Block) {
-            @PushScope()
-            for (Ast.Node child in node.Children) {
-                @Statement(child)
+        match (kind) {
+            Ast.NodeKind::Block => {
+                @PushScope()
+                for (Ast.Node child in node.Children) {
+                    @Statement(child)
+                }
+                @PopScope()
+                @Next = mark
             }
-            @PopScope()
-            @Next = mark
-        } else if (kind == Ast.NodeKind::ExpressionStatement) {
-            @Expression(node.Children[0], @Alloc())
-            @Next = mark
-        } else if (kind == Ast.NodeKind::VariableDeclaration) {
-            @VariableDeclaration(node, mark)
-        } else if (kind == Ast.NodeKind::ReturnStatement) {
-            if (len(node.Children) == 0) {
-                @Emit("RETN")
-            } else {
-                @Emit("RET r" .: @Operand(node.Children[0]))
+            Ast.NodeKind::ExpressionStatement => {
+                @Expression(node.Children[0], @Alloc())
+                @Next = mark
             }
-            @Next = mark
-        } else if (kind == Ast.NodeKind::IfStatement) {
-            string otherwise = @NewLabel()
-            string done = @NewLabel()
-            @Emit("JF r" .: @Operand(node.Children[0]) .: " " .: otherwise)
-            @Next = mark
-            @Statement(node.Children[1])
-            if (len(node.Children) > 2) {
-                @Emit("JMP " .: done)
-                @Mark(otherwise)
-                @Statement(node.Children[2])
+            Ast.NodeKind::VariableDeclaration => {
+                @VariableDeclaration(node, mark)
+            }
+            Ast.NodeKind::ReturnStatement => {
+                if (len(node.Children) == 0) {
+                    @Emit("RETN")
+                } else if (@InMain and @Prefix != "" and len(@Scopes) == 1) {
+                    @Emit("SETG " .: @Q("__return") .: " r" .: @Operand(node.Children[0]))
+                    @Emit("RETN")
+                } else {
+                    @Emit("RET r" .: @Operand(node.Children[0]))
+                }
+                @Next = mark
+            }
+            Ast.NodeKind::IfStatement => {
+                string otherwise = @NewLabel()
+                string done = @NewLabel()
+                @Emit("JF r" .: @Operand(node.Children[0]) .: " " .: otherwise)
+                @Next = mark
+                @Statement(node.Children[1])
+                if (len(node.Children) > 2) {
+                    @Emit("JMP " .: done)
+                    @Mark(otherwise)
+                    @Statement(node.Children[2])
+                    @Mark(done)
+                } else {
+                    @Mark(otherwise)
+                }
+            }
+            Ast.NodeKind::WhileStatement => {
+                string start = @NewLabel()
+                string done = @NewLabel()
+                @Mark(start)
+                @Emit("JF r" .: @Operand(node.Children[0]) .: " " .: done)
+                @Next = mark
+                @LoopBody(node.Children[1], start, done)
+                @Emit("JMP " .: start)
                 @Mark(done)
-            } else {
-                @Mark(otherwise)
             }
-        } else if (kind == Ast.NodeKind::WhileStatement) {
-            string start = @NewLabel()
-            string done = @NewLabel()
-            @Mark(start)
-            @Emit("JF r" .: @Operand(node.Children[0]) .: " " .: done)
-            @Next = mark
-            @LoopBody(node.Children[1], start, done)
-            @Emit("JMP " .: start)
-            @Mark(done)
-        } else if (kind == Ast.NodeKind::DoWhileStatement) {
-            string start = @NewLabel()
-            string again = @NewLabel()
-            string done = @NewLabel()
-            @Mark(start)
-            @LoopBody(node.Children[0], again, done)
-            @Mark(again)
-            @Emit("JT r" .: @Operand(node.Children[1]) .: " " .: start)
-            @Mark(done)
-            @Next = mark
-        } else if (kind == Ast.NodeKind::ForInStatement) {
-            @ForIn(node, mark)
-        } else if (kind == Ast.NodeKind::GuardStatement) {
-            string ok = @NewLabel()
-            @Emit("JT r" .: @Operand(node.Children[0]) .: " " .: ok)
-            @Next = mark
-            @Statement(node.Children[1])
-            @Emit("FAIL \"guard else block must leave the scope (return, break, continue or report)\"")
-            @Mark(ok)
-        } else if (kind == Ast.NodeKind::TryStatement) {
-            @Try(node, mark)
-        } else if (kind == Ast.NodeKind::MatchStatement) {
-            @Match(node, mark)
-        } else if (kind == Ast.NodeKind::BreakStatement or kind == Ast.NodeKind::ContinueStatement) {
-            if (len(@Loops) == 0) {
-                @Fail(node, "'" .: node.Name .: "' outside of a loop")
+            Ast.NodeKind::DoWhileStatement => {
+                string start = @NewLabel()
+                string again = @NewLabel()
+                string done = @NewLabel()
+                @Mark(start)
+                @LoopBody(node.Children[0], again, done)
+                @Mark(again)
+                @Emit("JT r" .: @Operand(node.Children[1]) .: " " .: start)
+                @Mark(done)
+                @Next = mark
             }
-            Loop loop = @Loops[len(@Loops) - 1]
-            number open = @TryDepth - loop.TryDepth
-            while (open > 0) {
-                @Emit("ENDTRY")
-                open -= 1
+            Ast.NodeKind::ForInStatement => {
+                @ForIn(node, mark)
             }
-            if (kind == Ast.NodeKind::BreakStatement) {
-                @Emit("JMP " .: loop.BreakLabel)
-            } else {
-                @Emit("JMP " .: loop.ContinueLabel)
+            Ast.NodeKind::GuardStatement => {
+                string ok = @NewLabel()
+                @Emit("JT r" .: @Operand(node.Children[0]) .: " " .: ok)
+                @Next = mark
+                @Statement(node.Children[1])
+                @Emit("FAIL \"guard else block must leave the scope (return, break, continue or report)\"")
+                @Mark(ok)
             }
-        } else if (
-            kind == Ast.NodeKind::FunctionDeclaration
-            or kind == Ast.NodeKind::DefDeclaration
-            or kind == Ast.NodeKind::EnumDeclaration
-        ) {
-            @Fail(node, "declarations are only allowed at the top level")
-        } else {
-            @Fail(node, "unsupported statement " .: kind)
+            Ast.NodeKind::TryStatement => {
+                @Try(node, mark)
+            }
+            Ast.NodeKind::MatchStatement => {
+                @Match(node, mark)
+            }
+            Ast.NodeKind::BreakStatement, Ast.NodeKind::ContinueStatement => {
+                if (len(@Loops) == 0) {
+                    @Fail(node, "'" .: node.Name .: "' outside of a loop")
+                }
+                Loop loop = @Loops[len(@Loops) - 1]
+                number open = @TryDepth - loop.TryDepth
+                while (open > 0) {
+                    @Emit("ENDTRY")
+                    open -= 1
+                }
+                if (kind == Ast.NodeKind::BreakStatement) {
+                    @Emit("JMP " .: loop.BreakLabel)
+                } else {
+                    @Emit("JMP " .: loop.ContinueLabel)
+                }
+            }
+            Ast.NodeKind::FunctionDeclaration, Ast.NodeKind::DefDeclaration, Ast.NodeKind::EnumDeclaration => {
+                @Fail(node, "declarations are only allowed at the top level")
+            }
+            _ => {
+                @Fail(node, "unsupported statement " .: kind)
+            }
         }
     }
 
@@ -743,6 +845,10 @@ export def Generator {
         if (not empty and not named) {
             return value
         }
+        << `dictionary<string, bool> Seen = {}` (a field default too): an empty dictionary.
+        if (empty and (typeName == "dictionary" or Text.startsWith(typeName, "dictionary<"))) {
+            return Ast.Node { Kind = Ast.NodeKind::DictionaryLiteral, Name = "", StartToken = value.StartToken, EndToken = value.EndToken, Children = array<Ast.Node>() }
+        }
         string base = typeName
         if (len(base) > 9 and base[0 .. 9] == "optional<") {
             base = base[9 .. len(base) - 1]
@@ -750,6 +856,9 @@ export def Generator {
         number open = Text.indexOf(base, "<")
         if (open > 0) {
             base = base[0 .. open]
+        }
+        if (@Local(base) < 0) {
+            base = @Unalias(base)
         }
         Ast.Node path = Ast.Node { Kind = Ast.NodeKind::IdentifierExpression, Name = base, StartToken = value.StartToken, EndToken = value.EndToken, Children = array<Ast.Node>() }
         number dot = Text.indexOf(base, ".")
@@ -969,8 +1078,12 @@ export def Generator {
         @Next = mark
     }
 
+    << TRY puts the message in `error` and the reported object (or null) in
+    << the next register. Clauses are tried in order; a typed one checks the
+    << object's def (bases count). When none matches, the error is raised again.
     void Try(Ast.Node node, number mark) {
         number error = @Alloc()
+        number thrown = @Alloc()
         string handler = @NewLabel()
         string done = @NewLabel()
         @Emit("TRY r" .: error .: " " .: handler)
@@ -980,12 +1093,40 @@ export def Generator {
         @Emit("ENDTRY")
         @Emit("JMP " .: done)
         @Mark(handler)
-        @PushScope()
-        if (len(node.Children) > 2) {
-            @Declare(node.Children[2].Name, error)
+        number index = 1
+        while (index < len(node.Children)) {
+            Ast.Node clause = node.Children[index]
+            string next = @NewLabel()
+            number clauseMark = @Next
+            @PushScope()
+            if (clause.TypeName != "") {
+                number check = @Alloc()
+                number defName = @Alloc()
+                @Emit("MOVE r" .: check .: " r" .: thrown)
+                @Emit("LOADS r" .: defName .: " \"" .: @DefName(@Unalias(clause.TypeName)) .: "\"")
+                @Emit("CALLB r" .: check .: " __isa r" .: check .: " 2")
+                @Emit("JF r" .: check .: " " .: next)
+                if (clause.Name != "") {
+                    @Declare(clause.Name, thrown)
+                }
+            } else if (clause.Name != "") {
+                @Declare(clause.Name, error)
+            }
+            @Statement(clause.Children[0])
+            @PopScope()
+            @Next = clauseMark
+            @Emit("JMP " .: done)
+            @Mark(next)
+            index += 1
         }
-        @Statement(node.Children[1])
-        @PopScope()
+        << No clause took it: raise the same error (object or message) again.
+        number again = @Alloc()
+        string raise = @NewLabel()
+        @Emit("MOVE r" .: again .: " r" .: thrown)
+        @Emit("JT r" .: again .: " " .: raise)
+        @Emit("MOVE r" .: again .: " r" .: error)
+        @Mark(raise)
+        @Emit("CALLB r" .: again .: " report r" .: again .: " 1")
         @Mark(done)
         @Next = mark
     }
@@ -1008,25 +1149,43 @@ export def Generator {
         return target
     }
 
+    << Does this expression always give a bool (so `and`/`or` need no conversion)?
+    bool IsBoolExpression(Ast.Node node) {
+        match (node.Kind) {
+            Ast.NodeKind::BinaryExpression => {
+                match (node.Name) {
+                    "==", "!=", "<", "<=", ">", ">=", "and", "or" => return true
+                    _ => return false
+                }
+            }
+            Ast.NodeKind::UnaryExpression => return node.Name == "not" or node.Name == "!"
+            Ast.NodeKind::LiteralExpression => return node.Value == "true" or node.Value == "false"
+            _ => return false
+        }
+        return false
+    }
+
     string BinaryOpcode(string op) {
-        if (op == "+") { return "ADD" }
-        if (op == "-") { return "SUB" }
-        if (op == "*") { return "MUL" }
-        if (op == "/") { return "DIV" }
-        if (op == "%") { return "MOD" }
-        if (op == ".:") { return "CAT" }
-        if (op == "==") { return "EQ" }
-        if (op == "!=") { return "NE" }
-        if (op == "<") { return "LT" }
-        if (op == "<=") { return "LE" }
-        if (op == ">") { return "GT" }
-        if (op == ">=") { return "GE" }
-        if (op == "&") { return "BAND" }
-        if (op == "|") { return "BOR" }
-        if (op == "^") { return "BXOR" }
-        if (op == "shl") { return "SHL" }
-        if (op == "shr") { return "SHR" }
-        if (op == "..") { return "RANGE" }
+        match (op) {
+            "+" => return "ADD"
+            "-" => return "SUB"
+            "*" => return "MUL"
+            "/" => return "DIV"
+            "%" => return "MOD"
+            ".:" => return "CAT"
+            "==" => return "EQ"
+            "!=" => return "NE"
+            "<" => return "LT"
+            "<=" => return "LE"
+            ">" => return "GT"
+            ">=" => return "GE"
+            "&" => return "BAND"
+            "|" => return "BOR"
+            "^" => return "BXOR"
+            "shl" => return "SHL"
+            "shr" => return "SHR"
+            ".." => return "RANGE"
+        }
         return ""
     }
 
@@ -1034,153 +1193,201 @@ export def Generator {
         Ast.NodeKind kind = node.Kind
         string r = "r" .: target
 
-        if (kind == Ast.NodeKind::LiteralExpression) {
-            @Literal(node, target)
-        } else if (kind == Ast.NodeKind::IdentifierExpression) {
-            number local = @Local(node.Name)
-            if (local >= 0) {
-                if (local != target) {
-                    @Emit("MOVE " .: r .: " r" .: local)
+        match (kind) {
+            Ast.NodeKind::LiteralExpression => {
+                @Literal(node, target)
+            }
+            Ast.NodeKind::IdentifierExpression => {
+                number local = @Local(node.Name)
+                if (local >= 0) {
+                    if (local != target) {
+                        @Emit("MOVE " .: r .: " r" .: local)
+                    }
+                } else if (find(@Globals, node.Name) >= 0) {
+                    @Emit("GETG " .: r .: " " .: @Q(node.Name))
+                } else if (find(@Functions, node.Name) >= 0) {
+                    << A function used as a value: a closure that captured nothing.
+                    @Emit("CLOSURE " .: r .: " " .: @Q(node.Name) .: " " .: r .: " 0")
+                } else if (find(BUILTINS, node.Name) >= 0) {
+                    @Fail(node, "built-in functions are not values: wrap it, func (any x) -> void { " .: node.Name .: "(x) }")
+                } else if (@LinkedPrefix(node) != "" and find(@LinkedModule(@LinkedPrefix(node)).Globals, "__return") >= 0) {
+                    << A linked module used as a value: what it returned.
+                    @Emit("GETG " .: r .: " " .: @LinkedPrefix(node) .: "$__return")
+                } else {
+                    @Fail(node, "'" .: node.Name .: "' is not defined")
                 }
-            } else if (find(@Globals, node.Name) >= 0) {
-                @Emit("GETG " .: r .: " " .: @Q(node.Name))
-            } else if (find(@Functions, node.Name) >= 0 or find(BUILTINS, node.Name) >= 0) {
-                @Fail(node, "functions are not values yet: call " .: node.Name .: "(...)")
-            } else {
-                @Fail(node, "'" .: node.Name .: "' is not defined")
             }
-        } else if (kind == Ast.NodeKind::ThisExpression) {
-            if (not @InMethod) {
-                @Fail(node, "'@this' outside of a method")
+            Ast.NodeKind::ThisExpression => {
+                if (not @InMethod) {
+                    @Fail(node, "'@this' outside of a method")
+                }
+                @Emit("MOVE " .: r .: " r0")
             }
-            @Emit("MOVE " .: r .: " r0")
-        } else if (kind == Ast.NodeKind::MemberExpression) {
-            if (node.Name == "[]") {
-                number container = @Operand(node.Children[0])
-                number key = @Operand(node.Children[1])
-                @Emit("INDEX " .: r .: " r" .: container .: " r" .: key)
-            } else if (@LinkedPrefix(node.Children[0]) != "") {
-                << Alias.NAME: a global of a linked module.
-                @Emit("GETG " .: r .: " " .: @LinkedPrefix(node.Children[0]) .: "$" .: node.Name)
-            } else if (@NativeModule(node.Children[0]) != "") {
-                << Math.pi: a constant of a standard module.
-                @Emit("CALLB " .: r .: " " .: @NativeModule(node.Children[0]) .: "." .: node.Name .: " " .: r .: " 0")
-            } else {
-                @Emit("GETF " .: r .: " r" .: @Operand(node.Children[0]) .: " " .: node.Name)
+            Ast.NodeKind::MemberExpression => {
+                if (node.Name == "[]") {
+                    number container = @Operand(node.Children[0])
+                    number key = @Operand(node.Children[1])
+                    @Emit("INDEX " .: r .: " r" .: container .: " r" .: key)
+                } else if (@LinkedPrefix(node.Children[0]) != "" and @FromReturnedTable(@LinkedPrefix(node.Children[0]), node.Name)) {
+                    @ReturnedMember(@LinkedPrefix(node.Children[0]), node.Name, target)
+                } else if (@LinkedPrefix(node.Children[0]) != "") {
+                    << Alias.NAME: a global of a linked module.
+                    @Emit("GETG " .: r .: " " .: @LinkedPrefix(node.Children[0]) .: "$" .: node.Name)
+                } else if (@NativeModule(node.Children[0]) != "") {
+                    << Math.pi: a constant of a standard module.
+                    @Emit("CALLB " .: r .: " " .: @NativeModule(node.Children[0]) .: "." .: node.Name .: " " .: r .: " 0")
+                } else {
+                    @Emit("GETF " .: r .: " r" .: @Operand(node.Children[0]) .: " " .: node.Name)
+                }
             }
-        } else if (kind == Ast.NodeKind::ScopeExpression) {
-            Ast.Node owner = node.Children[0]
-            string enumName = ""
-            if (owner.Kind == Ast.NodeKind::IdentifierExpression and find(@Enums, owner.Name) >= 0) {
-                enumName = @Q(owner.Name)
-            } else if (owner.Kind == Ast.NodeKind::MemberExpression and @LinkedPrefix(owner.Children[0]) != "") {
-                enumName = @LinkedPrefix(owner.Children[0]) .: "$" .: owner.Name
-            } else {
-                @Fail(node, "'::' needs an enum class")
+            Ast.NodeKind::ScopeExpression => {
+                Ast.Node owner = node.Children[0]
+                string enumName = ""
+                if (owner.Kind == Ast.NodeKind::IdentifierExpression and find(@Enums, owner.Name) >= 0) {
+                    enumName = @Q(owner.Name)
+                } else if (owner.Kind == Ast.NodeKind::MemberExpression and @LinkedPrefix(owner.Children[0]) != "") {
+                    enumName = @LinkedPrefix(owner.Children[0]) .: "$" .: owner.Name
+                } else {
+                    @Fail(node, "'::' needs an enum class")
+                }
+                @Emit("ENUM " .: r .: " " .: enumName .: " " .: node.Name)
             }
-            @Emit("ENUM " .: r .: " " .: enumName .: " " .: node.Name)
-        } else if (kind == Ast.NodeKind::CallExpression) {
-            @Call(node, target)
-        } else if (kind == Ast.NodeKind::UnaryExpression) {
-            if (node.TypeName == "postfix") {
-                @Update(node.Children[0], node.Name[0 .. 1], target, true)
-            } else if (node.Name == "-") {
-                @Emit("NEG " .: r .: " r" .: @Operand(node.Children[0]))
-            } else if (node.Name == "not" or node.Name == "!") {
-                @Emit("NOT " .: r .: " r" .: @Operand(node.Children[0]))
-            } else if (node.Name == "~") {
-                @Emit("BNOT " .: r .: " r" .: @Operand(node.Children[0]))
-            } else {
-                @Expression(node.Children[0], target)
+            Ast.NodeKind::CallExpression => {
+                @Call(node, target)
             }
-        } else if (kind == Ast.NodeKind::BinaryExpression) {
-            if (node.Name == "and" or node.Name == "or") {
+            Ast.NodeKind::UnaryExpression => {
+                if (node.TypeName == "postfix") {
+                    @Update(node.Children[0], node.Name[0 .. 1], target, true)
+                } else if (node.Name == "-") {
+                    @Emit("NEG " .: r .: " r" .: @Operand(node.Children[0]))
+                } else if (node.Name == "not" or node.Name == "!") {
+                    @Emit("NOT " .: r .: " r" .: @Operand(node.Children[0]))
+                } else if (node.Name == "~") {
+                    @Emit("BNOT " .: r .: " r" .: @Operand(node.Children[0]))
+                } else {
+                    @Expression(node.Children[0], target)
+                }
+            }
+            Ast.NodeKind::BinaryExpression => {
+                if (node.Name == "and" or node.Name == "or") {
+                    << The result is always a bool, also when an operand is an
+                    << optional (`ctx and ctx.Ready`): such operands are turned
+                    << into true/false. Operands that are bools already cost nothing.
+                    bool leftBool = @IsBoolExpression(node.Children[0])
+                    bool rightBool = @IsBoolExpression(node.Children[1])
+                    string done = @NewLabel()
+                    string shortcut = done
+                    if (not leftBool) {
+                        shortcut = @NewLabel()
+                    }
+                    @Expression(node.Children[0], target)
+                    if (node.Name == "and") {
+                        @Emit("JF " .: r .: " " .: shortcut)
+                    } else {
+                        @Emit("JT " .: r .: " " .: shortcut)
+                    }
+                    @Expression(node.Children[1], target)
+                    if (not rightBool) {
+                        @Emit("NOT " .: r .: " " .: r)
+                        @Emit("NOT " .: r .: " " .: r)
+                    }
+                    if (not leftBool) {
+                        @Emit("JMP " .: done)
+                        @Mark(shortcut)
+                        if (node.Name == "and") {
+                            @Emit("LOADB " .: r .: " 0")
+                        } else {
+                            @Emit("LOADB " .: r .: " 1")
+                        }
+                    }
+                    @Mark(done)
+                } else {
+                    string opcode = @BinaryOpcode(node.Name)
+                    if (opcode == "") {
+                        @Fail(node, "unsupported operator '" .: node.Name .: "'")
+                    }
+                    number left = @Operand(node.Children[0])
+                    number right = @Operand(node.Children[1])
+                    @Emit(opcode .: " " .: r .: " r" .: left .: " r" .: right)
+                }
+            }
+            Ast.NodeKind::Assignment => {
+                if (node.Name == "=") {
+                    number value = @Alloc()
+                    @Expression(node.Children[1], value)
+                    @Store(node.Children[0], value)
+                    @Emit("MOVE " .: r .: " r" .: value)
+                } else {
+                    @Compound(node.Children[0], node.Name[0 .. len(node.Name) - 1], node.Children[1], target)
+                }
+            }
+            Ast.NodeKind::ConditionalExpression => {
+                string otherwise = @NewLabel()
                 string done = @NewLabel()
-                @Expression(node.Children[0], target)
-                if (node.Name == "and") {
-                    @Emit("JF " .: r .: " " .: done)
-                } else {
-                    @Emit("JT " .: r .: " " .: done)
-                }
+                @Emit("JF r" .: @Operand(node.Children[0]) .: " " .: otherwise)
                 @Expression(node.Children[1], target)
+                @Emit("JMP " .: done)
+                @Mark(otherwise)
+                @Expression(node.Children[2], target)
                 @Mark(done)
-            } else {
-                string opcode = @BinaryOpcode(node.Name)
-                if (opcode == "") {
-                    @Fail(node, "unsupported operator '" .: node.Name .: "'")
+            }
+            Ast.NodeKind::ArrayLiteral => {
+                number base = @Next
+                for (Ast.Node item in node.Children) {
+                    @Alloc()
                 }
-                number left = @Operand(node.Children[0])
-                number right = @Operand(node.Children[1])
-                @Emit(opcode .: " " .: r .: " r" .: left .: " r" .: right)
-            }
-        } else if (kind == Ast.NodeKind::Assignment) {
-            if (node.Name == "=") {
-                number value = @Alloc()
-                @Expression(node.Children[1], value)
-                @Store(node.Children[0], value)
-                @Emit("MOVE " .: r .: " r" .: value)
-            } else {
-                @Compound(node.Children[0], node.Name[0 .. len(node.Name) - 1], node.Children[1], target)
-            }
-        } else if (kind == Ast.NodeKind::ConditionalExpression) {
-            string otherwise = @NewLabel()
-            string done = @NewLabel()
-            @Emit("JF r" .: @Operand(node.Children[0]) .: " " .: otherwise)
-            @Expression(node.Children[1], target)
-            @Emit("JMP " .: done)
-            @Mark(otherwise)
-            @Expression(node.Children[2], target)
-            @Mark(done)
-        } else if (kind == Ast.NodeKind::ArrayLiteral) {
-            number base = @Next
-            for (Ast.Node item in node.Children) {
-                @Alloc()
-            }
-            number index = 0
-            while (index < len(node.Children)) {
-                @Expression(node.Children[index], base + index)
-                index += 1
-            }
-            @Emit("NEWARR " .: r .: " r" .: base .: " " .: len(node.Children))
-        } else if (kind == Ast.NodeKind::DictionaryLiteral) {
-            number base = @Next
-            for (Ast.Node entry in node.Children) {
-                @Alloc()
-                @Alloc()
-            }
-            number index = 0
-            while (index < len(node.Children)) {
-                Ast.Node key = node.Children[index].Children[0]
-                if (key.Kind == Ast.NodeKind::IdentifierExpression and key.Value == "bare") {
-                    @Emit("LOADS r" .: (base + 2 * index) .: " \"" .: key.Name .: "\"")
-                } else {
-                    @Expression(key, base + 2 * index)
+                number index = 0
+                while (index < len(node.Children)) {
+                    @Expression(node.Children[index], base + index)
+                    index += 1
                 }
-                @Expression(node.Children[index].Children[1], base + 2 * index + 1)
-                index += 1
+                @Emit("NEWARR " .: r .: " r" .: base .: " " .: len(node.Children))
             }
-            @Emit("NEWDICT " .: r .: " r" .: base .: " " .: len(node.Children))
-        } else if (kind == Ast.NodeKind::TypedCollectionExpression) {
-            @Expression(node.Children[0], target)
-        } else if (kind == Ast.NodeKind::TypedExpression) {
-            @Expression(node.Children[0], target)
-            string typeName = node.TypeName
-            number dot = Text.indexOf(typeName, ".")
-            if (dot > 0) {
-                number alias = find(@LinkAliases, typeName[0 .. dot])
-                if (alias >= 0) {
-                    typeName = @LinkPrefixes[alias] .: "$" .: typeName[dot + 1 .. len(typeName)]
+            Ast.NodeKind::DictionaryLiteral => {
+                number base = @Next
+                for (Ast.Node entry in node.Children) {
+                    @Alloc()
+                    @Alloc()
                 }
-            } else if (@FindDef(typeName).Name != "" or find(@Enums, typeName) >= 0) {
-                typeName = @Q(typeName)
+                number index = 0
+                while (index < len(node.Children)) {
+                    Ast.Node key = node.Children[index].Children[0]
+                    if (key.Kind == Ast.NodeKind::IdentifierExpression and key.Value == "bare") {
+                        @Emit("LOADS r" .: (base + 2 * index) .: " \"" .: key.Name .: "\"")
+                    } else {
+                        @Expression(key, base + 2 * index)
+                    }
+                    @Expression(node.Children[index].Children[1], base + 2 * index + 1)
+                    index += 1
+                }
+                @Emit("NEWDICT " .: r .: " r" .: base .: " " .: len(node.Children))
             }
-            @Convert(target, typeName, @IsLiteralNumber(node.Children[0]))
-        } else if (kind == Ast.NodeKind::ObjectConstruction) {
-            @Construct(node, target)
-        } else if (kind == Ast.NodeKind::LambdaExpression) {
-            @Lambda(node, target)
-        } else {
-            @Fail(node, "unsupported expression " .: kind)
+            Ast.NodeKind::TypedCollectionExpression => {
+                @Expression(node.Children[0], target)
+            }
+            Ast.NodeKind::TypedExpression => {
+                @Expression(node.Children[0], target)
+                string typeName = node.TypeName
+                number dot = Text.indexOf(typeName, ".")
+                if (dot > 0) {
+                    number alias = find(@LinkAliases, typeName[0 .. dot])
+                    if (alias >= 0) {
+                        typeName = @LinkPrefixes[alias] .: "$" .: typeName[dot + 1 .. len(typeName)]
+                    }
+                } else if (@FindDef(typeName).Name != "" or find(@Enums, typeName) >= 0) {
+                    typeName = @Q(typeName)
+                }
+                @Convert(target, typeName, @IsLiteralNumber(node.Children[0]))
+            }
+            Ast.NodeKind::ObjectConstruction => {
+                @Construct(node, target)
+            }
+            Ast.NodeKind::LambdaExpression => {
+                @Lambda(node, target)
+            }
+            _ => {
+                @Fail(node, "unsupported expression " .: kind)
+            }
         }
     }
 
@@ -1227,20 +1434,40 @@ export def Generator {
                 number function = @Alloc()
                 @Emit("GETG r" .: function .: " " .: @Q(callee.Name))
                 head = "CALLV r" .: target .: " r" .: function
+            } else if (@LinkedPrefix(callee) != "" and find(@LinkedModule(@LinkedPrefix(callee)).Globals, "__return") >= 0) {
+                << `Make()` where the linked file ends with `return func ...`.
+                number function = @Alloc()
+                @Emit("GETG r" .: function .: " " .: @LinkedPrefix(callee) .: "$__return")
+                head = "CALLV r" .: target .: " r" .: function
             } else if (@FindDef(callee.Name).Name != "") {
                 @Fail(node, "use '" .: callee.Name .: " { Field = value }' to create a " .: callee.Name)
             } else {
                 @Fail(node, "'" .: callee.Name .: "' is not a function")
             }
         } else if (callee.Kind == Ast.NodeKind::MemberExpression and @LinkedPrefix(callee.Children[0]) != "") {
-            head = "CALL r" .: target .: " " .: @LinkedPrefix(callee.Children[0]) .: "$" .: callee.Name
+            string prefix = @LinkedPrefix(callee.Children[0])
+            if (find(@LinkedModule(prefix).Functions, callee.Name) >= 0) {
+                head = "CALL r" .: target .: " " .: prefix .: "$" .: callee.Name
+            } else {
+                << A function value: a global lambda or a member of the returned table.
+                number function = @Alloc()
+                if (@FromReturnedTable(prefix, callee.Name)) {
+                    @ReturnedMember(prefix, callee.Name, function)
+                } else {
+                    @Emit("GETG r" .: function .: " " .: prefix .: "$" .: callee.Name)
+                }
+                head = "CALLV r" .: target .: " r" .: function
+            }
         } else if (callee.Kind == Ast.NodeKind::MemberExpression and @NativeModule(callee.Children[0]) != "") {
             head = "CALLB r" .: target .: " " .: @NativeModule(callee.Children[0]) .: "." .: callee.Name
         } else if (callee.Kind == Ast.NodeKind::MemberExpression and callee.Name != "[]") {
             number receiver = @Operand(callee.Children[0])
             head = "CALLM r" .: target .: " r" .: receiver .: " " .: callee.Name
         } else {
-            @Fail(node, "this kind of call is not supported yet")
+            << Any other value that holds a function: `tasks["a"]()`, `Make()()`.
+            number function = @Alloc()
+            @Expression(callee, function)
+            head = "CALLV r" .: target .: " r" .: function
         }
 
         number base = @Next
@@ -1259,6 +1486,14 @@ export def Generator {
 
     void Construct(Ast.Node node, number target) {
         Ast.Node typePath = node.Children[0]
+        << `Hero { }` where `def Hero = Units.Player`.
+        if (typePath.Kind == Ast.NodeKind::IdentifierExpression and @FindDef(typePath.Name).Name == "") {
+            string real = @Unalias(typePath.Name)
+            if (real != typePath.Name) {
+                typePath = @TypePath(real, typePath)
+                node.Children[0] = typePath
+            }
+        }
         Ast.Node definition = Ast.Node { Name = "" }
         string typeName = ""
         if (typePath.Kind == Ast.NodeKind::IdentifierExpression) {
@@ -1271,6 +1506,9 @@ export def Generator {
         }
         if (definition.Name == "") {
             @Fail(node, "'" .: typePath.Name .: "' is not a def")
+        }
+        if (definition.IsAbstract) {
+            @Fail(node, definition.Name .: " is abstract: create a def that inherits from it")
         }
 
         << Build into a fresh register: field values may read the target.
@@ -1421,6 +1659,8 @@ export string Generate(Ast.Module module, array<TokenModule.Token> tokens, strin
         GlobalTypes = array<string>(),
         NativeAliases = array<string>(),
         NativeModules = array<string>(),
+        AliasNames = array<string>(),
+        AliasTargets = array<string>(),
         Scopes = array<Scope>(),
         Loops = array<Loop>()
     }

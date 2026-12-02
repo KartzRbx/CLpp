@@ -16,17 +16,21 @@ const array<string> LETTERS = array<string>(
     "_"
 );
 
+<< Words that cannot be names. Same set as the bootstrap lexer and parser:
+<< statements, declarations, operators, literals and the built-in types. Words
+<< of features that do not exist (move, task, signal, ...) stay usable as names.
+<< Types a number literal can carry: `255u8` means `(u8 255)`.
+const array<string> NUMBER_SUFFIXES = array<string>(
+    "i16", "i32", "i64", "u16", "u32", "u64", "f16", "f32", "f64", "i8", "u8"
+)
+
 const array<string> KEYWORDS = array<string>(
-    "Vector2", "Vector3", "Vector4", "abstract", "and", "as", "async",
-    "atomic", "auto", "await", "bool", "break", "buffer", "case", "catch",
-    "class", "const", "constexpr", "continue", "decltype", "def", "default",
-    "do", "else", "enum", "export", "extern", "false", "final", "float",
-    "for", "func", "guard", "if", "in", "join", "link", "match", "move",
-    "not", "null", "number", "observable", "operator", "or", "override",
-    "parallel", "pcall", "post", "pragma", "private", "public", "report",
-    "return", "shl", "shr", "signal", "spawn", "static_cast", "string",
-    "switch", "task", "template", "thread", "true", "try", "typename",
-    "void", "warn", "where", "while", "typeof"
+    "and", "as", "auto", "bool", "break", "catch", "class", "const",
+    "continue", "def", "do", "else", "enum", "export", "false",
+    "float", "for", "func", "guard", "if", "in", "link", "match", "not",
+    "null", "number", "or", "post", "private", "public", "report", "return",
+    "shl", "shr", "string", "template", "true", "try", "typename", "typeof",
+    "void", "warn", "while"
 );
 def SymbolRule {
     string Text;
@@ -102,21 +106,21 @@ export def Lexer {
     bool InDocComment;
 
     void Advance() {
-        string character = @this.Source[@this.Position];
+        string character = @Source[@Position];
 
         if (character == "\n") {
-            @this.Line += 1;
-            @this.Column = 1;
+            @Line += 1;
+            @Column = 1;
         } else if (character == "\r") {
-            if (@this.Position + 1 >= @this.SourceLength or @this.Source[@this.Position + 1] != "\n") {
-                @this.Line += 1;
-                @this.Column = 1;
+            if (@Position + 1 >= @SourceLength or @Source[@Position + 1] != "\n") {
+                @Line += 1;
+                @Column = 1;
             }
         } else {
-            @this.Column += 1;
+            @Column += 1;
         }
 
-        @this.Position += 1;
+        @Position += 1;
     }
 
     bool IsDigit(string character) {
@@ -132,18 +136,18 @@ export def Lexer {
     }
 
     bool IsIdentifierStart(string character) {
-        return @this.IsLetter(character);
+        return @IsLetter(character);
     }
 
     bool IsIdentifierPart(string character) {
-        return @this.IsLetter(character) or @this.IsDigit(character);
+        return @IsLetter(character) or @IsDigit(character);
     }
 
     bool Match(string text) {
-        number end = @this.Position + len(text);
+        number end = @Position + len(text);
 
-        return end <= @this.SourceLength
-            and @this.Source[@this.Position .. end] == text;
+        return end <= @SourceLength
+            and @Source[@Position .. end] == text;
     }
 
     void Emit(
@@ -152,51 +156,51 @@ export def Lexer {
         number startLine,
         number startColumn
     ) {
-        push(@this.Tokens, TokenModule.Token {
+        push(@Tokens, TokenModule.Token {
             Kind = kind,
             Start = startPosition,
-            End = @this.Position,
+            End = @Position,
             Line = startLine,
             Column = startColumn
         });
     }
 
     void SkipTrivia() {
-        while (@this.Position < @this.SourceLength) {
-            string character = @this.Source[@this.Position];
+        while (@Position < @SourceLength) {
+            string character = @Source[@Position];
 
             if (character == " " or character == "\t" or character == "\n" or character == "\r") {
-                @this.Advance();
-            } else if (@this.Match("<<{")) {
+                @Advance();
+            } else if (@Match("<<{")) {
                 << Doc comments are real tokens: the parser attaches them to declarations.
                 return;
-            } else if (@this.Match("<<[")) {
-                number commentLine = @this.Line;
-                number commentColumn = @this.Column;
+            } else if (@Match("<<[")) {
+                number commentLine = @Line;
+                number commentColumn = @Column;
 
-                @this.Advance();
-                @this.Advance();
-                @this.Advance();
+                @Advance();
+                @Advance();
+                @Advance();
 
-                while (@this.Position < @this.SourceLength and not @this.Match("]>>")) {
-                    @this.Advance();
+                while (@Position < @SourceLength and not @Match("]>>")) {
+                    @Advance();
                 }
 
-                if (not @this.Match("]>>")) {
+                if (not @Match("]>>")) {
                     report("unterminated block comment at " .: commentLine .: ":" .: commentColumn);
                     return;
                 }
 
-                @this.Advance();
-                @this.Advance();
-                @this.Advance();
-            } else if (@this.Match("<<")) {
+                @Advance();
+                @Advance();
+                @Advance();
+            } else if (@Match("<<")) {
                 while (
-                    @this.Position < @this.SourceLength
-                    and @this.Source[@this.Position] != "\n"
-                    and @this.Source[@this.Position] != "\r"
+                    @Position < @SourceLength
+                    and @Source[@Position] != "\n"
+                    and @Source[@Position] != "\r"
                 ) {
-                    @this.Advance();
+                    @Advance();
                 }
             } else {
                 return;
@@ -210,13 +214,13 @@ export def Lexer {
 
     void ScanIdentifier(number startPosition, number startLine, number startColumn) {
         while (
-            @this.Position < @this.SourceLength
-            and @this.IsIdentifierPart(@this.Source[@this.Position])
+            @Position < @SourceLength
+            and @IsIdentifierPart(@Source[@Position])
         ) {
-            @this.Advance();
+            @Advance();
         }
 
-        string text = @this.Source[startPosition .. @this.Position];
+        string text = @Source[startPosition .. @Position];
         TokenModule.TokenKind kind = TokenModule.TokenKind::Identifier;
 
         if (text == "true" or text == "false") {
@@ -227,34 +231,34 @@ export def Lexer {
             kind = TokenModule.TokenKind::LogicalOperator;
         } else if (text == "shl" or text == "shr") {
             kind = TokenModule.TokenKind::BitwiseOperator;
-        } else if (@this.IsKeyword(text)) {
+        } else if (@IsKeyword(text)) {
             kind = TokenModule.TokenKind::Keyword;
         }
 
-        @this.Emit(kind, startPosition, startLine, startColumn);
+        @Emit(kind, startPosition, startLine, startColumn);
     }
 
     void ScanDigits(bool hexadecimal, number startLine, number startColumn) {
         bool foundDigit = false;
         bool previousWasDigit = false;
 
-        while (@this.Position < @this.SourceLength) {
-            string character = @this.Source[@this.Position];
-            bool isDigit = @this.IsDigit(character)
-                or (hexadecimal and @this.IsHexDigit(character));
+        while (@Position < @SourceLength) {
+            string character = @Source[@Position];
+            bool isDigit = @IsDigit(character)
+                or (hexadecimal and @IsHexDigit(character));
 
             if (isDigit) {
                 foundDigit = true;
                 previousWasDigit = true;
-                @this.Advance();
+                @Advance();
             } else if (character == "_") {
                 if (not previousWasDigit) {
-                    report("invalid digit separator at " .: @this.Line .: ":" .: @this.Column);
+                    report("invalid digit separator at " .: @Line .: ":" .: @Column);
                     return;
                 }
 
                 previousWasDigit = false;
-                @this.Advance();
+                @Advance();
             } else {
                 break;
             }
@@ -271,43 +275,43 @@ export def Lexer {
         bool isHexadecimal = false;
 
         if (
-            @this.Source[@this.Position] == "0"
-            and @this.Position + 1 < @this.SourceLength
+            @Source[@Position] == "0"
+            and @Position + 1 < @SourceLength
             and (
-                @this.Source[@this.Position + 1] == "x"
-                or @this.Source[@this.Position + 1] == "X"
+                @Source[@Position + 1] == "x"
+                or @Source[@Position + 1] == "X"
             )
         ) {
             isHexadecimal = true;
-            @this.Advance();
-            @this.Advance();
-            @this.ScanDigits(true, startLine, startColumn);
+            @Advance();
+            @Advance();
+            @ScanDigits(true, startLine, startColumn);
         } else if (
-            @this.Source[@this.Position] == "0"
-            and @this.Position + 1 < @this.SourceLength
+            @Source[@Position] == "0"
+            and @Position + 1 < @SourceLength
             and (
-                @this.Source[@this.Position + 1] == "b"
-                or @this.Source[@this.Position + 1] == "B"
+                @Source[@Position + 1] == "b"
+                or @Source[@Position + 1] == "B"
             )
         ) {
             isBinary = true;
-            @this.Advance();
-            @this.Advance();
+            @Advance();
+            @Advance();
 
             bool foundDigit = false;
             bool previousWasDigit = false;
             while (
-                @this.Position < @this.SourceLength
+                @Position < @SourceLength
                 and (
-                    @this.Source[@this.Position] == "0"
-                    or @this.Source[@this.Position] == "1"
-                    or @this.Source[@this.Position] == "_"
+                    @Source[@Position] == "0"
+                    or @Source[@Position] == "1"
+                    or @Source[@Position] == "_"
                 )
             ) {
-                string character = @this.Source[@this.Position];
+                string character = @Source[@Position];
                 if (character == "_") {
                     if (not previousWasDigit) {
-                        report("invalid digit separator at " .: @this.Line .: ":" .: @this.Column);
+                        report("invalid digit separator at " .: @Line .: ":" .: @Column);
                         return;
                     }
                     previousWasDigit = false;
@@ -315,65 +319,83 @@ export def Lexer {
                     foundDigit = true;
                     previousWasDigit = true;
                 }
-                @this.Advance();
+                @Advance();
             }
 
             if (not foundDigit or not previousWasDigit) {
                 report("invalid numeric literal at " .: startLine .: ":" .: startColumn);
             }
         } else {
-            @this.ScanDigits(false, startLine, startColumn);
+            @ScanDigits(false, startLine, startColumn);
 
             if (
-                @this.Position < @this.SourceLength
-                and @this.Source[@this.Position] == "."
-                and not @this.Match("..")
-                and @this.Position + 1 < @this.SourceLength
-                and @this.IsDigit(@this.Source[@this.Position + 1])
+                @Position < @SourceLength
+                and @Source[@Position] == "."
+                and not @Match("..")
+                and @Position + 1 < @SourceLength
+                and @IsDigit(@Source[@Position + 1])
             ) {
                 isFloat = true;
-                @this.Advance();
-                @this.ScanDigits(false, startLine, startColumn);
+                @Advance();
+                @ScanDigits(false, startLine, startColumn);
             }
 
             if (
-                @this.Position < @this.SourceLength
+                @Position < @SourceLength
                 and (
-                    @this.Source[@this.Position] == "e"
-                    or @this.Source[@this.Position] == "E"
+                    @Source[@Position] == "e"
+                    or @Source[@Position] == "E"
                 )
             ) {
                 isFloat = true;
-                @this.Advance();
+                @Advance();
                 if (
-                    @this.Position < @this.SourceLength
+                    @Position < @SourceLength
                     and (
-                        @this.Source[@this.Position] == "+"
-                        or @this.Source[@this.Position] == "-"
+                        @Source[@Position] == "+"
+                        or @Source[@Position] == "-"
                     )
                 ) {
-                    @this.Advance();
+                    @Advance();
                 }
-                @this.ScanDigits(false, startLine, startColumn);
+                @ScanDigits(false, startLine, startColumn);
+            }
+        }
+
+        << `255u8`, `0.5f32`: the type written on the literal (part of the token).
+        << A hex literal takes only i/u, because f is a hex digit.
+        for (string suffix in NUMBER_SUFFIXES) {
+            if (
+                @Match(suffix)
+                and not (isHexadecimal and suffix[0] == "f")
+                and (
+                    @Position + len(suffix) >= @SourceLength
+                    or not @IsIdentifierPart(@Source[@Position + len(suffix)])
+                )
+            ) {
+                for (number step in 0 .. len(suffix)) {
+                    @Advance()
+                }
+                break
             }
         }
 
         if (
-            @this.Position < @this.SourceLength
-            and @this.IsIdentifierPart(@this.Source[@this.Position])
+            @Position < @SourceLength
+            and @IsIdentifierPart(@Source[@Position])
         ) {
-            report("invalid character after numeric literal at " .: @this.Line .: ":" .: @this.Column);
+            report("invalid character after numeric literal at " .: @Line .: ":" .: @Column);
             return;
         }
 
         if (isFloat) {
-            @this.Emit(TokenModule.TokenKind::FloatLiteral, startPosition, startLine, startColumn);
+            @Emit(TokenModule.TokenKind::FloatLiteral, startPosition, startLine, startColumn);
         } else if (isBinary) {
-            @this.Emit(TokenModule.TokenKind::BinaryIntegerLiteral, startPosition, startLine, startColumn);
+            @Emit(TokenModule.TokenKind::BinaryIntegerLiteral, startPosition, startLine, startColumn);
         } else if (isHexadecimal) {
-            @this.Emit(TokenModule.TokenKind::HexIntegerLiteral, startPosition, startLine, startColumn);
+            @Emit(TokenModule.TokenKind::HexIntegerLiteral, startPosition, startLine, startColumn);
         } else {
-            @this.Emit(TokenModule.TokenKind::DecimalIntegerLiteral, startPosition, startLine, startColumn);
+            @Emit(TokenModule.TokenKind::DecimalIntegerLiteral, startPosition, startLine, startColumn);
         }
     }
 
@@ -383,24 +405,24 @@ export def Lexer {
         number startLine,
         number startColumn
     ) {
-        @this.Advance();
+        @Advance();
 
-        while (@this.Position < @this.SourceLength and @this.Source[@this.Position] != quote) {
-            string character = @this.Source[@this.Position];
+        while (@Position < @SourceLength and @Source[@Position] != quote) {
+            string character = @Source[@Position];
 
             if (character == "\n" or character == "\r") {
-                report("newline in quoted string at " .: @this.Line .: ":" .: @this.Column);
+                report("newline in quoted string at " .: @Line .: ":" .: @Column);
                 return;
             }
 
             if (character == "\\") {
-                @this.Advance();
-                if (@this.Position >= @this.SourceLength) {
-                    report("unterminated escape sequence at " .: @this.Line .: ":" .: @this.Column);
+                @Advance();
+                if (@Position >= @SourceLength) {
+                    report("unterminated escape sequence at " .: @Line .: ":" .: @Column);
                     return;
                 }
 
-                character = @this.Source[@this.Position];
+                character = @Source[@Position];
                 if (
                     character != "n"
                     and character != "r"
@@ -410,21 +432,21 @@ export def Lexer {
                     and character != "\""
                     and character != "'"
                 ) {
-                    report("invalid escape sequence at " .: @this.Line .: ":" .: @this.Column);
+                    report("invalid escape sequence at " .: @Line .: ":" .: @Column);
                     return;
                 }
             }
 
-            @this.Advance();
+            @Advance();
         }
 
-        if (@this.Position >= @this.SourceLength) {
+        if (@Position >= @SourceLength) {
             report("unterminated string at " .: startLine .: ":" .: startColumn);
             return;
         }
 
-        @this.Advance();
-        @this.Emit(TokenModule.TokenKind::StringLiteral, startPosition, startLine, startColumn);
+        @Advance();
+        @Emit(TokenModule.TokenKind::StringLiteral, startPosition, startLine, startColumn);
     }
 
     void BeginTemplate(
@@ -440,39 +462,39 @@ export def Lexer {
             BraceDepth = 0
         };
 
-        if (@this.TemplateDepth < len(@this.TemplateFrames)) {
-            @this.TemplateFrames[@this.TemplateDepth] = frame;
+        if (@TemplateDepth < len(@TemplateFrames)) {
+            @TemplateFrames[@TemplateDepth] = frame;
         } else {
-            push(@this.TemplateFrames, frame);
+            push(@TemplateFrames, frame);
         }
 
-        @this.TemplateDepth += 1;
-        @this.Advance();
-        @this.Emit(TokenModule.TokenKind::TemplateStart, startPosition, startLine, startColumn);
+        @TemplateDepth += 1;
+        @Advance();
+        @Emit(TokenModule.TokenKind::TemplateStart, startPosition, startLine, startColumn);
     }
 
     void ScanTemplateText() {
-        number frameIndex = @this.TemplateDepth - 1;
-        number textStart = @this.Position;
-        number textLine = @this.Line;
-        number textColumn = @this.Column;
+        number frameIndex = @TemplateDepth - 1;
+        number textStart = @Position;
+        number textLine = @Line;
+        number textColumn = @Column;
 
-        while (@this.Position < @this.SourceLength) {
-            if (@this.Source[@this.Position] == "`" or @this.Match("${")) {
+        while (@Position < @SourceLength) {
+            if (@Source[@Position] == "`" or @Match("${")) {
                 break;
             }
 
-            if (@this.Source[@this.Position] == "\\" and @this.Position + 1 < @this.SourceLength) {
+            if (@Source[@Position] == "\\" and @Position + 1 < @SourceLength) {
                 << An escape (\` \${ \n ...) never ends the text.
-                @this.Advance();
-                @this.Advance();
+                @Advance();
+                @Advance();
             } else {
-                @this.Advance();
+                @Advance();
             }
         }
 
-        if (@this.Position > textStart) {
-            @this.Emit(
+        if (@Position > textStart) {
+            @Emit(
                 TokenModule.TokenKind::TemplateText,
                 textStart,
                 textLine,
@@ -480,38 +502,38 @@ export def Lexer {
             );
         }
 
-        if (@this.Position >= @this.SourceLength) {
+        if (@Position >= @SourceLength) {
             return;
         }
 
-        if (@this.Match("${")) {
-            number interpolationStart = @this.Position;
-            number interpolationLine = @this.Line;
-            number interpolationColumn = @this.Column;
-            @this.Advance();
-            @this.Advance();
-            @this.Emit(
+        if (@Match("${")) {
+            number interpolationStart = @Position;
+            number interpolationLine = @Line;
+            number interpolationColumn = @Column;
+            @Advance();
+            @Advance();
+            @Emit(
                 TokenModule.TokenKind::TemplateInterpolationStart,
                 interpolationStart,
                 interpolationLine,
                 interpolationColumn
             );
-            TemplateFrame frame = @this.TemplateFrames[frameIndex];
+            TemplateFrame frame = @TemplateFrames[frameIndex];
             frame.InInterpolation = true;
             frame.BraceDepth = 0;
-            @this.TemplateFrames[frameIndex] = frame;
+            @TemplateFrames[frameIndex] = frame;
         } else {
-            number endPosition = @this.Position;
-            number endLine = @this.Line;
-            number endColumn = @this.Column;
-            @this.Advance();
-            @this.Emit(
+            number endPosition = @Position;
+            number endLine = @Line;
+            number endColumn = @Column;
+            @Advance();
+            @Emit(
                 TokenModule.TokenKind::TemplateEnd,
                 endPosition,
                 endLine,
                 endColumn
             );
-            @this.TemplateDepth -= 1;
+            @TemplateDepth -= 1;
         }
     }
 
@@ -519,15 +541,15 @@ export def Lexer {
         number index = 0;
         while (index < len(SYMBOL_RULES)) {
             SymbolRule rule = SYMBOL_RULES[index];
-            if (@this.Match(rule.Text)) {
-                while (@this.Position < startPosition + len(rule.Text)) {
-                    @this.Advance();
+            if (@Match(rule.Text)) {
+                while (@Position < startPosition + len(rule.Text)) {
+                    @Advance();
                 }
-                @this.Emit(rule.Kind, startPosition, startLine, startColumn);
+                @Emit(rule.Kind, startPosition, startLine, startColumn);
                 if (rule.Kind == TokenModule.TokenKind::DocCommentStart) {
-                    @this.InDocComment = true;
+                    @InDocComment = true;
                 } else if (rule.Kind == TokenModule.TokenKind::DocCommentEnd) {
-                    @this.InDocComment = false;
+                    @InDocComment = false;
                 }
                 return;
             }
@@ -539,10 +561,10 @@ export def Lexer {
 
     void SkipSpaces() {
         while (
-            @this.Position < @this.SourceLength
-            and (@this.Source[@this.Position] == " " or @this.Source[@this.Position] == "\t")
+            @Position < @SourceLength
+            and (@Source[@Position] == " " or @Source[@Position] == "\t")
         ) {
-            @this.Advance();
+            @Advance();
         }
     }
 
@@ -550,40 +572,40 @@ export def Lexer {
     << line`: the tag, an optional '=', and the value. An unquoted value
     << becomes a StringLiteral token without quotes.
     void ScanDocTag(number startPosition, number startLine, number startColumn) {
-        @this.ScanSymbol(startPosition, startLine, startColumn);
-        @this.SkipSpaces();
-        if (@this.Position >= @this.SourceLength or not @this.IsIdentifierStart(@this.Source[@this.Position])) {
+        @ScanSymbol(startPosition, startLine, startColumn);
+        @SkipSpaces();
+        if (@Position >= @SourceLength or not @IsIdentifierStart(@Source[@Position])) {
             return;
         }
-        @this.ScanIdentifier(@this.Position, @this.Line, @this.Column);
-        @this.SkipSpaces();
-        if (@this.Position < @this.SourceLength and @this.Source[@this.Position] == "=" and not @this.Match("==")) {
-            @this.ScanSymbol(@this.Position, @this.Line, @this.Column);
-            @this.SkipSpaces();
+        @ScanIdentifier(@Position, @Line, @Column);
+        @SkipSpaces();
+        if (@Position < @SourceLength and @Source[@Position] == "=" and not @Match("==")) {
+            @ScanSymbol(@Position, @Line, @Column);
+            @SkipSpaces();
         }
-        if (@this.Position >= @this.SourceLength) {
+        if (@Position >= @SourceLength) {
             return;
         }
-        string next = @this.Source[@this.Position];
-        if (next == "\"" or next == "'" or next == "\n" or next == "\r" or @this.Match("}>>")) {
+        string next = @Source[@Position];
+        if (next == "\"" or next == "'" or next == "\n" or next == "\r" or @Match("}>>")) {
             return;
         }
-        number valueStart = @this.Position;
-        number valueLine = @this.Line;
-        number valueColumn = @this.Column;
-        number valueEnd = @this.Position;
+        number valueStart = @Position;
+        number valueLine = @Line;
+        number valueColumn = @Column;
+        number valueEnd = @Position;
         while (
-            @this.Position < @this.SourceLength
-            and @this.Source[@this.Position] != "\n"
-            and @this.Source[@this.Position] != "\r"
-            and not @this.Match("}>>")
+            @Position < @SourceLength
+            and @Source[@Position] != "\n"
+            and @Source[@Position] != "\r"
+            and not @Match("}>>")
         ) {
-            if (@this.Source[@this.Position] != " " and @this.Source[@this.Position] != "\t") {
-                valueEnd = @this.Position + 1;
+            if (@Source[@Position] != " " and @Source[@Position] != "\t") {
+                valueEnd = @Position + 1;
             }
-            @this.Advance();
+            @Advance();
         }
-        push(@this.Tokens, TokenModule.Token {
+        push(@Tokens, TokenModule.Token {
             Kind = TokenModule.TokenKind::StringLiteral,
             Start = valueStart,
             End = valueEnd,
@@ -593,57 +615,57 @@ export def Lexer {
     }
 
     void ScanToken() {
-        number startPosition = @this.Position;
-        number startLine = @this.Line;
-        number startColumn = @this.Column;
-        string character = @this.Source[@this.Position];
+        number startPosition = @Position;
+        number startLine = @Line;
+        number startColumn = @Column;
+        string character = @Source[@Position];
 
-        if (@this.InDocComment and character == "!") {
-            @this.ScanDocTag(startPosition, startLine, startColumn);
-        } else if (@this.IsIdentifierStart(character)) {
-            @this.ScanIdentifier(startPosition, startLine, startColumn);
-        } else if (@this.IsDigit(character)) {
-            @this.ScanNumber(startPosition, startLine, startColumn);
+        if (@InDocComment and character == "!") {
+            @ScanDocTag(startPosition, startLine, startColumn);
+        } else if (@IsIdentifierStart(character)) {
+            @ScanIdentifier(startPosition, startLine, startColumn);
+        } else if (@IsDigit(character)) {
+            @ScanNumber(startPosition, startLine, startColumn);
         } else if (character == "\"" or character == "'") {
-            @this.ScanQuotedString(character, startPosition, startLine, startColumn);
+            @ScanQuotedString(character, startPosition, startLine, startColumn);
         } else if (character == "`") {
-            @this.BeginTemplate(startPosition, startLine, startColumn);
+            @BeginTemplate(startPosition, startLine, startColumn);
         } else {
-            @this.ScanSymbol(startPosition, startLine, startColumn);
+            @ScanSymbol(startPosition, startLine, startColumn);
         }
     }
 
     array<TokenModule.Token> ScanTokens() {
-        while (@this.Position < @this.SourceLength) {
+        while (@Position < @SourceLength) {
             if (
-                @this.TemplateDepth > 0
-                and not @this.TemplateFrames[@this.TemplateDepth - 1].InInterpolation
+                @TemplateDepth > 0
+                and not @TemplateFrames[@TemplateDepth - 1].InInterpolation
             ) {
-                @this.ScanTemplateText();
+                @ScanTemplateText();
             } else {
-                @this.SkipTrivia();
-                if (@this.Position >= @this.SourceLength) {
+                @SkipTrivia();
+                if (@Position >= @SourceLength) {
                     break;
                 }
 
-                if (@this.TemplateDepth > 0) {
-                    number frameIndex = @this.TemplateDepth - 1;
-                    string character = @this.Source[@this.Position];
-                    TemplateFrame frame = @this.TemplateFrames[frameIndex];
+                if (@TemplateDepth > 0) {
+                    number frameIndex = @TemplateDepth - 1;
+                    string character = @Source[@Position];
+                    TemplateFrame frame = @TemplateFrames[frameIndex];
 
                     if (character == "}" and frame.BraceDepth == 0) {
-                        number startPosition = @this.Position;
-                        number startLine = @this.Line;
-                        number startColumn = @this.Column;
-                        @this.Advance();
-                        @this.Emit(
+                        number startPosition = @Position;
+                        number startLine = @Line;
+                        number startColumn = @Column;
+                        @Advance();
+                        @Emit(
                             TokenModule.TokenKind::TemplateInterpolationEnd,
                             startPosition,
                             startLine,
                             startColumn
                         );
                         frame.InInterpolation = false;
-                        @this.TemplateFrames[frameIndex] = frame;
+                        @TemplateFrames[frameIndex] = frame;
                         continue;
                     }
 
@@ -652,35 +674,35 @@ export def Lexer {
                     } else if (character == "}") {
                         frame.BraceDepth -= 1;
                     }
-                    @this.TemplateFrames[frameIndex] = frame;
+                    @TemplateFrames[frameIndex] = frame;
                 }
 
-                if (@this.Source[@this.Position] == "`") {
-                    @this.BeginTemplate(@this.Position, @this.Line, @this.Column);
+                if (@Source[@Position] == "`") {
+                    @BeginTemplate(@Position, @Line, @Column);
                 } else {
-                    @this.ScanToken();
+                    @ScanToken();
                 }
             }
         }
 
-        if (@this.TemplateDepth > 0) {
-            TemplateFrame frame = @this.TemplateFrames[@this.TemplateDepth - 1];
+        if (@TemplateDepth > 0) {
+            TemplateFrame frame = @TemplateFrames[@TemplateDepth - 1];
             if (frame.InInterpolation) {
-                report("unterminated template interpolation at " .: @this.Line .: ":" .: @this.Column);
+                report("unterminated template interpolation at " .: @Line .: ":" .: @Column);
             } else {
                 report("unterminated template at " .: frame.StartLine .: ":" .: frame.StartColumn
                 );
             }
-            return @this.Tokens;
+            return @Tokens;
         }
 
-        @this.Emit(
+        @Emit(
             TokenModule.TokenKind::EndOfFile,
-            @this.Position,
-            @this.Line,
-            @this.Column
+            @Position,
+            @Line,
+            @Column
         );
-        return @this.Tokens;
+        return @Tokens;
     }
 }
 
