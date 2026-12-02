@@ -124,7 +124,7 @@ def run_example(code: str, lesson: str, expect_error: bool, files: dict) -> str:
             if checked.returncode != 0:
                 lines = [l.strip().lstrip("= ") for l in checked.stdout.splitlines() if l.startswith("error:") or "help:" in l]
                 return "\n".join(lines)
-        result = subprocess.run([str(EXE), "example.clp"], cwd=tmp, capture_output=True, text=True, encoding="utf-8", env=env)
+        result = subprocess.run([str(EXE), "example.clp"], cwd=tmp, capture_output=True, text=True, encoding="utf-8", env=env, stdin=subprocess.DEVNULL)
         stdout = result.stdout.replace("\r\n", "\n")
         stderr = result.stderr.replace("\r\n", "\n")
         if expect_error:

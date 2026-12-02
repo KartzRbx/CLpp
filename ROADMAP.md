@@ -30,7 +30,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Item | Status | Notes |
 | --- | --- | --- |
 | `!as Name` module directive, `!style` naming rules | done | |
-| `link "./file.clp" as Alias`, `link @clpp.math` | done | Cross-file checking, `export`, circular links reported. |
+| `link "./file.clp" as Alias`, `link @clpp.math` | done | Cross-file checking, `export`, circular links reported. A module may end with `return { ... }`; its keys are read as `Alias.Key`. |
 | Comments `<<`, `<<[ ]>>`, doc comments `<<{ !tag value }>>` | done | Values may be quoted or not. `TODO`/`FIXME` are listed as notes. |
 | Optional `;` | done | |
 | `number`, `float`, `string`, `bool`, `void` | done | Checked. |
@@ -41,16 +41,23 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Inheritance `def Mage:Entity`, overriding, polymorphism | done | Bases in other files and with type arguments (`def P:Pair<number, string>`); loops and non-def bases are errors. |
 | Generics `def Box<T>`, `template<typename T>` | done | No bounds/constraints yet. |
 | `enum class`, `match` with exhaustiveness | done | Enums carry no data. |
-| `optional<T>` with null narrowing | done | `if (x != null)`, `guard (x != null)`. |
-| Lambdas `func (T x) -> R { }` | done | Capture by value. |
+| `optional<T>` with null narrowing | done | `if (x != null)`, `guard (x != null)`, `x != null and x.F`, `x == null or ...`, and after `if (x == null) { return }`. |
+| Lambdas `func (T x) -> R { }` | done | Captures are copies made at creation that belong to the lambda: changes persist between its calls. Objects are shared. |
 | Template strings `` `Hello ${name}` `` | done | |
+| `abstract def` / `final def` | done | Abstract: only a base and a type (creating it is an error). Final: no def may inherit from it. Checker, interpreter and compiler. |
+| Typed errors `catch (NotFound e)` | done | Several clauses tried in order; bases match subclasses; unmatched errors go on with their object. Interpreter and VM. |
+| Function types `func`, `def Handler = func` | done | Named functions are values; a `func` parameter rejects non-functions. |
+| Optionals as conditions `if (ctx)`, `not ctx` | done | Narrowing also through fields (`box.Item`, `@Context`) and ternaries. |
+| Number suffixes `255u8`, `-128i8`, `0.5f32` | done | Same as `(u8 255)`; out of range is an error. |
+| `freeze` / `unfreeze` / `isfreeze` | done | Shallow, like Luau's `table.freeze`; every write path refuses a frozen value. |
+| Value types (`value def`), operator methods, vectors | planned | Phase 1 of the game plan: docs/plano-jogos.md. |
 | `if`, `while`, `do`, `for in`, `break`, `continue`, `guard`, `try`/`catch` | done | `break` outside a loop and a `guard` that does not leave are errors. |
 | `const`, `auto`, `export` | done | `const` cannot be assigned again (checker and interpreter). |
 | Structural types `def X = A & { F: T }`, `typeof(...)` | partial | Parsed and checked for duplicates; not used by the type checker. |
-| `public` / `private` | partial | Parsed, not enforced. |
-| Interfaces / contracts | planned | Structural (like Go/TypeScript) fits the existing `&` types. |
+| `public` / `private` | done | Enforced at runtime in `clpp-boot` interpreter (read and write). Private fields/methods are accessible only from methods of the same def or its subclasses. |
+| Interfaces / contracts | done | Structural: `def Named = { string Name }`, combined with `&`; any def with the members fits (golden test `interfaces`). |
 | Enums with data / tagged unions | planned | `def Shape = Circle \| Square` + `match`. |
-| Typed errors | planned | Errors carry only a string today. `Result<T, E>` + `?`, or error defs for `catch`. |
+| Typed errors | done | `report(NotFound { ... })` + `catch (NotFound e)`; see the core table above. `Result<T, E>` + `?` is not planned. |
 | Iterator protocol | planned | `for in` works on arrays, dictionaries, strings and ranges only. |
 | `defer` / cleanup | planned | |
 | Concurrency | planned | Tasks + channels suit game logic. |
@@ -63,9 +70,11 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Self-hosted lexer and parser (`src/lexer`, `src/parser`) | done | Parse every compiler and test source (`tests/selfhost`). |
 | Self-hosted codegen to register bytecode (`src/codegen`) | done | |
 | `clpp-vm` register VM | done | Inline caches for fields; typed field stores. |
+| Type aliases `def Hero = Units.Player` | done | Work like the def: `{ }`, `Hero { }`, parameters, completion. |
+| Bytecode verifier | done | `clpp-vm` checks registers, ranges, jumps, call arity and limits before running; malformed `.clpb` is an error, never a crash. |
 | Type checker | partial | Complete in Rust (`bootstrap/runtime/types.rs`, `analysis.rs`). The CL++ checker (`src/checker`) only has naming and duplicate type rules. |
 | Error-tolerant analysis | partial | After a syntax error the line is skipped and the rest is still checked. The parser itself stops at the first error. |
-| Memory model | planned | Both runtimes use reference counting and leak cycles. Decide: tracing GC, refcount + cycle collector, or arenas. |
+| Memory model | done | Reference counting plus a cycle collector in both runtimes: objects that only point to each other are freed. |
 | Performance | partial | Register VM done. Next: computed-goto dispatch, typed opcodes, contiguous `array<T>`. LLVM is a long-term option. |
 | REPL | planned | `clpp-vm --repl`. |
 
@@ -113,10 +122,11 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | `@clpp.text`: split, trim, replace, contains, format, upper/lower, char codes, padding | done |
 | `@clpp.math`: roots, rounding, trigonometry, random, ... | done |
 | `@clpp.table`, `@clpp.fs` (exists, read, write), `@clpp.time`, `@clpp.json` | done |
+| `@clpp.env`, `path`, `process`, `sys`, `io`, `url`, `regex`, `crypto`, `random`, `encoding` (Base64, hex, CSV, TOML, YAML, XML escapes), `semver`, `net` (TCP/UDP), `https` (through the system curl) | done |
 | Collections: set, queue, stack, sorted map | planned |
-| Paths, environment, exit codes, processes | planned |
-| Regular expressions | planned |
-| Networking / HTTP | planned |
+| Paths, environment, exit codes, processes | done (`@clpp.path`, `env`, `process`, `sys`) |
+| Regular expressions | done (`@clpp.regex`) |
+| Networking / HTTP | done (`@clpp.net`, `@clpp.https`) |
 
 ## 6. Proposals
 

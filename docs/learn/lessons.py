@@ -261,6 +261,13 @@ post((u16 65535))
 post((string "ok"))'''),
         ("error", '''post((string 5))'''),
         ("note", "Write a space after the type: `(len(x) > 1)` is a call, not a typed value."),
+        ("h2", "The type on the number itself"),
+        ("p", "A number literal can carry its type as a suffix: `255u8` means `(u8 255)`, `-128i8` is the smallest `i8`, `0.5f32` is a single-precision float. A value that does not fit the type is an error. The suffixes are `i8 i16 i32 i64 u8 u16 u32 u64 f16 f32 f64`; a hex literal takes only the `i`/`u` ones, because `f` is a hex digit."),
+        ("example", '''u8 level = 255u8
+post(level)
+post(-128i8 .: " " .: 65535u16 .: " " .: 0xFFu16)
+post(0.1f32 .: " " .: 0.3f16)'''),
+        ("error", '''u8 tooBig = 256u8'''),
     ]},
 
     # ------------------------------------------------------------------ operators
@@ -484,6 +491,21 @@ post(stock)'''),
         ("example", '''dictionary<string, number> prices = { Bread = 2, "Green tea" = 5, ["Ca" .: "ke"] = 8 }
 post(prices["Green tea"] .: " " .: prices["Cake"])
 post(find(prices, "Bread"))'''),
+        ("h2", "Freezing a table"),
+        ("p", "`freeze(t)` makes an array, dictionary or object read-only and returns it, like Luau's `table.freeze`. Reading still works; any change is an error. `unfreeze(t)` makes it writable again and `isfreeze(t)` tells which state it is in. Freezing is shallow: tables inside a frozen table can still change."),
+        ("example", '''dictionary<string, number> settings = freeze({ WalkSpeed = 16, SprintSpeed = 40 })
+post(settings["WalkSpeed"])
+post(isfreeze(settings))
+
+try {
+    settings["WalkSpeed"] = 99
+} catch (error) {
+    post(error)
+}
+
+unfreeze(settings)
+settings["WalkSpeed"] = 20
+post(settings["WalkSpeed"] .: " " .: isfreeze(settings))'''),
     ]},
     {"title": "Table Functions", "menu": "CL++ Table Functions", "blocks": [
         ("p", "The `@clpp.table` module works with arrays and dictionaries. Its functions return new collections."),
@@ -558,7 +580,7 @@ post(double(21))'''),
 
 post(Map(array<number>(1, 2, 3), func (number x) -> number { return x * 10 }))'''),
         ("h2", "Captured variables"),
-        ("p", "A lambda keeps a copy of the variables around it. Arrays and objects are shared, because they are references."),
+        ("p", "A lambda keeps a copy of the variables around it, made when the lambda is created. Arrays and objects are shared, because they are references."),
         ("example", '''void Run() {
     number bonus = 5
     array<string> log = {}
@@ -571,6 +593,48 @@ post(Map(array<number>(1, 2, 3), func (number x) -> number { return x * 10 }))''
 }
 
 Run()'''),
+        ("h2", "State a lambda keeps"),
+        ("p", "The copies belong to the lambda: what one call changes is still there on the next call. Use an object when two lambdas must share a value."),
+        ("example", '''auto MakeCounter() {
+    number count = 0
+    return func () -> number {
+        count += 1
+        return count
+    }
+}
+
+auto next = MakeCounter()
+post(next())
+post(next())
+auto other = MakeCounter()
+post(other())'''),
+        ("h2", "Functions are values"),
+        ("p", "A named function can be stored and passed like a lambda. The type of any function value is `func`; give it a name with an alias (`def Handler = func`). A `func` parameter only accepts functions, so passing a number or text there is an error."),
+        ("example", '''def Handler = func
+
+number Double(number x) {
+    return x * 2
+}
+
+number Apply(Handler f, number value) {
+    return f(value)
+}
+
+dictionary<string, Handler> handlers = {}
+handlers["double"] = Double
+handlers["square"] = func (number x) -> number { return x * x }
+
+post(Apply(handlers["double"], 21))
+post(Apply(handlers["square"], 9))
+func stored = Double
+post(stored(5))'''),
+        ("error", '''def Handler = func
+
+number Apply(Handler f, number value) {
+    return f(value)
+}
+
+post(Apply(5, 1))'''),
     ]},
 
     # ------------------------------------------------------------------ defs
@@ -773,6 +837,29 @@ post(Find(team, "Zoe") == null)'''),
 }
 optional<Player> maybe = null
 post(maybe.Name)'''),
+        ("h2", "An optional as a condition"),
+        ("p", "An optional can be the condition itself: `if (player)` means `if (player != null)`, and `not player` means `player == null`. It works with `and`/`or` too. After `if (not player) { return }`, the rest of the function knows `player` is not null. Numbers, text and arrays still need a comparison: `if (count != 0)`."),
+        ("example", '''def Player {
+    string Name
+    bool Ready
+}
+
+string Status(optional<Player> player) {
+    if (not player) {
+        return "nobody"
+    }
+    if (player.Ready) {
+        return player.Name .: " is ready"
+    }
+    return player.Name .: " is waiting"
+}
+
+post(Status(null))
+post(Status(Player { Name = "Ada", Ready = true }))
+optional<Player> current = Player { Name = "Bob" }
+if (current and not current.Ready) {
+    post(current.Name .: " must get ready")
+}'''),
     ]},
 
     # ------------------------------------------------------------------ errors
@@ -822,6 +909,42 @@ export number Area(Square square) {
 }
 '''}),
         ("note", "A linked file runs once, before the file that links it."),
+        ("h2", "Returning a table"),
+        ("p", "Like a Luau module, a file can end with `return { ... }`. Its keys are read through the link alias, next to the exported declarations."),
+        ("example", '''link "./settings.clp" as Settings
+
+post(Settings.WalkSpeed)
+post(Settings.Describe("sprint"))''', {"settings.clp": '''return {
+    WalkSpeed = 16.0,
+    SprintSpeed = 40.0,
+    Describe = func(string mode) -> string {
+        return "mode: " .: mode
+    }
+}
+'''}),
+        ("h2", "A module that is a function"),
+        ("p", "When a file ends with `return func (...) -> T { ... }`, the link alias can be called directly."),
+        ("example", '''link "./greet.clp" as Greet
+
+post(Greet("Ada"))''', {"greet.clp": '''return func (string name) -> string {
+    return "hello " .: name
+}
+'''}),
+        ("h2", "Type aliases"),
+        ("p", "`def Name = Type` gives a type another name. An alias of a def works everywhere the def does: `{ }` literals, `Name { }`, parameters, and completion."),
+        ("example", '''link "./units.clp" as Units
+
+def Hero = Units.Player
+def Score = number
+
+Hero ada = { Name = "Ada" }
+Hero bob = Hero { Name = "Bob", Level = 3 }
+Score total = ada.Level + bob.Level
+post(ada.Name .: " and " .: bob.Name .: ": " .: total)''', {"units.clp": '''export def Player {
+    string Name
+    number Level = 1
+}
+'''}),
     ]},
     {"title": "Text", "menu": "CL++ Text", "blocks": [
         ("p", "The `@clpp.text` module has the usual string functions."),
@@ -1014,3 +1137,15 @@ for _after, _new in INSERT_AFTER:
     LESSONS[_at:_at] = _new
 _reference = next(i for i, lesson in enumerate(LESSONS) if lesson["title"] == "Reference")
 LESSONS[_reference:_reference] = APPEND
+
+# Every built-in and @clpp function, generated from the runtime's own list.
+from api_reference import API_LESSONS  # noqa: E402
+from lessons_concepts import CONCEPT_INSERTS  # noqa: E402
+
+_reference = next(i for i, lesson in enumerate(LESSONS) if lesson["title"] == "Reference")
+LESSONS[_reference:_reference] = API_LESSONS
+
+# Rules, design, practices and performance next to the lessons they extend.
+for _after, _new in CONCEPT_INSERTS:
+    _at = next(i for i, lesson in enumerate(LESSONS) if lesson["title"] == _after) + 1
+    LESSONS[_at:_at] = _new

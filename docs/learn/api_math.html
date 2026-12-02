@@ -1,0 +1,408 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CL++ API: Math</title><meta name="description" content="CL++ tutorial: API: Math">
+<link rel="icon" href="icon.png"><style>
+:root{--bg:#1A1C1F;--top:#141518;--top2:#2A2C33;--side:#202227;--side-hover:#2C2E35;--accent:#CC2421;--accent2:#A51D1B;
+--link:#77C821;--text:#CACACA;--strong:#ECECEC;--muted:#878787;--panel:#202227;--code:#16171A;--border:#353741;
+--note:#2A2617;--note-b:#FFAA00;--tip:#1C2A1A;--tip-b:#77C821;
+--kw:#5A8D7E;--decl:#CC2421;--ty:#55557F;--var:#E8C98A;--oper:#E07A5F;--punct:#A08C6E;--bracket:#C468E3;--name:#E0A458;--ns:#8FB8FF;--call:#F28B62;--fn:#FFAA00;--prop:#6EC6C3;
+--this:#C468E3;--str:#77C821;--num:#D4B98C;--const:#FFC001;--com:#878787;--op:#C468E3}
+:root[data-theme=light]{--bg:#FFFDF8;--top:#2A2C33;--top2:#3A3D46;--side:#F4EEE3;--side-hover:#E9E0D0;--accent:#C21F1C;--accent2:#9E1917;
+--link:#3E8A0E;--text:#2B2A27;--strong:#141312;--muted:#6E6A62;--panel:#F4EEE3;--code:#FFFFFF;--border:#E2D8C6;
+--note:#FFF4D6;--note-b:#E0A000;--tip:#EAF6DF;--tip-b:#5DA21A;
+--var:#7A5A16;--oper:#C2491F;--punct:#7A6A50;--bracket:#8E2FB0;--kw:#2F6F5E;--decl:#B81E1B;--ty:#4B4BA8;--name:#A3621A;--ns:#2C5FB8;--call:#C2491F;--fn:#B87400;--prop:#1F7F7B;
+--this:#8E2FB0;--str:#3E8A0E;--num:#8A6A2E;--const:#A87A00;--com:#7A7A7A;--op:#8E2FB0}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 "Segoe UI",Verdana,system-ui,sans-serif}
+a{color:var(--link)}strong{color:var(--strong)}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:18px;height:54px;padding:0 16px;background:var(--top);color:#fff;border-bottom:3px solid var(--accent)}
+header .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:22px;color:#fff;text-decoration:none;letter-spacing:.5px}
+header .logo img{width:28px;height:28px;border-radius:6px}
+header .logo span{color:#FFAA00}
+header nav a{color:#D4D4D4;text-decoration:none;padding:16px 12px;font-size:15px}
+header nav a:hover,header nav a.on{background:var(--top2);color:#fff}
+header nav a.on{box-shadow:inset 0 -3px 0 #FFAA00}
+header .grow{flex:1}
+#menu{display:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer}
+#theme{background:var(--top2);color:#fff;border:1px solid #4A4D57;border-radius:5px;padding:5px 11px;cursor:pointer}
+.layout{display:flex;min-height:calc(100vh - 54px)}
+aside{width:235px;flex:none;background:var(--side);padding:10px 0 40px;position:sticky;top:54px;height:calc(100vh - 54px);overflow-y:auto;border-right:1px solid var(--border)}
+aside h4{margin:16px 16px 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:#FFAA00}
+aside a{display:block;padding:4px 16px 4px 22px;color:var(--text);text-decoration:none;font-size:15px;border-left:3px solid transparent}
+aside a:hover{background:var(--side-hover);color:var(--strong)}
+aside a.on{background:var(--accent);color:#fff;border-left-color:#FFAA00}
+main{flex:1;min-width:0;max-width:920px;padding:18px 34px 60px}
+h1{font-size:40px;font-weight:600;margin:6px 0 12px;color:var(--strong)}
+h2{font-size:27px;font-weight:600;margin:34px 0 10px;color:var(--strong)}
+.pager{display:flex;justify-content:space-between;margin:14px 0 18px}
+.pager a{background:var(--accent);color:#fff;text-decoration:none;padding:8px 18px;border-radius:6px;font-size:15px;font-weight:600}
+.pager a:hover{background:var(--accent2)}.pager span{flex:1}
+hr{border:0;border-top:1px solid var(--border);margin:24px 0}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;color:#FFAA00;background:var(--panel);padding:1px 5px;border-radius:4px}
+pre code{color:var(--text);background:none;padding:0}
+.example{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 18px 18px;margin:20px 0}
+.example h3{margin:4px 0 10px;font-size:21px;font-weight:600;color:var(--strong)}
+.code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
+.code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
+.copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.output{margin-top:10px;background:var(--code);border-left:4px solid #FFAA00;border-radius:4px;padding:8px 16px;overflow-x:auto}
+.output pre{color:var(--strong)}
+.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output.bad{border-left-color:#FF5F56}.output.bad pre{color:#FF8A84}
+.syntax{background:var(--code);border-left:4px solid #77C821;border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
+.note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
+.tip{border-left-color:var(--tip-b);background:var(--tip)}
+table.ref{border-collapse:collapse;width:100%;margin:14px 0;font-size:15px}
+table.ref th{background:var(--accent);color:#fff;text-align:left}
+table.ref th,table.ref td{border:1px solid var(--border);padding:7px 10px;vertical-align:top}
+table.ref tr:nth-child(even) td{background:var(--panel)}
+.kw{color:var(--kw);font-weight:700}.decl{color:var(--decl);font-weight:700}.ty{color:var(--ty)}.name{color:var(--name)}
+.ns{color:var(--ns)}.call{color:var(--call)}.fn{color:var(--fn)}.prop{color:var(--prop)}.this{color:var(--this);font-style:italic}
+.str{color:var(--str)}.num{color:var(--num)}.const{color:var(--const);font-weight:700}.enum{color:var(--const);font-style:italic}
+.comment{color:var(--com);font-style:italic}.var{color:var(--var)}.oper{color:var(--oper)}.punct{color:var(--punct)}
+.code pre code,.syntax pre code{color:var(--bracket)}.op{color:var(--op)}.tpl{color:var(--this);font-weight:700}
+.hero{background:linear-gradient(135deg,#CC2421 0%,#E0662B 55%,#FFAA00 100%);color:#fff;border-radius:10px;padding:28px 30px;margin:10px 0 22px;box-shadow:0 6px 24px #0006}
+.hero h1{margin:0 0 6px;font-size:48px;color:#fff}.hero p{margin:0 0 16px;font-size:18px}
+.hero a{display:inline-block;background:#1A1C1F;color:#FFAA00;font-weight:700;text-decoration:none;padding:10px 22px;border-radius:6px}
+.hero a:hover{background:#000}
+footer{color:var(--muted);font-size:13px;margin-top:40px}
+@media (max-width:820px){#menu{display:block}aside{position:fixed;left:-260px;top:54px;z-index:9;transition:left .2s;box-shadow:2px 0 10px #0008}
+aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
+</style></head>
+<body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="icon.png" alt="">CL<span>++</span></a>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a></nav>
+<span class="grow"></span><button id="theme" title="Italian Pizza (dark) or Margherita (light)">&#127829; Theme</button></header>
+<div class="layout"><aside><h4>CL++ Tutorial</h4>
+<a href="home.html">CL++ Home</a>
+<a href="introduction.html">CL++ Intro</a>
+<a href="get_started.html">CL++ Get Started</a>
+<a href="syntax.html">CL++ Syntax</a>
+<a href="output.html">CL++ Output</a>
+<a href="comments.html">CL++ Comments</a>
+<h4>Variables and Types</h4>
+<a href="variables.html">CL++ Variables</a>
+<a href="constants.html">CL++ Constants</a>
+<a href="scope.html">CL++ Scope</a>
+<a href="data_types.html">CL++ Data Types</a>
+<a href="numbers.html">CL++ Numbers</a>
+<a href="sized_numbers.html">CL++ Sized Numbers</a>
+<a href="booleans.html">CL++ Booleans</a>
+<a href="strings.html">CL++ Strings</a>
+<a href="template_strings.html">CL++ Template Strings</a>
+<a href="typed_values.html">CL++ Typed Values</a>
+<a href="type_conversion.html">CL++ Type Conversion</a>
+<a href="number_rules.html">CL++ Number Rules</a>
+<h4>Operators and Math</h4>
+<a href="operators.html">CL++ Operators</a>
+<a href="operator_precedence.html">CL++ Precedence</a>
+<a href="math.html">CL++ Math</a>
+<h4>Control Flow</h4>
+<a href="if_else.html">CL++ If...Else</a>
+<a href="match.html">CL++ Match</a>
+<a href="while_loop.html">CL++ While Loop</a>
+<a href="for_loop.html">CL++ For Loop</a>
+<a href="break_and_continue.html">CL++ Break/Continue</a>
+<a href="guard.html">CL++ Guard</a>
+<h4>Collections</h4>
+<a href="arrays.html">CL++ Arrays</a>
+<a href="arrays_in_depth.html">CL++ Arrays in Depth</a>
+<a href="dictionaries.html">CL++ Dictionaries</a>
+<a href="table_functions.html">CL++ Table Functions</a>
+<a href="collection_rules.html">CL++ Collection Rules</a>
+<h4>Functions</h4>
+<a href="functions.html">CL++ Functions</a>
+<a href="recursion.html">CL++ Recursion</a>
+<a href="command_line_arguments.html">CL++ Arguments</a>
+<a href="lambdas.html">CL++ Lambdas</a>
+<h4>Defs</h4>
+<a href="defs.html">CL++ Defs</a>
+<a href="methods.html">CL++ Methods</a>
+<a href="private_and_public.html">CL++ Private and Public</a>
+<a href="inheritance.html">CL++ Inheritance</a>
+<a href="abstract_and_final_defs.html">CL++ Abstract and Final</a>
+<a href="enums.html">CL++ Enums</a>
+<a href="generics.html">CL++ Generics</a>
+<a href="optional.html">CL++ Optional</a>
+<h4>Errors</h4>
+<a href="exceptions.html">CL++ Exceptions</a>
+<a href="typed_errors.html">CL++ Typed Errors</a>
+<h4>Modules and Library</h4>
+<a href="modules.html">CL++ Modules</a>
+<a href="exporting_types.html">CL++ Exporting Types</a>
+<a href="text.html">CL++ Text</a>
+<a href="time.html">CL++ Time</a>
+<a href="json.html">CL++ JSON</a>
+<a href="files.html">CL++ Files</a>
+<h4>Tools</h4>
+<a href="compile_and_run.html">CL++ Compile and Run</a>
+<a href="editor.html">CL++ Editor</a>
+<a href="editor_productivity.html">CL++ Editor Productivity</a>
+<h4>Examples</h4>
+<a href="example_hello_game_loop.html">Game Loop</a>
+<a href="example_inventory.html">Inventory</a>
+<a href="example_bank_account.html">Bank Account</a>
+<a href="example_prime_numbers.html">Prime Numbers</a>
+<a href="example_sorting.html">Sorting</a>
+<a href="example_text_statistics.html">Text Statistics</a>
+<a href="example_save_and_load.html">Save and Load</a>
+<a href="example_shapes.html">Shapes</a>
+<h4>Tests</h4>
+<a href="writing_tests.html">Writing Tests</a>
+<a href="type_error_tests.html">Type Error Tests</a>
+<a href="golden_tests.html">Golden Tests</a>
+<h4>Performance</h4>
+<a href="benchmarks.html">Benchmarks</a>
+<a href="good_practices.html">CL++ Good Practices</a>
+<a href="writing_fast_cl.html">CL++ Performance</a>
+<h4>API Reference</h4>
+<a href="api_built_in_functions.html">Built-in functions</a>
+<a class="on" href="api_math.html">Math functions</a>
+<a href="api_text.html">Text functions</a>
+<a href="api_table.html">Table functions</a>
+<a href="api_time.html">Time functions</a>
+<a href="api_json.html">Json functions</a>
+<a href="api_fs.html">File functions</a>
+<a href="api_env.html">Env functions</a>
+<a href="api_path.html">Path functions</a>
+<a href="api_process.html">Process functions</a>
+<a href="api_sys.html">Sys functions</a>
+<a href="api_io.html">Io functions</a>
+<a href="api_url.html">Url functions</a>
+<a href="api_regex.html">Regex functions</a>
+<a href="api_crypto.html">Crypto functions</a>
+<a href="api_random.html">Random functions</a>
+<a href="api_encoding.html">Encoding functions</a>
+<a href="api_semver.html">Semver functions</a>
+<a href="api_net.html">Net functions</a>
+<a href="api_https.html">Https functions</a>
+<h4>Reference</h4>
+<a href="reference.html">CL++ Reference</a>
+<a href="how_cl_is_built.html">How CL++ Is Built</a>
+<a href="exercises.html">CL++ Exercises</a></aside>
+<main><h1>API: Math</h1><div class="pager"><a href="api_built_in_functions.html">&#10094; Previous</a><span></span><a href="api_text.html">Next &#10095;</a></div><hr>
+<p><code>link @clpp.math as Math</code> gives constants, rounding, powers, trigonometry, interpolation and random numbers. Every function is pure (except <code>random</code>, <code>randomInt</code> and <code>seed</code>) and costs a single machine operation or a few.</p>
+<ul><li><strong>When to use:</strong> any math beyond <code>+ - * / %</code>, turning floats into whole numbers (<code>floor</code>, <code>round</code>, <code>trunc</code>), keeping values in range (<code>clamp</code>).</li><li><strong>Watch out:</strong> float results are approximate (<code>0.1 + 0.2</code>), compare with <code>Math.epsilon</code>. Whole numbers never become floats by themselves: convert on purpose.</li><li><strong>Performance:</strong> native calls; in hot loops cache constants like <code>Math.pi / 180.0</code> in a variable.</li></ul>
+<table class="ref"><tr><th>Member</th><th>What it does</th></tr><tr><td><code>float Math.pi</code></td><td>π ≈ 3.14159.</td></tr><tr><td><code>float Math.tau</code></td><td>2π ≈ 6.28318.</td></tr><tr><td><code>float Math.e</code></td><td>Euler&#x27;s number ≈ 2.71828.</td></tr><tr><td><code>float Math.huge</code></td><td>Positive infinity: larger than any number.</td></tr><tr><td><code>float Math.nan</code></td><td>Not a number.</td></tr><tr><td><code>float Math.epsilon</code></td><td>Smallest difference between 1.0 and the next float.</td></tr><tr><td><code>number Math.maxInt</code></td><td>Largest number: 9223372036854775807.</td></tr><tr><td><code>number Math.minInt</code></td><td>Smallest number: -9223372036854775808.</td></tr><tr><td><code>T Math.abs(T x)</code></td><td>Absolute value; keeps number or float.</td></tr><tr><td><code>number Math.sign(float x)</code></td><td>-1, 0 or 1.</td></tr><tr><td><code>number Math.floor(float x)</code></td><td>Largest integer ≤ x.</td></tr><tr><td><code>number Math.ceil(float x)</code></td><td>Smallest integer ≥ x.</td></tr><tr><td><code>number Math.round(float x)</code></td><td>Nearest integer; halves round away from zero.</td></tr><tr><td><code>number Math.trunc(float x)</code></td><td>Integer part, toward zero.</td></tr><tr><td><code>float Math.fract(float x)</code></td><td>x minus its integer part.</td></tr><tr><td><code>float Math.sqrt(float x)</code></td><td>Square root.</td></tr><tr><td><code>float Math.cbrt(float x)</code></td><td>Cube root.</td></tr><tr><td><code>float Math.pow(float base, float exponent)</code></td><td>base raised to exponent; exact for number base and non-negative number exponent.</td></tr><tr><td><code>float Math.exp(float x)</code></td><td>e raised to x.</td></tr><tr><td><code>float Math.log(float x)</code></td><td>Natural logarithm.</td></tr><tr><td><code>float Math.log2(float x)</code></td><td>Base-2 logarithm.</td></tr><tr><td><code>float Math.log10(float x)</code></td><td>Base-10 logarithm.</td></tr><tr><td><code>float Math.sin(float radians)</code></td><td>Sine.</td></tr><tr><td><code>float Math.cos(float radians)</code></td><td>Cosine.</td></tr><tr><td><code>float Math.tan(float radians)</code></td><td>Tangent.</td></tr><tr><td><code>float Math.asin(float x)</code></td><td>Arc sine, in radians.</td></tr><tr><td><code>float Math.acos(float x)</code></td><td>Arc cosine, in radians.</td></tr><tr><td><code>float Math.atan(float x)</code></td><td>Arc tangent, in radians.</td></tr><tr><td><code>float Math.atan2(float y, float x)</code></td><td>Angle of the point (x, y), in radians.</td></tr><tr><td><code>float Math.sinh(float x)</code></td><td>Hyperbolic sine.</td></tr><tr><td><code>float Math.cosh(float x)</code></td><td>Hyperbolic cosine.</td></tr><tr><td><code>float Math.tanh(float x)</code></td><td>Hyperbolic tangent.</td></tr><tr><td><code>float Math.hypot(float x, float y)</code></td><td>sqrt(x² + y²) without overflow.</td></tr><tr><td><code>T Math.min(T a, T b)</code></td><td>Smaller of two numbers.</td></tr><tr><td><code>T Math.max(T a, T b)</code></td><td>Larger of two numbers.</td></tr><tr><td><code>T Math.clamp(T x, T low, T high)</code></td><td>x limited to [low, high].</td></tr><tr><td><code>float Math.lerp(float a, float b, float t)</code></td><td>a + (b - a) * t.</td></tr><tr><td><code>float Math.deg(float radians)</code></td><td>Radians to degrees.</td></tr><tr><td><code>float Math.rad(float degrees)</code></td><td>Degrees to radians.</td></tr><tr><td><code>bool Math.isNan(float x)</code></td><td>True for NaN.</td></tr><tr><td><code>bool Math.isInf(float x)</code></td><td>True for ±infinity.</td></tr><tr><td><code>float Math.random()</code></td><td>Random float in [0, 1).</td></tr><tr><td><code>number Math.randomInt(number low, number high)</code></td><td>Random integer in [low, high], both included.</td></tr><tr><td><code>void Math.seed(number value)</code></td><td>Makes random numbers repeatable.</td></tr></table>
+<h2>Math.pi</h2>
+<p><code>float Math.pi</code>: π ≈ 3.14159.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">pi</span>)</code></pre></div><div class="output "><span>Output</span><pre>3.141592653589793</pre></div></div>
+<h2>Math.tau</h2>
+<p><code>float Math.tau</code>: 2π ≈ 6.28318.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">tau</span> <span class="oper">==</span> <span class="num">2.0</span> <span class="oper">*</span> <span class="ns">Math</span><span class="punct">.</span><span class="prop">pi</span>)</code></pre></div><div class="output "><span>Output</span><pre>true</pre></div></div>
+<h2>Math.e</h2>
+<p><code>float Math.e</code>: Euler&#x27;s number ≈ 2.71828.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">e</span>)</code></pre></div><div class="output "><span>Output</span><pre>2.718281828459045</pre></div></div>
+<h2>Math.huge</h2>
+<p><code>float Math.huge</code>: Positive infinity: larger than any number.</p>
+<div class="tip"><strong>Tip:</strong> Start a search for the smallest value with <code>Math.huge</code> (and the largest with <code>-Math.huge</code>).</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="ty">float</span> <span class="var">best</span> <span class="oper">=</span> <span class="ns">Math</span><span class="punct">.</span><span class="prop">huge</span>
+<span class="kw">for</span> (<span class="ty">float</span> <span class="var">d</span> <span class="kw">in</span> <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">float</span><span class="oper">&gt;</span>(<span class="num">4.5</span><span class="punct">,</span> <span class="num">2.0</span><span class="punct">,</span> <span class="num">9.0</span>)) {
+    <span class="var">best</span> <span class="oper">=</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">min</span>(<span class="var">best</span><span class="punct">,</span> <span class="var">d</span>)
+}
+<span class="fn">post</span>(<span class="var">best</span>)</code></pre></div><div class="output "><span>Output</span><pre>2.0</pre></div></div>
+<h2>Math.nan</h2>
+<p><code>float Math.nan</code>: Not a number.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">isNan</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">nan</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">nan</span> <span class="oper">==</span> <span class="ns">Math</span><span class="punct">.</span><span class="prop">nan</span>)</code></pre></div><div class="output "><span>Output</span><pre>true
+false</pre></div></div>
+<h2>Math.epsilon</h2>
+<p><code>float Math.epsilon</code>: Smallest difference between 1.0 and the next float.</p>
+<div class="tip"><strong>Tip:</strong> Floats are approximate: compare them with a tolerance, never with <code>==</code> after arithmetic.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="ty">float</span> <span class="var">a</span> <span class="oper">=</span> <span class="num">0.1</span> <span class="oper">+</span> <span class="num">0.2</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">abs</span>(<span class="var">a</span> <span class="oper">-</span> <span class="num">0.3</span>) <span class="oper">&lt;</span> <span class="ns">Math</span><span class="punct">.</span><span class="prop">epsilon</span>)</code></pre></div><div class="output "><span>Output</span><pre>true</pre></div></div>
+<h2>Math.maxInt</h2>
+<p><code>number Math.maxInt</code>: Largest number: 9223372036854775807.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">maxInt</span>)</code></pre></div><div class="output "><span>Output</span><pre>9223372036854775807</pre></div></div>
+<h2>Math.minInt</h2>
+<p><code>number Math.minInt</code>: Smallest number: -9223372036854775808.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">minInt</span>)</code></pre></div><div class="output "><span>Output</span><pre>-9223372036854775808</pre></div></div>
+<h2>Math.abs</h2>
+<p><code>T Math.abs(T x)</code>: Absolute value; keeps number or float.</p>
+<div class="tip"><strong>Tip:</strong> Keeps the type: <code>number</code> stays <code>number</code>, <code>float</code> stays <code>float</code>.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">abs</span>(<span class="oper">-</span><span class="num">5</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">abs</span>(<span class="oper">-</span><span class="num">2.5</span>))</code></pre></div><div class="output "><span>Output</span><pre>5
+2.5</pre></div></div>
+<h2>Math.sign</h2>
+<p><code>number Math.sign(float x)</code>: -1, 0 or 1.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">sign</span>(<span class="oper">-</span><span class="num">3.0</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">sign</span>(<span class="num">0.0</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">sign</span>(<span class="num">7.5</span>))</code></pre></div><div class="output "><span>Output</span><pre>-1 0 1</pre></div></div>
+<h2>Math.floor</h2>
+<p><code>number Math.floor(float x)</code>: Largest integer ≤ x.</p>
+<div class="tip"><strong>Tip:</strong> Use it (or <code>round</code>/<code>trunc</code>) to turn a <code>float</code> into a <code>number</code>: CL++ never does it silently.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">floor</span>(<span class="num">2.7</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">floor</span>(<span class="oper">-</span><span class="num">2.5</span>))</code></pre></div><div class="output "><span>Output</span><pre>2 -3</pre></div></div>
+<h2>Math.ceil</h2>
+<p><code>number Math.ceil(float x)</code>: Smallest integer ≥ x.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">ceil</span>(<span class="num">2.1</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">ceil</span>(<span class="oper">-</span><span class="num">2.5</span>))</code></pre></div><div class="output "><span>Output</span><pre>3 -2</pre></div></div>
+<h2>Math.round</h2>
+<p><code>number Math.round(float x)</code>: Nearest integer; halves round away from zero.</p>
+<div class="tip"><strong>Tip:</strong> Halves round away from zero (2.5 -&gt; 3, -2.5 -&gt; -3). Returns a <code>number</code>.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">round</span>(<span class="num">2.5</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">round</span>(<span class="oper">-</span><span class="num">2.5</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">round</span>(<span class="num">2.4</span>))</code></pre></div><div class="output "><span>Output</span><pre>3 -3 2</pre></div></div>
+<h2>Math.trunc</h2>
+<p><code>number Math.trunc(float x)</code>: Integer part, toward zero.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">trunc</span>(<span class="num">2.9</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">trunc</span>(<span class="oper">-</span><span class="num">2.9</span>))</code></pre></div><div class="output "><span>Output</span><pre>2 -2</pre></div></div>
+<h2>Math.fract</h2>
+<p><code>float Math.fract(float x)</code>: x minus its integer part.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">fract</span>(<span class="num">3.25</span>))</code></pre></div><div class="output "><span>Output</span><pre>0.25</pre></div></div>
+<h2>Math.sqrt</h2>
+<p><code>float Math.sqrt(float x)</code>: Square root.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">sqrt</span>(<span class="num">16.0</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">sqrt</span>(<span class="num">2.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>4.0
+1.4142135623730951</pre></div></div>
+<h2>Math.cbrt</h2>
+<p><code>float Math.cbrt(float x)</code>: Cube root.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">cbrt</span>(<span class="num">27.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>3.0</pre></div></div>
+<h2>Math.pow</h2>
+<p><code>float Math.pow(float base, float exponent)</code>: base raised to exponent; exact for number base and non-negative number exponent.</p>
+<div class="tip"><strong>Tip:</strong> There is no <code>**</code> operator in CL++ (<code>^</code> is xor). With whole numbers and a non-negative exponent the result is exact.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">pow</span>(<span class="num">2</span><span class="punct">,</span> <span class="num">10</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">pow</span>(<span class="num">9.0</span><span class="punct">,</span> <span class="num">0.5</span>))</code></pre></div><div class="output "><span>Output</span><pre>1024
+3.0</pre></div></div>
+<h2>Math.exp</h2>
+<p><code>float Math.exp(float x)</code>: e raised to x.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">exp</span>(<span class="num">1.0</span>) <span class="oper">==</span> <span class="ns">Math</span><span class="punct">.</span><span class="prop">e</span>)</code></pre></div><div class="output "><span>Output</span><pre>true</pre></div></div>
+<h2>Math.log</h2>
+<p><code>float Math.log(float x)</code>: Natural logarithm.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">log</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">e</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">log</span>(<span class="num">100.0</span>) <span class="oper">/</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">log</span>(<span class="num">10.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>1.0
+2.0</pre></div></div>
+<h2>Math.log2</h2>
+<p><code>float Math.log2(float x)</code>: Base-2 logarithm.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">log2</span>(<span class="num">1024.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>10.0</pre></div></div>
+<h2>Math.log10</h2>
+<p><code>float Math.log10(float x)</code>: Base-10 logarithm.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">log10</span>(<span class="num">1000.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>3.0</pre></div></div>
+<h2>Math.sin</h2>
+<p><code>float Math.sin(float radians)</code>: Sine.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">round</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">sin</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">pi</span> <span class="oper">/</span> <span class="num">2.0</span>)))</code></pre></div><div class="output "><span>Output</span><pre>1</pre></div></div>
+<h2>Math.cos</h2>
+<p><code>float Math.cos(float radians)</code>: Cosine.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">cos</span>(<span class="num">0.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>1.0</pre></div></div>
+<h2>Math.tan</h2>
+<p><code>float Math.tan(float radians)</code>: Tangent.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">round</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">tan</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">pi</span> <span class="oper">/</span> <span class="num">4.0</span>) <span class="oper">*</span> <span class="num">100.0</span>) <span class="oper">/</span> <span class="num">100.0</span>)</code></pre></div><div class="output "><span>Output</span><pre>1.0</pre></div></div>
+<h2>Math.asin</h2>
+<p><code>float Math.asin(float x)</code>: Arc sine, in radians.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">deg</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">asin</span>(<span class="num">1.0</span>)))</code></pre></div><div class="output "><span>Output</span><pre>90.0</pre></div></div>
+<h2>Math.acos</h2>
+<p><code>float Math.acos(float x)</code>: Arc cosine, in radians.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">deg</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">acos</span>(<span class="num">0.0</span>)))</code></pre></div><div class="output "><span>Output</span><pre>90.0</pre></div></div>
+<h2>Math.atan</h2>
+<p><code>float Math.atan(float x)</code>: Arc tangent, in radians.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">deg</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">atan</span>(<span class="num">1.0</span>)))</code></pre></div><div class="output "><span>Output</span><pre>45.0</pre></div></div>
+<h2>Math.atan2</h2>
+<p><code>float Math.atan2(float y, float x)</code>: Angle of the point (x, y), in radians.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">deg</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">atan2</span>(<span class="num">1.0</span><span class="punct">,</span> <span class="num">1.0</span>)))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">deg</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">atan2</span>(<span class="num">1.0</span><span class="punct">,</span> <span class="oper">-</span><span class="num">1.0</span>)))</code></pre></div><div class="output "><span>Output</span><pre>45.0
+135.0</pre></div></div>
+<h2>Math.sinh</h2>
+<p><code>float Math.sinh(float x)</code>: Hyperbolic sine.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">sinh</span>(<span class="num">0.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>0.0</pre></div></div>
+<h2>Math.cosh</h2>
+<p><code>float Math.cosh(float x)</code>: Hyperbolic cosine.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">cosh</span>(<span class="num">0.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>1.0</pre></div></div>
+<h2>Math.tanh</h2>
+<p><code>float Math.tanh(float x)</code>: Hyperbolic tangent.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">tanh</span>(<span class="num">0.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>0.0</pre></div></div>
+<h2>Math.hypot</h2>
+<p><code>float Math.hypot(float x, float y)</code>: sqrt(x² + y²) without overflow.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">hypot</span>(<span class="num">3.0</span><span class="punct">,</span> <span class="num">4.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>5.0</pre></div></div>
+<h2>Math.min</h2>
+<p><code>T Math.min(T a, T b)</code>: Smaller of two numbers.</p>
+<div class="tip"><strong>Tip:</strong> Generic: two numbers give a number, two floats give a float.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">min</span>(<span class="num">3</span><span class="punct">,</span> <span class="num">8</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">min</span>(<span class="num">2.5</span><span class="punct">,</span> <span class="num">1.5</span>))</code></pre></div><div class="output "><span>Output</span><pre>3
+1.5</pre></div></div>
+<h2>Math.max</h2>
+<p><code>T Math.max(T a, T b)</code>: Larger of two numbers.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">max</span>(<span class="num">3</span><span class="punct">,</span> <span class="num">8</span>))</code></pre></div><div class="output "><span>Output</span><pre>8</pre></div></div>
+<h2>Math.clamp</h2>
+<p><code>T Math.clamp(T x, T low, T high)</code>: x limited to [low, high].</p>
+<div class="tip"><strong>Tip:</strong> The usual way to keep health, speed or volume inside limits.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">clamp</span>(<span class="num">150</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">100</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">clamp</span>(<span class="oper">-</span><span class="num">5</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">100</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">clamp</span>(<span class="num">42</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">100</span>))</code></pre></div><div class="output "><span>Output</span><pre>100 0 42</pre></div></div>
+<h2>Math.lerp</h2>
+<p><code>float Math.lerp(float a, float b, float t)</code>: a + (b - a) * t.</p>
+<div class="tip"><strong>Tip:</strong> t = 0 gives a, t = 1 gives b. Good for smooth movement and colors.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">lerp</span>(<span class="num">0.0</span><span class="punct">,</span> <span class="num">10.0</span><span class="punct">,</span> <span class="num">0.25</span>))</code></pre></div><div class="output "><span>Output</span><pre>2.5</pre></div></div>
+<h2>Math.deg</h2>
+<p><code>float Math.deg(float radians)</code>: Radians to degrees.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">deg</span>(<span class="ns">Math</span><span class="punct">.</span><span class="prop">pi</span>))</code></pre></div><div class="output "><span>Output</span><pre>180.0</pre></div></div>
+<h2>Math.rad</h2>
+<p><code>float Math.rad(float degrees)</code>: Degrees to radians.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">rad</span>(<span class="num">180.0</span>) <span class="oper">==</span> <span class="ns">Math</span><span class="punct">.</span><span class="prop">pi</span>)</code></pre></div><div class="output "><span>Output</span><pre>true</pre></div></div>
+<h2>Math.isNan</h2>
+<p><code>bool Math.isNan(float x)</code>: True for NaN.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">isNan</span>(<span class="num">0.0</span> <span class="oper">/</span> <span class="num">0.0</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">isNan</span>(<span class="num">1.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>true false</pre></div></div>
+<h2>Math.isInf</h2>
+<p><code>bool Math.isInf(float x)</code>: True for ±infinity.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">isInf</span>(<span class="num">1.0</span> <span class="oper">/</span> <span class="num">0.0</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">isInf</span>(<span class="num">1.0</span>))</code></pre></div><div class="output "><span>Output</span><pre>true false</pre></div></div>
+<h2>Math.random</h2>
+<p><code>float Math.random()</code>: Random float in [0, 1).</p>
+<div class="tip"><strong>Tip:</strong> Pseudo-random, not for passwords or tokens. Call <code>Math.seed</code> for repeatable runs (tests, replays).</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="ns">Math</span><span class="punct">.</span><span class="call">seed</span>(<span class="num">7</span>)
+<span class="ty">float</span> <span class="var">roll</span> <span class="oper">=</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">random</span>()
+<span class="fn">post</span>(<span class="var">roll</span> <span class="oper">&gt;=</span> <span class="num">0.0</span> <span class="kw">and</span> <span class="var">roll</span> <span class="oper">&lt;</span> <span class="num">1.0</span>)</code></pre></div><div class="output "><span>Output</span><pre>true</pre></div></div>
+<h2>Math.randomInt</h2>
+<p><code>number Math.randomInt(number low, number high)</code>: Random integer in [low, high], both included.</p>
+<div class="tip"><strong>Tip:</strong> Both ends are included.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="ns">Math</span><span class="punct">.</span><span class="call">seed</span>(<span class="num">7</span>)
+<span class="ty">number</span> <span class="var">dice</span> <span class="oper">=</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">randomInt</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">6</span>)
+<span class="fn">post</span>(<span class="var">dice</span> <span class="oper">&gt;=</span> <span class="num">1</span> <span class="kw">and</span> <span class="var">dice</span> <span class="oper">&lt;=</span> <span class="num">6</span>)</code></pre></div><div class="output "><span>Output</span><pre>true</pre></div></div>
+<h2>Math.seed</h2>
+<p><code>void Math.seed(number value)</code>: Makes random numbers repeatable.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="ns">Math</span><span class="punct">.</span><span class="call">seed</span>(<span class="num">42</span>)
+<span class="ty">number</span> <span class="var">first</span> <span class="oper">=</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">randomInt</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">1000</span>)
+<span class="ns">Math</span><span class="punct">.</span><span class="call">seed</span>(<span class="num">42</span>)
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">randomInt</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">1000</span>) <span class="oper">==</span> <span class="var">first</span>)</code></pre></div><div class="output "><span>Output</span><pre>true</pre></div></div>
+<hr><div class="pager"><a href="api_built_in_functions.html">&#10094; Previous</a><span></span><a href="api_text.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<script>
+for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}}
+document.getElementById('menu').onclick=()=>document.querySelector('aside').classList.toggle('open');
+const root=document.documentElement,saved=(()=>{try{return localStorage.getItem('clpp-theme')}catch(e){return null}})();
+if(saved)root.dataset.theme=saved;
+document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
+try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
+</script></body></html>
