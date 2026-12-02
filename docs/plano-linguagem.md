@@ -19,7 +19,7 @@ Se o `clpp-boot.exe` estiver travado pelo VS Code, renomear antes de compilar.
 
 ## Etapas, em ordem
 
-> Progresso: etapas 1 a 11 prontas e verificadas em 02/12. Verificações: golden
+> Progresso: etapas 1 a 11 prontas e verificadas em 02/12; a 12 com 81 de 86 erros portados. Verificações: golden
 > `operators`, `value_defs`, `vectors`, `defer`, `iterators`, `enum_data`,
 > `collections` e `asserts` iguais no interpretador e na VM, 85 erros esperados,
 > bootstrap idêntico, 99 páginas do site, testes do LSP, do REPL, do depurador e da extensão. A etapa 12 está em andamento.
@@ -83,11 +83,17 @@ Se o `clpp-boot.exe` estiver travado pelo VS Code, renomear antes de compilar.
 - `bootstrap/runtime/dap.rs`: o interpretador chama o `Hook` antes de cada instrução; parado, o próprio gancho lê os pedidos do editor. Saída do programa vira evento `output` (`stdlib::redirect_output`). Variáveis só do frame parado (os de baixo mostram nome e linha). Sem "pause" enquanto roda.
 - `clpp-boot debug`: breakpoints, passo a passo e variáveis, sobre o interpretador. Extensão: configuração de launch.
 
-### 12. Verificador em CL++ — EM ANDAMENTO
-- Feito (02/12): o arnês `clpp-boot selfcheck <arquivo|pasta>` roda `src/checker/check.clp` ao lado do verificador Rust; todo erro do de CL++ tem que existir no de Rust (mesma linha e mensagem) e ele mostra quantos já estão portados. Regras portadas: `src/checker/jumps.clp` (break/continue fora de laço, saltos para fora de `defer`), `src/checker/structure.clp` (herdar de `final def` do mesmo arquivo; padrões de `match` com campos) e `src/checker/names.clp` (nomes não definidos, com escopos; global usado antes da linha que o declara). Total: 8 de 86 erros de `errors.fail.clp`, 0 errados em `tests/`, `src/` e `std/`.
-- Achado: o parser Rust aceita palavras-chave como nome de parâmetro (`bool defer`, `Ast.Node link`), o parser em CL++ não. Alinhar na etapa 14.
-- Próximo: portar regra por regra (nomes não definidos, tipos de variáveis e retornos, membros, chamadas...), mantendo `selfcheck tests/typecheck/errors.fail.clp` e `selfcheck tests/golden` sem erros errados; acrescentar `selfcheck` à suíte.
-- Portar o verificador para `src/checker/types.clp`, regra por regra, com teste de equivalência contra o verificador Rust no `errors.fail.clp`.
+### 12. Verificador em CL++ — QUASE PRONTO (02/12): 81 de 86
+- `clpp-boot selfcheck <arquivo|pasta>` roda `src/checker/check.clp` ao lado do verificador Rust: todo erro do de CL++ tem que existir no de Rust (mesma linha e mensagem), e ele mostra quantos estão portados. Faz parte da suíte: `selfcheck tests/typecheck/errors.fail.clp`, `selfcheck tests`, `selfcheck src`, `selfcheck std`, todos com 0 errados.
+- Regras portadas:
+  - `jumps.clp`: break/continue fora de laço, saltos para fora de `defer`.
+  - `structure.clp`: herdar de `final def`, padrões de `match` com campos, função que chega ao fim sem retornar.
+  - `names.clp`: nomes não definidos (com escopos), global usado antes da linha que o declara.
+  - `typenames.clp`: tipo desconhecido, "não é um tipo", módulo desconhecido, módulo sem aquele tipo / não exportado.
+  - `typing.clp`: inferência de tipos conservadora (escalares, defs, enums, arrays, dicionários, `func`, genéricos, apelidos, defs e funções de arquivos ligados) com declarações, atribuições, retornos, condições, operadores (inclusive `operator` de defs), chamadas e argumentos, built-ins, membros, `!private`, `abstract`, `value def`, valores padrão de campos, variantes de enum, `match` (casos de outro tipo, cobertura), arrays/dicionários/índices e `for-in` (inclusive `Items()`).
+  - `linked.clp`: lê os arquivos do `link` (e `std/` via `CLPP_STD`).
+- Faltam 5 de `errors.fail.clp`: `optional` (2: precisa do estreitamento depois de `if (x != null)`, senão dá falso positivo), funções nativas (2: `Text.trim`, `Math.sqrt`; as assinaturas só existem em Rust; caminho: o `clpp-boot` gerar um arquivo de assinaturas que o verificador em CL++ lê) e 1 erro repetido. Avisos (código inalcançável etc.) ainda não são comparados.
+- Achado: o parser Rust aceita palavras-chave como nomes (`bool defer`, `Ast.Node link`, `bool auto`), o parser em CL++ não. Alinhar na etapa 14.
 
 ### 13. Pacotes
 - `clpp.toml` (nome, versão, dependências git), `clpp-boot install` e `link "pkg:nome/arquivo.clp"`.

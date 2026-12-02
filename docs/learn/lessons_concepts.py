@@ -331,6 +331,7 @@ HOW_BUILT = {"title": "How CL++ Is Built", "menu": "How CL++ Is Built", "blocks"
         ["Part", "Written in", "What it does"],
         ["`src/lexer`, `src/parser`, `src/ast`", "CL++", "turn source text into a syntax tree"],
         ["`src/codegen`", "CL++", "turns the tree into bytecode for the VM"],
+        ["`src/checker`", "CL++", "the type checker being moved from Rust: today 81 of the 86 errors of the error test file"],
         ["`clpp-boot`", "Rust", "interpreter, type checker, formatter, language server, test runner"],
         ["`clpp-vm`", "Rust", "register virtual machine that runs `.clpb` bytecode"],
         ["`@clpp` modules", "Rust", "shared by the interpreter and the VM, so they behave the same"],
@@ -348,6 +349,7 @@ HOW_BUILT = {"title": "How CL++ Is Built", "menu": "How CL++ Is Built", "blocks"
     ("list", [
         "**Golden tests:** each program runs in the interpreter and in the VM; both outputs must equal the saved `.out` file.",
         "**Type error tests:** a file of wrong programs where every expected error is written next to its line.",
+        "**`clpp-boot selfcheck`:** runs the checker written in CL++ next to the Rust one; every error it reports must be one the Rust checker reports too, on the same line.",
         "**Unit tests** for the VM verifier, completion, auto-import and the cycle collector.",
         "**The site itself:** every example on these pages is run and type-checked when the site is built, and every built-in function must have an example.",
     ]),

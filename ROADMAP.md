@@ -178,8 +178,11 @@ syntax was kept in each case:
    inheritance, and real encapsulation.
 3. **Typed errors:** `Result<T, E>` + `?`, or error defs that `catch` can tell apart.
 4. **Type checker in CL++:** move the Rust checker into `src/checker` so the
-   compiler is fully self-hosted. Started: `clpp-boot selfcheck` compares the
-   CL++ checker with the Rust one; the jump rules are ported.
+   compiler is fully self-hosted. `src/checker/check.clp` finds 81 of the 86
+   errors of `tests/typecheck/errors.fail.clp` (names, types, defs, enums,
+   generics, linked files); `clpp-boot selfcheck` compares it with the Rust
+   checker and requires zero wrong errors. Left: optionals with narrowing,
+   native module signatures, warnings.
 5. **Editor:** done (find references, rename, signature help, inlay hints,
    quick fixes).
 6. **Project build:** (`assert` and per-function tests done) `clpp build`
