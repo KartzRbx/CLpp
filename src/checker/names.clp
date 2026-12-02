@@ -23,6 +23,11 @@ def NameChecker {
     array<string> Globals
     << Innermost last; each holds the names declared in that scope.
     array<array<string>> Scopes
+    << Global variables and the line that declares each.
+    array<string> GlobalVariables
+    array<number> GlobalLines
+    << Line of the top-level statement being checked; -1 inside a function.
+    number TopLine
 
     void Error(Ast.Node node, string message) {
         push(@Errors, @Tokens[node.StartToken].Line .: ": " .: message)
@@ -61,6 +66,8 @@ def NameChecker {
 
     << A function, method or lambda: its parameters, then its body.
     void Function(Ast.Node node) {
+        number savedTop = @TopLine
+        @TopLine = -1
         @Open()
         for (Ast.Node child in node.Children) {
             if (child.Kind == Ast.NodeKind::Parameter) {
@@ -73,6 +80,16 @@ def NameChecker {
             }
         }
         @Close()
+        @TopLine = savedTop
+    }
+
+    bool IsLocal(string name) {
+        for (array<string> scope in @Scopes) {
+            if (find(scope, name) >= 0) {
+                return true
+            }
+        }
+        return false
     }
 
     << `Shape::Circle(r) =>`: the case declares r.
@@ -109,8 +126,18 @@ def NameChecker {
     void Walk(Ast.Node node) {
         match (node.Kind) {
             Ast.NodeKind::IdentifierExpression => {
-                if (node.Value != "bare" and node.Value != "wildcard" and node.Name != "_" and not @Visible(node.Name)) {
+                << `{ a = 1 }`: a is a key, not a name; `_` is the wildcard.
+                bool name = node.Value != "bare" and node.Value != "wildcard" and node.Name != "_"
+                if (not name) {
+                } else if (not @Visible(node.Name)) {
                     @Error(node, "'" .: node.Name .: "' is not defined")
+                } else if (@TopLine >= 0 and not @IsLocal(node.Name)) {
+                    << Top-level code runs in order: a global is not there yet
+                    << before the line that declares it.
+                    number index = find(@GlobalVariables, node.Name)
+                    if (index >= 0 and @GlobalLines[index] > @TopLine) {
+                        @Error(node, "'" .: node.Name .: "' is used before it is declared (line " .: @GlobalLines[index] .: ")")
+                    }
                 }
             }
             Ast.NodeKind::FunctionDeclaration, Ast.NodeKind::LambdaExpression => @Function(node)
@@ -179,15 +206,29 @@ string LinkName(Ast.Node declaration) {
 
 << Errors as "<line>: <message>".
 export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens) {
-    NameChecker checker = NameChecker { Tokens = tokens, Errors = {}, Globals = {}, Scopes = {} }
+    NameChecker checker = NameChecker {
+        Tokens = tokens, Errors = {}, Globals = {}, Scopes = {},
+        GlobalVariables = {}, GlobalLines = {}, TopLine = -1
+    }
     for (Ast.Node declaration in module.Declarations) {
         if (declaration.Kind == Ast.NodeKind::LinkDeclaration) {
             push(checker.Globals, LinkName(declaration))
         } else {
             push(checker.Globals, declaration.Name)
         }
+        if (declaration.Kind == Ast.NodeKind::VariableDeclaration) {
+            push(checker.GlobalVariables, declaration.Name)
+            push(checker.GlobalLines, tokens[declaration.StartToken].Line)
+        }
     }
     for (Ast.Node declaration in module.Declarations) {
+        << Only statements and global variables run in order.
+        bool runs = declaration.Kind != Ast.NodeKind::FunctionDeclaration
+            and declaration.Kind != Ast.NodeKind::DefDeclaration
+            and declaration.Kind != Ast.NodeKind::EnumDeclaration
+            and declaration.Kind != Ast.NodeKind::TypeDeclaration
+            and declaration.Kind != Ast.NodeKind::LinkDeclaration
+        checker.TopLine = runs ? tokens[declaration.StartToken].Line : -1
         checker.Walk(declaration)
     }
     return checker.Errors
