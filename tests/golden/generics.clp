@@ -1,3 +1,5 @@
+
+
 << Golden test: generic defs, template functions and optional values.
 
 def Box<T> {
@@ -9,6 +11,8 @@ def Box<T> {
         @Value = value
     }
 }
+
+
 
 Box<number> count = { Value = 5 }
 
@@ -47,6 +51,8 @@ optional<Player> Find(array<Player> players, string name) {
     }
     return null
 }
+
+
 
 
 count.Set(7)

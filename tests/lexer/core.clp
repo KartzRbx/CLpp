@@ -226,8 +226,9 @@ void TestKeywordAndIdentifierClassification() {
         "thread buffer string cout endl from import namespace new static struct type using variant any array optional find sqrt typeof";
     array<Tokens.Token> tokens = Lexing.Lex(source);
 
-    ExpectToken(source, tokens, 0, Tokens.TokenKind::Keyword, "thread");
-    ExpectToken(source, tokens, 1, Tokens.TokenKind::Keyword, "buffer");
+    << Words of features CL++ does not have stay usable as names.
+    ExpectToken(source, tokens, 0, Tokens.TokenKind::Identifier, "thread");
+    ExpectToken(source, tokens, 1, Tokens.TokenKind::Identifier, "buffer");
     ExpectToken(source, tokens, 2, Tokens.TokenKind::Keyword, "string");
     ExpectToken(source, tokens, 3, Tokens.TokenKind::Identifier, "cout");
     ExpectToken(source, tokens, 4, Tokens.TokenKind::Identifier, "endl");

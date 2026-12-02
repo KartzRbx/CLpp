@@ -87,3 +87,105 @@ number sound = pet.Sound  << expect: 'sound': expected number, got string
 Dog rex = Dog { Sound = "woof", Tricks = 2 }
 string tricks = rex.Tricks  << expect: 'tricks': expected string, got number
 string inherited = rex.Sound
+
+<< Function types: `func` and aliases of it only take functions.
+def Handler = func
+number Doubled(number x) {
+    return x * 2
+}
+void Register(Handler f) {
+    f(1)
+}
+Register(Doubled)
+Register(func (number x) -> number { return x })
+Register(5)  << expect: argument 1 of Register: expected func, got number
+func notAFunction = "text"  << expect: 'notAFunction': expected func, got string
+
+<< Unknown types are errors wherever they are written.
+Wizzard merlin = null  << expect: unknown type 'Wizzard'
+string Describe(Missing thing) {  << expect: unknown type 'Missing'
+    return ""
+}
+array<Ghost> ghosts = {}  << expect: unknown type 'Ghost'
+Nowhere.Thing lost = null  << expect: unknown module 'Nowhere'
+
+<< Optionals are conditions; other values need a comparison.
+optional<Dog> perhaps = null
+if (perhaps) {
+    post(perhaps.Tricks)
+}
+number total = 3
+if (total) {  << expect: if needs a bool, got number
+    post(total)
+}
+
+<< Mistakes found by the programmer test battery.
+number lifeCount = 3
+lifeCount(2)  << expect: 'lifeCount' has type number: it is not a function
+number HalfOf(number x) {  << expect: HalfOf can reach its end without returning a number
+    if (x > 0) {
+        return x / 2
+    }
+}
+number Clamped(number x) {
+    while (true) {
+        if (x > 0) {
+            return x
+        }
+        x += 1
+    }
+}
+string Picked(number kind) {
+    match (kind) {
+        0 => return "zero"
+        _ => return "other"
+    }
+}
+post(Fs.exists("a"))  << expect: 'Fs' is not defined
+Dog fido = Dog {}
+if (fido.Sound == 3) {  << expect: comparing string with number is always false
+    post("never")
+}
+post(declaredLater)  << expect: 'declaredLater' is used before it is declared
+number declaredLater = 1
+
+<< abstract: only a base; final: never a base.
+abstract def Vehicle {
+    number Wheels
+}
+def Car:Vehicle {
+    string Brand
+}
+final def Coin {
+    number Value
+}
+Vehicle generic = Vehicle { Wheels = 2 }  << expect: Vehicle is abstract
+Vehicle viaType = { Wheels = 3 }  << expect: Vehicle is abstract
+Vehicle car = Car { Wheels = 4, Brand = "x" }
+def FakeCoin:Coin {  << expect: Coin is final, so FakeCoin cannot inherit from it
+    bool Fake
+}
+
+<< !private members: only the def and its children use them.
+def Vault {
+    !private number Pin = 1234
+    !private
+    string Secret = "x"
+    !public
+    string Label = "vault"
+
+    bool Open(number pin) {
+        return pin == @Pin and @Check()
+    }
+
+    !private bool Check() {
+        return true
+    }
+}
+Vault vault = { Label = "main" }
+post(vault.Label)
+post(vault.Open(1))
+post(vault.Pin)  << expect: field 'Pin' is private in Vault
+post(vault.Secret)  << expect: field 'Secret' is private in Vault
+vault.Check()  << expect: method 'Check' is private in Vault
+Vault forced = { Pin = 1 }  << expect: field 'Pin' is private in Vault

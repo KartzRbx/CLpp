@@ -9,6 +9,7 @@ def Entity {
     array<string> Log
 
     void Hit(number damage) {
+
         @Health -= damage
         push(@Log, `hit ${damage}`)
     }

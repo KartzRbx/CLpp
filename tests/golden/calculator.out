@@ -1,0 +1,9 @@
+1 + 2 * 3 = 7.0
+(1 + 2) * 3 = 9.0
+10 / 4 = 2.5
+-3 * -(2 + 1) = 9.0
+2 * (3 + 4 -> error at 7: expected ')'
+8 / (4 - 4) -> error at 7: division by zero
+7 $ 2 -> error at 2: unexpected '$'
+1.5 * 4 = 6.0
+3 3 -> error at 1: trailing input

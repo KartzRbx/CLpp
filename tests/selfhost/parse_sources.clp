@@ -178,7 +178,7 @@ void TestKnownDeclarations() {
         not keywords.IsConst
         or keywords.Children[0].Kind != Ast.NodeKind::TypedCollectionExpression
         or list.Kind != Ast.NodeKind::ArrayLiteral
-        or len(list.Children) < 70
+        or len(list.Children) < 40
     ) {
         report("const KEYWORDS = array<string>(...) was not parsed as a multi-element array")
     }

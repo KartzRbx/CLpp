@@ -1,0 +1,38 @@
+hp low shield=true next=35 nested
+escaped ${hp} and a backtick ` here
+tab	here "quoted" back\slash
+3
+3
+8 -1
+{{1, 2}, {30, 4}}
+2
+37
+zam
+{["z"] = 1, ["m"] = 3, ["a"] = 9}
+a|b||c
+{1, 4, 5}
+{1, 4}
+3
+3.5
+-3
+-1
+1
+1024
+-3 3 -3
+0.30000000000000004
+1000.0
+260
+1000000
+false
+6 11
+true
+false
+false
+a1truenull
+0.1
+0.3
+0.30000000000000004
+2.5
+0.3333333333333333
+0.33333334
+r=0.1

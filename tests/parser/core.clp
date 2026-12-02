@@ -374,8 +374,10 @@ void TestControlFlowStatements() {
     ExpectNodeKind(tryStatement, Ast.NodeKind::TryStatement, "try statement was not parsed")
     if (
         tryStatement.Name != "error"
-        or len(tryStatement.Children) != 3
-        or tryStatement.Children[2].Kind != Ast.NodeKind::VariableDeclaration
+        or len(tryStatement.Children) != 2
+        or tryStatement.Children[1].Kind != Ast.NodeKind::CatchClause
+        or tryStatement.Children[1].Name != "error"
+        or tryStatement.Children[1].TypeName != ""
     ) {
         report("catch binding was not parsed")
     }
@@ -561,6 +563,32 @@ void TestUnquotedDocComments() {
     }
 }
 
+void TestInterfaceMembers() {
+    Ast.Module module = ParseSource(
+        "!as Shapes\n"
+        .: "def Named = {\n"
+        .: "    string Name\n"
+        .: "    string Describe(number width, string prefix)\n"
+        .: "}\n"
+        .: "def Movable = Named & { Speed: number }\n"
+    )
+    Ast.Node named = module.Declarations[0]
+    Ast.Node body = named.Children[0]
+    if (
+        named.Kind != Ast.NodeKind::TypeDeclaration
+        or len(body.Children) != 2
+        or body.Children[0].Name != "Name"
+        or body.Children[0].TypeName != "string"
+        or body.Children[1].Name != "Describe"
+        or body.Children[1].Value != "method"
+    ) {
+        report("interface members were not parsed")
+    }
+    if (module.Declarations[1].Children[0].Kind != Ast.NodeKind::TypeIntersection) {
+        report("an interface built with & must stay an intersection")
+    }
+}
+
 bool ParseFails(string source) {
     try {
         ParseSource(source)
@@ -602,6 +630,7 @@ TestSelfHostingExpressions()
 TestAtMemberShorthand()
 TestDocComments()
 TestUnquotedDocComments()
+TestInterfaceMembers()
 TestModuleHeaderIsOptional()
 TestInvalidDocComments()
 post("parser core tests passed");

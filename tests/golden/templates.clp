@@ -9,6 +9,8 @@ def Player {
     }
 }
 
+
+
 string name = "Ada"
 number level = 3
 post(`Hello, ${name}!`)

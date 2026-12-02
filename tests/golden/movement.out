@@ -1,0 +1,86 @@
+
+== locomotion
+  ok    starts idle
+  ok    walks with input
+  ok    walk speed is 16
+  ok    moved forward (-Z)
+  ok    sprint hold runs
+  ok    sprint speed is 40
+  ok    release walks again
+  ok    no input is idle
+  ok    animations played
+
+== sprint toggle
+  ok    press toggles on, release keeps it
+  ok    second press toggles off
+
+== jump and double jump
+  ok    first jump
+  ok    airborne after jumping
+  ok    too soon: debounce keeps first jump
+  ok    double jump in the window
+  ok    double jump animation
+  ok    deferred velocity is JumpPower x2
+  ok    locomotion holds the action in the air
+  ok    no triple jump
+  ok    landed resets the phase
+  ok    back on the ground
+
+== double jump window
+  ok    late second jump is refused
+  ok    landed again
+
+== dash forward
+  ok    can dash
+  ok    dash starts
+  ok    front dash animation
+  ok    dashing attribute set
+  ok    client sees the dash
+  ok    cooldown blocks a second dash
+  ok    jump is ignored while dashing
+  dash travelled 48.0 studs, 7 ghosts
+  ok    dash ended
+  ok    travelled about DashDistance
+  ok    ghosts were spawned
+  ok    attribute cleared
+  ok    Heartbeat callback removed
+  ok    janitor emptied
+  ok    mover removed
+
+== dash directions
+  RightDash, LeftDash, BackwardDash, FrontDash
+  ok    right, left, back, front
+  ok    dash turns the character
+
+== walls
+  ok    wall right in front: no dash
+  ok    free distance is reported
+  ok    dash toward a far wall starts
+  stopped at z = -9.6
+  ok    stopped before the wall
+  ok    dash finished early
+  ok    a ramp is not a wall
+
+== air dash
+  ok    air dash starts
+  ok    air dash animation
+  ok    air dash pushes up
+  ok    air dash is faster
+
+== suppression
+  ok    suppressed stops sprinting
+  ok    controls disabled
+  ok    dash ignored
+  ok    still suppressed by the other reason
+  ok    released
+
+== rebinding mid-dash
+  ok    dash starts
+  ok    old character's dash was cleaned up
+  ok    new character is fresh
+
+== dead character
+  ok    cannot dash
+  ok    cannot jump
+
+59 passed, 0 failed

@@ -29,7 +29,7 @@ void TestNamingStyleWarnings() {
         report("naming style warning content mismatch");
     }
 
-    
+
 }
 
 void TestCompliantNamesHaveNoWarnings() {
@@ -45,6 +45,10 @@ void TestCompliantNamesHaveNoWarnings() {
     if (len(warnings) != 0) {
         report("compliant identifiers must not produce naming warnings");
     }
+}
+
+export string teste(){
+    return "Teste"
 }
 
 void TestNamingConventions() {

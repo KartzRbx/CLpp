@@ -1,0 +1,24 @@
+false
+true
+true
+true
+false
+State::Dead
+{"State::Idle -> State::Walking", "State::Walking -> State::Attacking", "State::Attacking -> State::Dead"}
+{"moved into State::Walking", "attacking: State::Attacking"}
+0
+10
+20
+6765
+olleh
+0
+127
+-2147483648
+65535
+0.30000000447034836
+b2
+1
+Ada
+20
+brave
+{"name":"Ada","speed":16,"tags":["fast","brave"],"admin":false}

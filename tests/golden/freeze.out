@@ -1,0 +1,22 @@
+true
+2 3
+false
+true
+10
+16 walk
+cannot change a frozen array (it was frozen with freeze(); call unfreeze() first)
+cannot change a frozen array (it was frozen with freeze(); call unfreeze() first)
+cannot change a frozen array (it was frozen with freeze(); call unfreeze() first)
+cannot change a frozen array (it was frozen with freeze(); call unfreeze() first)
+cannot change a frozen array (it was frozen with freeze(); call unfreeze() first)
+cannot change a frozen array (it was frozen with freeze(); call unfreeze() first)
+cannot change a frozen dictionary (it was frozen with freeze(); call unfreeze() first)
+cannot change a frozen dictionary (it was frozen with freeze(); call unfreeze() first)
+cannot change a frozen object (it was frozen with freeze(); call unfreeze() first)
+{1, 2, 3}
+{1, 2, 3, 4}
+false
+40
+{1, 2}
+false
+cannot change a frozen object (it was frozen with freeze(); call unfreeze() first)
