@@ -69,6 +69,14 @@ const vscode = {
   ColorInformation: class { constructor(range, color) { this.range = range; this.color = color; } },
   ColorPresentation: class { constructor(label) { this.label = label; } },
   Diagnostic: class { constructor(range, message, severity) { Object.assign(this, { range, message, severity }); } },
+  WorkspaceEdit: class { constructor() { this.entries = []; } replace(uri, range, newText) { this.entries.push({ uri: uri.toString(), range, newText }); } },
+  SignatureHelp: class { constructor() { this.signatures = []; } },
+  SignatureInformation: class { constructor(label, documentation) { Object.assign(this, { label, documentation }); this.parameters = []; } },
+  ParameterInformation: class { constructor(label) { this.label = label; } },
+  CodeAction: class { constructor(title, kind) { Object.assign(this, { title, kind }); } },
+  CodeActionKind: { QuickFix: 'quickfix' },
+  InlayHint: class { constructor(position, label, kind) { Object.assign(this, { position, label, kind }); } },
+  InlayHintKind: { Type: 1 },
   SymbolKind: { Module: 1, Class: 4, Method: 5, Field: 7, Enum: 9, Function: 11, Variable: 12, EnumMember: 21, Struct: 22, TypeParameter: 25 },
   CompletionItemKind: { Method: 1, Function: 2, Field: 4, Variable: 5, Class: 6, Module: 8, Enum: 12, Keyword: 13, EnumMember: 19, Struct: 21, Text: 0 },
   DiagnosticSeverity: { Error: 0, Warning: 1, Information: 2, Hint: 3 },
@@ -100,6 +108,16 @@ const vscode = {
     registerCompletionItemProvider: (_, p, ...triggers) => { registered.completion = p; registered.triggers = triggers; return { dispose() {} }; },
     registerDocumentFormattingEditProvider: (_, p) => { registered.format = p; return { dispose() {} }; },
     registerColorProvider: (_, p) => { registered.colors = p; return { dispose() {} }; },
+    registerReferenceProvider: (_, p) => { registered.references = p; return { dispose() {} }; },
+    registerRenameProvider: (_, p) => { registered.rename = p; return { dispose() {} }; },
+    registerSignatureHelpProvider: (_, p, meta) => { registered.signature = p; registered.signatureMeta = meta; return { dispose() {} }; },
+    registerCodeActionsProvider: (_, p) => { registered.actions = p; return { dispose() {} }; },
+    registerInlayHintsProvider: (_, p) => { registered.inlay = p; return { dispose() {} }; },
+  },
+  DebugAdapterExecutable: class { constructor(command, args, options) { Object.assign(this, { command, args, options }); } },
+  debug: {
+    registerDebugAdapterDescriptorFactory: (type, f) => { registered.debugType = type; registered.debugFactory = f; return { dispose() {} }; },
+    registerDebugConfigurationProvider: (type, p) => { registered.debugConfig = p; return { dispose() {} }; },
   },
   commands: { registerCommand: (name) => { (registered.commands = registered.commands || []).push(name); return { dispose() {} }; } },
 };
@@ -155,7 +173,7 @@ const lineOf = (needle) => featuresText.split('\n').findIndex((l) => l.includes(
 (async () => {
   const ext = require(path.join(EXT, 'extension.js'));
   await ext.activate({ subscriptions: [] });
-  check(registered.commands.length === 3, 'commands registered: ' + registered.commands.join(', '));
+  check(registered.commands.length === 4, 'commands registered: ' + registered.commands.join(', '));
   check(registered.triggers.join('') === '.@:', 'completion trigger characters');
 
   await Promise.race([diagArrived, new Promise((r) => setTimeout(r, 5000))]);
@@ -283,6 +301,49 @@ const lineOf = (needle) => featuresText.split('\n').findIndex((l) => l.includes(
   }
   const scopeDiags = diagnosticsByUri.get(scopeDoc.uri.toString()) || [];
   check(scopeDiags.some((d) => /^'::' needs an enum class[\s\S]*\nhelp: .*use '\.': zed\.Get\(\)/.test(d.message)), `'::' on an object suggests '.': ${scopeDiags.map((d) => d.message).join(' | ')}`);
+
+  // References, rename, signature help, quick fixes and inlay hints.
+  const toolsText = [
+    'number Clamp(number value, number low, number high) {',
+    '    return value',
+    '}',
+    'number health = Clamp(5, 0, 10)',
+    'auto twice = Clamp(health, 0, 99)',
+    'post(helth)',
+    'post(Clamp(1, 2, 3))',
+    '',
+  ].join('\n');
+  const toolsDoc = { uri: uriOf(path.join(EXT, 'test/fixtures/tools.clp')), languageId: 'clpp', version: 1, getText: () => toolsText };
+  registered.open(toolsDoc);
+  for (let waited = 0; waited < 5000 && !diagnosticsByUri.has(toolsDoc.uri.toString()); waited += 20) {
+    await new Promise((r) => setTimeout(r, 20));
+  }
+  const toolsPos = (needle, offset) => positionIn(toolsText, toolsText.indexOf(needle) + offset);
+  const refs = await registered.references.provideReferences(toolsDoc, toolsPos('Clamp(5', 1), { includeDeclaration: true });
+  check(refs.length === 4, `references of Clamp: ${refs.length} (declaration and three calls)`);
+  const prepared = await registered.rename.prepareRename(toolsDoc, toolsPos('health =', 2));
+  check(prepared && prepared.placeholder === 'health', 'prepare rename gives the name');
+  const renamed = await registered.rename.provideRenameEdits(toolsDoc, toolsPos('health =', 2), 'life');
+  check(renamed.entries.length === 2 && renamed.entries.every((e) => e.newText === 'life'), `rename edits: ${renamed.entries.length}`);
+  let refused = false;
+  try { await registered.rename.provideRenameEdits(toolsDoc, toolsPos('health =', 2), 'while'); } catch (e) { refused = true; }
+  check(refused, 'rename to a keyword is refused');
+  check(registered.signatureMeta.triggerCharacters.join('') === '(,', 'signature help triggers on ( and ,');
+  const sig = await registered.signature.provideSignatureHelp(toolsDoc, toolsPos('post(Clamp(1, ', 14));
+  check(sig && sig.signatures[0].label === 'number Clamp(number value, number low, number high)' && sig.activeParameter === 1, `signature help: ${sig && sig.signatures[0].label} param ${sig && sig.activeParameter}`);
+  const toolsDiags = (diagnosticsByUri.get(toolsDoc.uri.toString()) || []).map((d) => Object.assign(d, { source: 'clpp' }));
+  const fixes = await registered.actions.provideCodeActions(toolsDoc, toolsDiags[0] ? toolsDiags[0].range : new Range(new Position(0, 0), new Position(0, 0)), { diagnostics: toolsDiags });
+  check(fixes.some((f) => f.title === "Change to 'health'" && f.edit.entries[0].newText === 'health'), `quick fixes: ${fixes.map((f) => f.title).join(' | ')}`);
+  const hints = await registered.inlay.provideInlayHints(toolsDoc, new Range(new Position(0, 0), new Position(20, 0)));
+  check(hints.length === 1 && hints[0].label === ': number', `inlay hints: ${hints.map((h) => h.label).join(' | ')}`);
+
+  // The debugger: clpp-boot debug as the adapter, F5 on an open file.
+  const adapter = registered.debugFactory.createDebugAdapterDescriptor();
+  check(registered.debugType === 'clpp' && adapter.args.join(' ') === 'debug' && /clpp-boot/.test(adapter.command), `debug adapter: ${adapter.command} ${adapter.args.join(' ')}`);
+  const given = registered.debugConfig.resolveDebugConfiguration(undefined, { type: 'clpp', request: 'launch', name: 'x', program: 'a.clp' });
+  check(given && given.program === 'a.clp', 'a launch configuration with a program is kept');
+  const pkg = JSON.parse(fs.readFileSync(path.join(EXT, 'package.json'), 'utf8'));
+  check(pkg.contributes.debuggers[0].type === 'clpp' && pkg.contributes.breakpoints[0].language === 'clpp', 'package.json contributes the debugger and breakpoints');
 
   // 3. color swatches and picker.
   const found = registered.colors.provideDocumentColors(features);

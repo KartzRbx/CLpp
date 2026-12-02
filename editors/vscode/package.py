@@ -100,6 +100,11 @@ def main():
         for p in sorted((ROOT / "src").rglob("*.clp")):
             z.write(p, f"extension/compiler/{p.relative_to(ROOT / 'src').as_posix()}")
             count += 1
+        # The standard library written in CL++ (@clpp.vec, @clpp.collections):
+        # clpp-boot finds extension/std going up from extension/bin/<platform>.
+        for p in sorted((ROOT / "std").rglob("*.clp")):
+            z.write(p, f"extension/std/{p.relative_to(ROOT / 'std').as_posix()}")
+            count += 1
     size = out.stat().st_size / 1024 / 1024
     print(f"wrote {out.relative_to(ROOT)} ({count} files, {size:.1f} MB)")
     print(f"install with: code --install-extension {out.relative_to(ROOT)}")

@@ -1,7 +1,7 @@
 {
   "name": "clpp-dev",
   "displayName": "CL++ (self-hosted)",
-  "description": "CL++ self-hosted dialect: highlighting, snippets, diagnostics, hover, go to definition, outline, completion, formatting and color swatches via clpp-boot.",
+  "description": "CL++ self-hosted dialect: highlighting, snippets, diagnostics, hover, go to definition, outline, completion, references, rename, signature help, quick fixes, inlay hints, formatting, a debugger, a REPL and color swatches via clpp-boot.",
   "version": "0.1.0",
   "publisher": "kartzrbx",
   "license": "MIT",
@@ -56,6 +56,10 @@
         "title": "CL++ (self-hosted): Run Tests"
       },
       {
+        "command": "clppDev.repl",
+        "title": "CL++ (self-hosted): Open REPL"
+      },
+      {
         "command": "clppDev.restartServer",
         "title": "CL++ (self-hosted): Restart Language Server"
       }
@@ -89,11 +93,76 @@
           "when": "resourceLangId == clpp"
         }
       ]
-    }
+    },
+    "breakpoints": [
+      {
+        "language": "clpp"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "clpp",
+        "label": "CL++",
+        "languages": [
+          "clpp"
+        ],
+        "configurationAttributes": {
+          "launch": {
+            "required": [
+              "program"
+            ],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "The .clp file to debug.",
+                "default": "${file}"
+              },
+              "args": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Command-line arguments for the program (args()).",
+                "default": []
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "description": "Pause on the first statement.",
+                "default": false
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "clpp",
+            "request": "launch",
+            "name": "Debug CL++ file",
+            "program": "${file}"
+          }
+        ],
+        "configurationSnippets": [
+          {
+            "label": "CL++: Debug a file",
+            "description": "Debug a .clp file with clpp-boot",
+            "body": {
+              "type": "clpp",
+              "request": "launch",
+              "name": "Debug CL++ file",
+              "program": "^\"\\${file}\""
+            }
+          }
+        ]
+      }
+    ]
   },
   "icon": "images/icon.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/KartzRbx/Clpp-selfhost.git"
-  }
+  },
+  "activationEvents": [
+    "onDebugResolve:clpp",
+    "onDebugDynamicConfigurations:clpp"
+  ]
 }

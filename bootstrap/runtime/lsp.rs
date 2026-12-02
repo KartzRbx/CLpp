@@ -1,7 +1,8 @@
 //! Language server over stdio (JSON-RPC with Content-Length framing).
 //!
 //! `clpp-boot lsp` provides diagnostics, document symbols, hover with doc
-//! comments, go to definition and completion.
+//! comments, go to definition, completion, references, rename, signature
+//! help, quick fixes and inlay hints (the last five in lsp_more.rs).
 
 use crate::analysis::{self, Analysis, Sym, SymKind};
 use crate::json::{self, Json};
@@ -9,6 +10,9 @@ use crate::lex::Tk;
 use std::collections::HashMap;
 use std::io::{BufRead, Read, Write};
 use std::path::{Path, PathBuf};
+
+#[path = "lsp_more.rs"]
+mod more;
 
 pub fn uri_to_path(uri: &str) -> PathBuf {
     let rest = uri.strip_prefix("file://").unwrap_or(uri);
@@ -590,7 +594,7 @@ impl Server {
         if before.ends_with('@') || before.ends_with("@this.") {
             if let (Some(d), Some(i)) = (def, index) {
                 // Inherited members too, with the base's type arguments.
-                items.extend(analysis::typed_members(d, i, &a.linked, &[], &|t, _| t.to_string()).iter().map(|(m, _)| item(m)));
+                items.extend(analysis::typed_members(d, i, &a.linked, &[], &|t, _| t.to_string()).iter().filter(|(m, _)| !m.name.starts_with("__")).map(|(m, _)| item(m)));
             }
             if before.ends_with('@') {
                 items.push(Json::obj(vec![("label", Json::str("this")), ("kind", Json::num(14))]));
@@ -651,6 +655,7 @@ impl Server {
                     items.extend(
                         analysis::typed_members(d, ctx, &a.linked, &args, &|t, _| t.to_string())
                             .iter()
+                            .filter(|(m, _)| !m.name.starts_with("__"))
                             .filter(|(m, _)| !analysis::is_private(m) || inside.contains(&m.name))
                             .map(|(m, _)| item(m)),
                     );
@@ -767,6 +772,17 @@ impl Server {
                         ("documentLinkProvider", Json::obj(vec![("resolveProvider", Json::Bool(false))])),
                         ("documentSymbolProvider", Json::Bool(true)),
                         ("documentFormattingProvider", Json::Bool(true)),
+                        ("referencesProvider", Json::Bool(true)),
+                        ("renameProvider", Json::obj(vec![("prepareProvider", Json::Bool(true))])),
+                        (
+                            "signatureHelpProvider",
+                            Json::obj(vec![
+                                ("triggerCharacters", Json::Arr(vec![Json::str("("), Json::str(",")])),
+                                ("retriggerCharacters", Json::Arr(vec![Json::str(",")])),
+                            ]),
+                        ),
+                        ("codeActionProvider", Json::obj(vec![("codeActionKinds", Json::Arr(vec![Json::str("quickfix")]))])),
+                        ("inlayHintProvider", Json::Bool(true)),
                         (
                             "completionProvider",
                             Json::obj(vec![(
@@ -813,6 +829,12 @@ impl Server {
             "textDocument/documentSymbol" => out.push(reply(self.symbols(params))),
             "textDocument/completion" => out.push(reply(self.completion(params))),
             "textDocument/formatting" => out.push(reply(self.formatting(params))),
+            "textDocument/references" => out.push(reply(self.references(params))),
+            "textDocument/prepareRename" => out.push(reply(self.prepare_rename(params))),
+            "textDocument/rename" => out.push(reply(self.rename(params))),
+            "textDocument/signatureHelp" => out.push(reply(self.signature_help(params))),
+            "textDocument/codeAction" => out.push(reply(self.code_actions(params))),
+            "textDocument/inlayHint" => out.push(reply(self.inlay_hints(params))),
             _ => {
                 if !id.is_null() {
                     out.push(Json::obj(vec![
@@ -835,7 +857,7 @@ impl Server {
     }
 }
 
-fn read_message(input: &mut impl BufRead) -> Option<Json> {
+pub(crate) fn read_message(input: &mut impl BufRead) -> Option<Json> {
     let mut length = None;
     loop {
         let mut header = String::new();
@@ -855,7 +877,7 @@ fn read_message(input: &mut impl BufRead) -> Option<Json> {
     json::parse(&String::from_utf8_lossy(&body)).ok()
 }
 
-fn write_message(output: &mut impl Write, msg: &Json) {
+pub(crate) fn write_message(output: &mut impl Write, msg: &Json) {
     let body = msg.to_text();
     let _ = write!(output, "Content-Length: {}\r\n\r\n{}", body.len(), body);
     let _ = output.flush();
@@ -1020,6 +1042,14 @@ def Wizard = Mage
         // A value goes after '=': no field names there.
         let l = complete(&format!("{}Mage m = Mage {{ Mana = |\n", MAGE));
         lacks(&l, &["Health"], "after '='");
+    }
+
+    #[test]
+    fn completion_of_names_bound_by_a_match_case() {
+        let src = "enum class Shape { Circle(float radius), Rect(float width, float height) }\nShape s = Shape::Circle(1.0)\nmatch (s) {\n    Shape::Circle(radius) => {\n        post(r|)\n    }\n    Shape::Rect(width, height) => post(width)\n}\n";
+        let l = complete(src);
+        has(&l, &["radius"], "inside the Circle case");
+        lacks(&l, &["width", "height"], "names of the next case");
     }
 
     #[test]
@@ -1237,9 +1267,12 @@ fn auto_imports(path: &Path, text: &str, index: &analysis::FileIndex) -> Vec<Jso
     let line = link_line(text);
     let taken = |alias: &str| index.links.iter().any(|l| l.alias == alias) || index.find(alias).is_some();
 
-    for link in crate::stdlib::MODULES.iter().copied() {
-        let Some((_, alias)) = crate::stdlib::module_alias(link) else { continue };
-        if index.links.iter().any(|l| l.native && l.target == Path::new(link)) || taken(alias) {
+    for (link, alias) in crate::stdlib::all_links() {
+        let std_path = crate::stdlib::std_file(link);
+        let linked = index.links.iter().any(|l| {
+            (l.native && l.target == Path::new(link)) || std_path.as_ref().map(|p| crate::types::path_key(p) == crate::types::path_key(&l.target)).unwrap_or(false)
+        });
+        if linked || taken(alias) {
             continue;
         }
         let statement = format!("link {} as {}", link, alias);
@@ -1335,6 +1368,16 @@ mod auto_import_tests {
     }
 
     #[test]
+    fn std_modules_written_in_clpp_are_offered_too() {
+        let items = items_for("post(1)\n");
+        let vec = find(&items, "Vec").expect("Vec offered");
+        assert_eq!(edit_text(vec), (0, "link @clpp.vec as Vec\n".to_string()));
+        // Linked (it is a file, std/vec.clp): not offered again.
+        let items = items_for("link @clpp.vec as Vec\npost(1)\n");
+        assert!(find(&items, "Vec").is_none());
+    }
+
+    #[test]
     fn link_goes_after_the_directive_and_existing_links() {
         assert_eq!(link_line("!as Game\n\npost(1)\n"), 1);
         assert_eq!(link_line("<< note\nlink \"./a.clp\" as A\nlink @clpp.math as Math\n\npost(1)\n"), 3);
@@ -1373,6 +1416,8 @@ fn module_page(link: &str, from: &Path) -> Option<String> {
         "@clpp.fs" => "files.html",
         "@clpp.time" => "time.html",
         "@clpp.json" => "json.html",
+        "@clpp.vec" => "vectors.html",
+        "@clpp.collections" => "collections.html",
         other => match crate::stdlib::module_alias(other) {
             // The API reference page of the newer modules.
             Some((_, alias)) => return Some(module_page_api(alias, from)),

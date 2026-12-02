@@ -83,8 +83,29 @@ function toCompletion(item) {
   if (item.detail) c.detail = item.detail;
   if (item.insertText) c.insertText = item.insertText;
   if (item.documentation) c.documentation = new vscode.MarkdownString(item.documentation);
+  if (item.sortText) c.sortText = item.sortText;
+  // Auto-import: the `link` line the item adds at the top.
+  if (item.additionalTextEdits) {
+    c.additionalTextEdits = item.additionalTextEdits.map((e) => vscode.TextEdit.replace(toRange(e.range), e.newText));
+  }
   return c;
 }
+
+// { changes: { uri: [ { range, newText } ] } } -> vscode.WorkspaceEdit
+function toWorkspaceEdit(result) {
+  const edit = new vscode.WorkspaceEdit();
+  for (const [uri, edits] of Object.entries((result && result.changes) || {})) {
+    for (const e of edits) edit.replace(vscode.Uri.parse(uri), toRange(e.range), e.newText);
+  }
+  return edit;
+}
+
+// vscode.Diagnostic -> the LSP form the server reads back for quick fixes.
+const fromDiagnostic = (d) => ({
+  range: { start: fromPosition(d.range.start), end: fromPosition(d.range.end) },
+  message: d.message,
+  severity: d.severity + 1,
+});
 
 const SEVERITY = {
   1: vscode.DiagnosticSeverity.Error,
@@ -250,6 +271,70 @@ function activate(context) {
       '@',
       ':'
     ),
+    vscode.languages.registerReferenceProvider(selector, {
+      async provideReferences(doc, position, context) {
+        const result = await request('textDocument/references', doc, position, {
+          context: { includeDeclaration: !context || context.includeDeclaration !== false },
+        });
+        return (result || []).map((l) => new vscode.Location(vscode.Uri.parse(l.uri), toRange(l.range)));
+      },
+    }),
+    vscode.languages.registerRenameProvider(selector, {
+      async prepareRename(doc, position) {
+        const result = await request('textDocument/prepareRename', doc, position);
+        if (!result) throw new Error('This name cannot be renamed (a keyword, a built-in or a standard module member).');
+        return { range: toRange(result.range), placeholder: result.placeholder };
+      },
+      async provideRenameEdits(doc, position, newName) {
+        const result = await request('textDocument/rename', doc, position, { newName });
+        if (!result) throw new Error(`'${newName}' is not a valid name.`);
+        return toWorkspaceEdit(result);
+      },
+    }),
+    vscode.languages.registerSignatureHelpProvider(
+      selector,
+      {
+        async provideSignatureHelp(doc, position) {
+          const result = await request('textDocument/signatureHelp', doc, position);
+          if (!result || !result.signatures || !result.signatures.length) return null;
+          const help = new vscode.SignatureHelp();
+          help.signatures = result.signatures.map((s) => {
+            const info = new vscode.SignatureInformation(s.label, s.documentation ? new vscode.MarkdownString(s.documentation) : undefined);
+            info.parameters = (s.parameters || []).map((p) => new vscode.ParameterInformation(p.label));
+            return info;
+          });
+          help.activeSignature = result.activeSignature || 0;
+          help.activeParameter = result.activeParameter || 0;
+          return help;
+        },
+      },
+      { triggerCharacters: ['(', ','], retriggerCharacters: [','] }
+    ),
+    vscode.languages.registerCodeActionsProvider(selector, {
+      async provideCodeActions(doc, range, context) {
+        const mine = (context.diagnostics || []).filter((d) => d.source === 'clpp');
+        if (!mine.length) return [];
+        const result = await request('textDocument/codeAction', doc, null, {
+          range: { start: fromPosition(range.start), end: fromPosition(range.end) },
+          context: { diagnostics: mine.map(fromDiagnostic) },
+        });
+        return (result || []).map((a) => {
+          const action = new vscode.CodeAction(a.title, vscode.CodeActionKind.QuickFix);
+          action.edit = toWorkspaceEdit(a.edit);
+          action.isPreferred = !!a.isPreferred;
+          action.diagnostics = mine.filter((d) => a.diagnostics && a.diagnostics.some((x) => x.message === d.message));
+          return action;
+        });
+      },
+    }),
+    vscode.languages.registerInlayHintsProvider(selector, {
+      async provideInlayHints(doc, range) {
+        const result = await request('textDocument/inlayHint', doc, null, {
+          range: { start: fromPosition(range.start), end: fromPosition(range.end) },
+        });
+        return (result || []).map((h) => new vscode.InlayHint(toPosition(h.position), h.label, vscode.InlayHintKind.Type));
+      },
+    }),
     vscode.languages.registerColorProvider(selector, {
       provideDocumentColors(doc) {
         return colors.findColors(doc.getText()).map(({ start, end, color }) =>
@@ -278,6 +363,29 @@ function activate(context) {
       runInTerminal('CL++', [editor.document.uri.fsPath]);
     }),
     vscode.commands.registerCommand('clppDev.runTests', () => runInTerminal('CL++ Tests', ['test', 'tests'])),
+    vscode.commands.registerCommand('clppDev.repl', () => runInTerminal('CL++ REPL', ['repl'])),
+    // Debugging: `clpp-boot debug` speaks the Debug Adapter Protocol.
+    vscode.debug.registerDebugAdapterDescriptorFactory('clpp', {
+      createDebugAdapterDescriptor() {
+        return new vscode.DebugAdapterExecutable(serverPath(), ['debug'], { cwd: workspaceRoot() });
+      },
+    }),
+    vscode.debug.registerDebugConfigurationProvider('clpp', {
+      // F5 without a launch.json: debug the open .clp file.
+      resolveDebugConfiguration(folder, config) {
+        if (!config.type && !config.request && !config.name) {
+          const editor = vscode.window.activeTextEditor;
+          if (editor && isClpp(editor.document)) {
+            return { type: 'clpp', request: 'launch', name: 'Debug CL++ file', program: editor.document.uri.fsPath };
+          }
+        }
+        if (!config.program) {
+          vscode.window.showErrorMessage('CL++: set "program" to the .clp file to debug.');
+          return undefined;
+        }
+        return config;
+      },
+    }),
     vscode.commands.registerCommand('clppDev.restartServer', async () => {
       await stopServer();
       await startServer();

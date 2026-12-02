@@ -117,6 +117,15 @@
       "}"
     ]
   },
+  "Defer": {
+    "prefix": "defer",
+    "body": [
+      "defer {",
+      "\t${0:cleanup()}",
+      "}"
+    ],
+    "description": "Runs when the enclosing block ends: return, break, continue, the end or an error"
+  },
   "Try catch": {
     "prefix": "try",
     "body": [

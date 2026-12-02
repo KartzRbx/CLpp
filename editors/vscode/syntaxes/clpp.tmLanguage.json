@@ -323,7 +323,7 @@
       "patterns": [
         {
           "name": "keyword.control.clpp",
-          "match": "\\b(if|else|while|do|for|in|guard|try|catch|break|continue|return|match|switch|case|default)\\b"
+          "match": "\\b(if|else|while|do|for|in|guard|defer|try|catch|break|continue|return|match|switch|case|default)\\b"
         },
         {
           "name": "storage.modifier.clpp",
@@ -411,7 +411,7 @@
       "patterns": [
         {
           "name": "support.function.builtin.clpp",
-          "match": "\\b(post|warn|report|len|push|pop|insert|remove|find|sort|args|pcall)\\b(?=\\s*\\()"
+          "match": "\\b(post|warn|report|len|push|pop|insert|remove|find|sort|args|pcall|freeze|unfreeze|isfreeze|assert|assertEqual)\\b(?=\\s*\\()"
         },
         {
           "name": "entity.name.function.call.clpp",
@@ -498,7 +498,7 @@
       }
     },
     "variable-declarations": {
-      "match": "^\\s*((?:(?:const|export|public|private)\\s+)*)(?!(?:return|if|else|while|for|do|guard|try|catch|match|break|continue|link|def|enum|export|const|post|warn|report|and|or|not|in|as|func|template)\\b)([A-Za-z_][\\w.]*(?:<[\\w.,\\s<>]*>)?)\\s+([A-Za-z_]\\w*)\\s*(?==|;|$|<<)",
+      "match": "^\\s*((?:(?:const|export|public|private)\\s+)*)(?!(?:return|if|else|while|for|do|guard|defer|try|catch|match|break|continue|link|def|enum|export|const|post|warn|report|and|or|not|in|as|func|template)\\b)([A-Za-z_][\\w.]*(?:<[\\w.,\\s<>]*>)?)\\s+([A-Za-z_]\\w*)\\s*(?==|;|$|<<)",
       "captures": {
         "1": {
           "name": "storage.modifier.clpp"
@@ -522,7 +522,7 @@
       }
     },
     "parameters": {
-      "match": "(?<=[(,])\\s*(?!(?:return|if|else|while|for|do|guard|try|catch|match|break|continue|link|def|enum|export|const|post|warn|report|and|or|not|in|as|func|template)\\b)([A-Za-z_][\\w.]*(?:<[\\w.,\\s<>]*>)?)\\s+([A-Za-z_]\\w*)\\s*(?=[,)])",
+      "match": "(?<=[(,])\\s*(?!(?:return|if|else|while|for|do|guard|defer|try|catch|match|break|continue|link|def|enum|export|const|post|warn|report|and|or|not|in|as|func|template)\\b)([A-Za-z_][\\w.]*(?:<[\\w.,\\s<>]*>)?)\\s+([A-Za-z_]\\w*)\\s*(?=[,)])",
       "captures": {
         "1": {
           "patterns": [

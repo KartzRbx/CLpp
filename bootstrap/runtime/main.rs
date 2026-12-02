@@ -2,16 +2,20 @@
 //!
 //! Usage:
 //!   clpp-boot <file.clp> [args...]   run a program
-//!   clpp-boot test [dir]             run every .clp file under dir (default: tests)
+//!   clpp-boot test [dir|file] [name]  run tests: each Test... function on its own (default dir: tests)
 //!   clpp-boot check <file.clp>...    report errors without running
 //!   clpp-boot check --expect <f>...  compare with `<< expect:` comments (*.fail.clp)
 //!   clpp-boot fmt [--check] <file>...  format files in place
+//!   clpp-boot repl                   type code and see the result (REPL)
+//!   clpp-boot debug                  debug adapter (DAP) over stdio, for editors
 //!   clpp-boot lsp                    language server over stdio
 //!   clpp-boot build <f> [-o out] [--run]  type check, compile, run on clpp-vm
 //!   clpp-boot bootstrap              the compiler compiles itself; stages must match
 //!   clpp-boot golden [dir]           interpreter vs compiled bytecode (default: tests/golden)
 
 mod analysis;
+mod dap;
+mod repl;
 mod cycles;
 mod ast;
 mod diag;
@@ -52,29 +56,144 @@ fn collect(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-fn run_tests(dir: &Path) -> bool {
+/// Does the file declare a test function (Test..., no parameters) whose
+/// name contains `part`?
+fn declares_test(file: &Path, part: &str) -> bool {
+    let Ok(source) = std::fs::read_to_string(file) else { return false };
+    let name = file.display().to_string();
+    let Ok(tokens) = lex::lex(&source, &name) else { return true };
+    let Ok(program) = parse::parse(tokens, &name, "test") else { return true };
+    program.items.iter().any(|item| match item {
+        ast::Item::Function { decl, .. } => decl.name.starts_with("Test") && decl.params.is_empty() && decl.name.contains(part),
+        _ => false,
+    })
+}
+
+/// `clpp-boot test [folder or file] [name]`: runs each file; in a file with
+/// functions named Test... (no parameters), each one runs on its own and
+/// gets its own PASS/FAIL. With a name, only tests whose name contains it.
+fn run_tests(target: &Path, only: Option<&str>) -> bool {
     let mut files = Vec::new();
-    collect(dir, &mut files);
+    if target.is_file() {
+        files.push(target.to_path_buf());
+    } else {
+        collect(target, &mut files);
+    }
     if files.is_empty() {
-        eprintln!("no .clp files found under {}", dir.display());
+        eprintln!("no .clp files found under {}", target.display());
         return false;
     }
-    let mut failed = 0;
+    let (mut passed, mut failed) = (0, 0);
+    let show_failure = |message: &str| {
+        for line in message.lines() {
+            println!("        {}", line);
+        }
+    };
     for file in &files {
-        println!("== {}", file.display());
-        match run(file, Vec::new()) {
-            Ok(()) => println!("   PASS"),
+        // With a name, files without a matching test are not even run.
+        if let Some(o) = only {
+            if !declares_test(file, o) {
+                continue;
+            }
+        }
+        // Without a filter the header comes first, so what the file prints
+        // shows under it.
+        if only.is_none() {
+            println!("== {}", file.display());
+        }
+        let header = |shown: bool| {
+            if !shown {
+                println!("== {}", file.display());
+            }
+        };
+        let mut interp = interp::Interp::new(Vec::new());
+        match interp::run_test_functions(&mut interp, file) {
             Err(message) => {
+                header(only.is_none());
                 failed += 1;
                 println!("   FAIL");
-                for line in message.lines() {
-                    println!("   {}", line);
+                show_failure(&message);
+            }
+            Ok(tests) if tests.is_empty() => {
+                if only.is_none() {
+                    passed += 1;
+                    println!("   PASS");
+                }
+            }
+            Ok(tests) => {
+                let chosen: Vec<_> = tests.into_iter().filter(|(name, _)| only.map(|o| name.contains(o)).unwrap_or(true)).collect();
+                if chosen.is_empty() {
+                    continue;
+                }
+                header(only.is_none());
+                for (name, outcome) in chosen {
+                    match outcome {
+                        Ok(()) => {
+                            passed += 1;
+                            println!("   PASS {}", name);
+                        }
+                        Err(message) => {
+                            failed += 1;
+                            println!("   FAIL {}", name);
+                            show_failure(&message);
+                        }
+                    }
                 }
             }
         }
     }
-    println!("\n{} passed, {} failed, {} total", files.len() - failed, failed, files.len());
-    failed == 0
+    println!("
+{} passed, {} failed, {} total", passed, failed, passed + failed);
+    failed == 0 && passed + failed > 0
+}
+
+/// `clpp-boot selfcheck <file or folder>`: the checker written in CL++
+/// (src/checker/check.clp) next to the Rust one. Every error the CL++ checker
+/// reports must also come from the Rust checker (same line and message);
+/// the count shows how much of the Rust checker is ported.
+fn selfcheck(target: &Path) -> bool {
+    let exe = std::env::current_exe().expect("current exe");
+    let mut files = Vec::new();
+    if target.is_file() {
+        files.push(target.to_path_buf());
+    } else {
+        collect(target, &mut files);
+    }
+    let (mut ported, mut total, mut wrong) = (0, 0, 0);
+    for file in &files {
+        let text = std::fs::read_to_string(file).unwrap_or_default();
+        let a = analysis::analyze(file, &text, &|p: &Path| std::fs::read_to_string(p).ok());
+        let rust: Vec<(usize, String)> = a.diags.iter().filter(|d| d.severity == analysis::Severity::Error).map(|d| (d.line, d.message.clone())).collect();
+        let output = std::process::Command::new(&exe).arg("--no-check").arg("src/checker/check.clp").arg(file).output();
+        let output = match output {
+            Ok(o) if o.status.success() => String::from_utf8_lossy(&o.stdout).replace("\r\n", "\n"),
+            Ok(o) => {
+                println!("== {}\n   FAIL the CL++ checker stopped: {}", file.display(), String::from_utf8_lossy(&o.stderr).lines().next().unwrap_or(""));
+                wrong += 1;
+                continue;
+            }
+            Err(e) => {
+                println!("cannot run the CL++ checker: {}", e);
+                return false;
+            }
+        };
+        let clpp: Vec<(usize, String)> = output
+            .lines()
+            .filter_map(|l| l.split_once(": ").and_then(|(n, m)| n.trim().parse().ok().map(|n| (n, m.to_string()))))
+            .collect();
+        let extra: Vec<&(usize, String)> = clpp.iter().filter(|e| !rust.contains(e)).collect();
+        total += rust.len();
+        ported += clpp.len() - extra.len();
+        if !extra.is_empty() {
+            println!("== {}", file.display());
+            for (line, message) in &extra {
+                println!("   FAIL line {}: the CL++ checker reports \"{}\", the Rust checker does not", line, message);
+            }
+            wrong += extra.len();
+        }
+    }
+    println!("\n{} file(s): the CL++ checker found {} of the {} errors the Rust checker reports; {} wrong", files.len(), ported, total, wrong);
+    wrong == 0
 }
 
 /// Differential test: every program must print the same in the interpreter
@@ -191,7 +310,7 @@ fn bootstrap() -> bool {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage:\n  clpp-boot <file.clp> [args...]\n  clpp-boot test [dir]\n  clpp-boot check <file.clp>...\n  clpp-boot lsp"
+        "usage:\n  clpp-boot <file.clp> [args...]\n  clpp-boot test [dir or file] [name]\n  clpp-boot check <file.clp>...\n  clpp-boot repl\n  clpp-boot lsp"
     );
     ExitCode::from(2)
 }
@@ -384,10 +503,27 @@ fn check(files: &[String]) -> bool {
 }
 
 fn real_main() -> ExitCode {
+    // The std library written in CL++ (std/vec.clp...): the self-hosted
+    // compiler and the programs it runs find it through CLPP_STD.
+    if std::env::var_os("CLPP_STD").is_none() {
+        if let Some(dir) = stdlib::std_dir() {
+            std::env::set_var("CLPP_STD", dir);
+        }
+    }
     let argv: Vec<String> = std::env::args().skip(1).collect();
     match argv.first().map(String::as_str) {
         None | Some("-h") | Some("--help") => usage(),
         Some("lsp") => ExitCode::from(lsp::run() as u8),
+        Some("repl") => ExitCode::from(repl::run() as u8),
+        Some("debug") => ExitCode::from(dap::run() as u8),
+        Some("selfcheck") => {
+            let target = argv.get(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("tests"));
+            if selfcheck(&target) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
         Some("fmt") => {
             let check_only = argv.iter().any(|a| a == "--check");
             let files: Vec<&String> = argv[1..].iter().filter(|a| *a != "--check").collect();
@@ -464,7 +600,7 @@ fn real_main() -> ExitCode {
         }
         Some("test") => {
             let dir = argv.get(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("tests"));
-            if run_tests(&dir) {
+            if run_tests(&dir, argv.get(2).map(String::as_str)) {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
