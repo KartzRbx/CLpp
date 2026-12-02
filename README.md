@@ -1,107 +1,79 @@
-# CL++ Self-Hosted
+# CL++
 
-Implementação experimental do compilador CL++, escrita principalmente em CL++.
-O projeto está em desenvolvimento e ainda não possui uma versão executável completa.
+Linguagem de programação com tipos, defs (objetos), enums com dados,
+genéricos, operadores, `defer`, iteradores e uma biblioteca padrão com 21
+módulos. O compilador é escrito na própria CL++ e se compila sozinho.
 
-## Estrutura
+```
+enum class Result {
+    Ok(number value),
+    Err(string message)
+}
 
-- `src/lexer/` — tokens e análise léxica.
-- `src/parser/` — análise sintática e construção da AST.
-- `src/ast/` — estruturas da árvore sintática.
-- `src/checker/` — verificações, incluindo convenções de nomes.
-- `bootstrap/` — interpretador `clpp-boot` (estágio 0) e lexer de referência em Rust.
-- `tests/` — testes do lexer, parser e checker.
+Result Divide(number a, number b) {
+    if (b == 0) {
+        return Result::Err("divisão por zero")
+    }
+    return Result::Ok(a / b)
+}
 
-## Estado
+match (Divide(84, 2)) {
+    Result::Ok(value) => post("deu " .: value)
+    Result::Err(message) => post("erro: " .: message)
+}
+```
 
-O lexer, o parser inicial e a validação opcional de estilo de nomes estão em construção.
-As diretivas `!style` configuram convenções para funções, variáveis e parâmetros.
-Ponto e vírgula não é obrigatório: uma quebra de linha encerra declarações e
-instruções; `;` continua aceito por compatibilidade.
+## Começar
 
-O parser reconhece `if`/`else if`/`else`, `while`, `do ... while`,
-`for (Tipo item in valores)`, `guard (cond) else { }`, `try`/`catch`, `break`,
-`continue`, declarações `const`, tipos qualificados (`Ast.Node`), construção
-de objetos (`Tipo { Campo = valor }`), ternário `?:`, atribuições compostas
-(`+=`, `-=`...), `@this` e acesso de escopo `::`.
-
-Dentro de métodos, `@Nome` é atalho para `@this.Nome` (`@Advance()`, `@Current += 1`).
-Comentários de documentação `<<{ !desc = "..." }>>` ficam acima de uma declaração e
-o parser anexa as tags ao nó (`Node.Docs`). Veja
-[docs/reference/doc-comments.md](docs/reference/doc-comments.md).
-
-## Executar e testar
-
-`bootstrap/` contém o `clpp-boot`, um interpretador em Rust (estágio 0) que executa os
-arquivos `.clp` diretamente, incluindo o próprio compilador auto-hospedado.
-
-Na raiz do repositório (funciona no PowerShell, cmd e bash):
+Precisa do Rust (cargo). No Windows sem Visual Studio Build Tools, use o
+toolchain GNU (`+stable-x86_64-pc-windows-gnu`).
 
 ```bash
 cargo build --release --manifest-path bootstrap/Cargo.toml
 ```
 
-No Windows sem Visual Studio Build Tools, use o toolchain GNU:
-
-```bash
-cargo +stable-x86_64-pc-windows-gnu build --release --manifest-path bootstrap/Cargo.toml
-```
-
-```bash
-bootstrap/target/release/clpp-boot test tests
-```
-
-```bash
-bootstrap/target/release/clpp-boot programa.clp arg1 arg2
-```
-
-O `clpp-boot` não verifica tipos (isso é trabalho do checker em CL++) e ainda não
-suporta `match`, lambdas, templates `` ` ``, `def` genérico nem módulos `@clpp.*`.
-
-## Tutorial
-
-O site de aulas fica em [docs/learn](docs/learn/index.html) (estilo w3schools: menu de lições,
-exemplos com a saída real). Gere de novo com `python docs/learn/build.py`; cada exemplo é
-executado pelo `clpp-boot` e verificado pelo checker durante a geração.
-
-## Benchmarks
-
-`python benchmarks/run.py` mede cada programa de `benchmarks/` no interpretador e no `clpp-vm`
-(a saída precisa ser igual) e grava `benchmarks/results.json`, usado pela página Benchmarks do site.
-
-## Cores no editor
-
-`editors/vscode/test/colors.test.js` colore os arquivos `.clp` como o VS Code (gramática + tema) e
-falha se algum token ficar na cor padrão do tema. Rode com o Node do VS Code:
-`ELECTRON_RUN_AS_NODE=1 Code.exe editors/vscode/test/colors.test.js <tema.json>`.
-
-## Ferramentas
+Isso gera `bootstrap/target/release/clpp-boot` e `clpp-vm`.
 
 | Comando | O que faz |
 | --- | --- |
-| `clpp-boot arquivo.clp` | Executa no interpretador (estágio 0). |
-| `clpp-boot test tests` | Roda todos os testes `.clp`. |
-| `clpp-boot golden` | Compila cada programa de `tests/golden` com o compilador em CL++, roda no `clpp-vm` e exige a mesma saída do interpretador. |
-| `clpp-boot build entrada.clp [-o saida.clpb] [--run]` | Verifica tipos, compila (só se não houver erros) e, com `--run`, executa no `clpp-vm`. |
-| `clpp-boot src/clpp.clp entrada.clp saida.clpb` | Compila para bytecode. |
-| `clpp-boot bootstrap` | Auto-hospedagem: o compilador compila a si mesmo três vezes; os três bytecodes precisam ser idênticos. |
-| `clpp-vm saida.clpb` | Executa o bytecode na VM de registradores. |
-| `clpp-boot check arquivo.clp` | Erros sem executar: nomes, `link`, argumentos, literais fora da faixa e **tipos** (atribuições, argumentos, retornos, condições, operadores, campos), com sugestão. |
-| `clpp-boot check --expect tests/typecheck/*.fail.clp` | Confere que cada `<< expect: ...` corresponde a um erro na linha. |
-| `clpp-boot fmt [--check] arquivo.clp` | Formata (indentação, espaços, remove `;` sobrando). |
-| `clpp-boot lsp` | Servidor de linguagem para editores. |
-| `python editors/vscode/package.py` | Gera o `.vsix` com `clpp-boot`, `clpp-vm` e o compilador dentro (instale com `code --install-extension`). |
+| `clpp-boot jogo.clp` | verifica os tipos e roda o programa |
+| `clpp-boot check jogo.clp` | só verifica |
+| `clpp-boot build jogo.clp` | compila para `jogo.clpb` (bytecode) |
+| `clpp-vm jogo.clpb` | roda o bytecode na máquina virtual |
+| `clpp-boot test tests [nome]` | roda os testes (cada função `Test...` separada) |
+| `clpp-boot repl` | digita código e vê o resultado na hora |
+| `clpp-boot fmt jogo.clp` | formata o arquivo |
+| `clpp-boot install` | instala as dependências do `clpp.toml` |
+| `clpp-boot debug` / `clpp-boot lsp` | depurador (DAP) e servidor de linguagem, usados pelo editor |
 
-A extensão do VS Code está em [editors/vscode](editors/vscode/README.md) (ícones, cores,
-erros ao digitar, hover, ir para definição, outline, autocompletar, Format Document,
-`TODO`/`FIXME` no painel Problems). Neste workspace, desative a extensão oficial
-`kartzrbx.clpp-language`: ela segue o CL++ 0.11 (com `;` obrigatório) e marca erros falsos.
+## Documentação
 
-Módulos padrão: `@clpp.math` (`pi`, `huge`, `sqrt`, `floor`, `random`...), `@clpp.text`
-(`split`, `trim`, `replace`, `format`...), `@clpp.table` (`keys`, `merge`, `sorted`, `sum`...)
-`@clpp.fs`, `@clpp.time` (`now`, `clock`, `sleep`, `date`, `format`) e `@clpp.json` (`parse`, `stringify`, `pretty`). Tipos numéricos: `number`, `float`, `i8`–`i64`, `u8`–`u64`, `f16`, `f32`, `f64`;
-`(Tipo valor)` garante o tipo exato. Veja [docs/reference/stdlib.md](docs/reference/stdlib.md).
+O tutorial completo, com exemplos que rodam, está em `docs/learn/`. Abra
+`docs/learn/index.html` no navegador. A referência de todas as funções
+nativas fica na seção Reference do mesmo site.
 
-## Licença
+## Editor
 
-MIT. Veja [LICENSE](LICENSE).
+A extensão do VS Code fica em `editors/vscode/`. Ela traz cores,
+autocompletar com auto-import, hover, ir para definição, referências,
+renomear, ajuda de assinatura, correções rápidas, dicas de tipo, formatação,
+depurador (F5) e REPL. Para gerar e instalar:
+
+```bash
+python editors/vscode/package.py
+code --install-extension editors/vscode/clpp-dev-0.1.0-win32-x64.vsix --force
+```
+
+## Estrutura
+
+| Pasta | Conteúdo |
+| --- | --- |
+| `src/` | o compilador em CL++: lexer, parser, AST, gerador de bytecode e o verificador de tipos em CL++ |
+| `std/` | a biblioteca padrão escrita em CL++ (`@clpp.vec`, `@clpp.collections`) |
+| `bootstrap/` | o `clpp-boot` (interpretador, verificador, LSP, depurador) e o `clpp-vm`, em Rust |
+| `tests/` | testes golden, testes de erros de tipo e testes da biblioteca |
+| `docs/` | tutorial, referência, planos (`docs/plano-linguagem.md`) |
+| `editors/vscode/` | a extensão do VS Code |
+
+Para quem vai mexer no código da linguagem: veja `DEVELOPMENT.md`.
+O que está pronto e o que falta: `ROADMAP.md`.
