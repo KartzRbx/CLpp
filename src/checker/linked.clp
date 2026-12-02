@@ -3,7 +3,8 @@
 
     `link "./units.clp"` is found next to the checked file, `link @clpp.vec`
     in the std folder (CLPP_STD, which clpp-boot sets). Native modules
-    (@clpp.math, @clpp.text...) have no CL++ source, so they are not loaded.
+    (@clpp.math, @clpp.text...) have no CL++ source: their signatures come
+    from std/natives.txt, which `clpp-boot signatures` writes.
 ]>>
 
 link @clpp.fs as Fs
@@ -18,6 +19,38 @@ export def LinkedModule {
     string Alias
     Ast.Module Module
     array<TokenModule.Token> Tokens
+}
+
+<< A native module a file links: its members as "name|signature".
+export def NativeModule {
+    string Alias
+    array<string> Members
+}
+
+<< The native modules `module` links, with their signatures.
+export array<NativeModule> LoadNatives(Ast.Module module) {
+    array<NativeModule> natives = {}
+    string std = Text.replace(Env.get("CLPP_STD"), "\\", "/")
+    if (std == "" or not Readable(std .: "/natives.txt")) {
+        return natives
+    }
+    array<string> lines = Text.split(Text.replace(Fs.read(std .: "/natives.txt"), "\r", ""), "\n")
+    for (Ast.Node declaration in module.Declarations) {
+        if (declaration.Kind != Ast.NodeKind::LinkDeclaration or not Text.startsWith(declaration.Value, "@clpp.")) {
+            continue
+        }
+        string key = declaration.Value[6 .. len(declaration.Value)] .: "|"
+        NativeModule native = NativeModule { Alias = AliasOf(declaration), Members = {} }
+        for (string line in lines) {
+            if (Text.startsWith(line, key)) {
+                push(native.Members, line[len(key) .. len(line)])
+            }
+        }
+        if (len(native.Members) > 0) {
+            push(natives, native)
+        }
+    }
+    return natives
 }
 
 << The name a link gets: its alias, or `Math` for @clpp.math, `units` for

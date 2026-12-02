@@ -19,10 +19,10 @@ Se o `clpp-boot.exe` estiver travado pelo VS Code, renomear antes de compilar.
 
 ## Etapas, em ordem
 
-> Progresso: etapas 1 a 11 prontas e verificadas em 02/12; a 12 com 81 de 86 erros portados. Verificações: golden
+> Progresso: etapas 1 a 12 prontas e verificadas em 02/12. Verificações: golden
 > `operators`, `value_defs`, `vectors`, `defer`, `iterators`, `enum_data`,
 > `collections` e `asserts` iguais no interpretador e na VM, 85 erros esperados,
-> bootstrap idêntico, 99 páginas do site, testes do LSP, do REPL, do depurador e da extensão. A etapa 12 está em andamento.
+> bootstrap idêntico, 99 páginas do site, testes do LSP, do REPL, do depurador e da extensão; `selfcheck` com 86 de 86. A próxima é a etapa 13.
 
 ### 1. Operadores em defs — FEITO (02/12)
 - Sintaxe: `Vec2 operator +(Vec2 o) { ... }` para `+ - * / % == <`, e `operator -()` para o menos unário.
@@ -83,16 +83,17 @@ Se o `clpp-boot.exe` estiver travado pelo VS Code, renomear antes de compilar.
 - `bootstrap/runtime/dap.rs`: o interpretador chama o `Hook` antes de cada instrução; parado, o próprio gancho lê os pedidos do editor. Saída do programa vira evento `output` (`stdlib::redirect_output`). Variáveis só do frame parado (os de baixo mostram nome e linha). Sem "pause" enquanto roda.
 - `clpp-boot debug`: breakpoints, passo a passo e variáveis, sobre o interpretador. Extensão: configuração de launch.
 
-### 12. Verificador em CL++ — QUASE PRONTO (02/12): 81 de 86
-- `clpp-boot selfcheck <arquivo|pasta>` roda `src/checker/check.clp` ao lado do verificador Rust: todo erro do de CL++ tem que existir no de Rust (mesma linha e mensagem), e ele mostra quantos estão portados. Faz parte da suíte: `selfcheck tests/typecheck/errors.fail.clp`, `selfcheck tests`, `selfcheck src`, `selfcheck std`, todos com 0 errados.
-- Regras portadas:
+### 12. Verificador em CL++ — FEITO (02/12): 86 de 86
+- `src/checker/check.clp` acha todos os 86 erros que o verificador Rust acha em `tests/typecheck/errors.fail.clp`, com 0 errados em `tests/`, `src/` e `std/`.
+- Teste de equivalência na suíte: `clpp-boot selfcheck tests/typecheck/errors.fail.clp --all` (todos achados, nenhum errado) e `clpp-boot selfcheck tests`, `src` e `std` (nenhum errado).
+- Regras:
   - `jumps.clp`: break/continue fora de laço, saltos para fora de `defer`.
   - `structure.clp`: herdar de `final def`, padrões de `match` com campos, função que chega ao fim sem retornar.
-  - `names.clp`: nomes não definidos (com escopos), global usado antes da linha que o declara.
-  - `typenames.clp`: tipo desconhecido, "não é um tipo", módulo desconhecido, módulo sem aquele tipo / não exportado.
-  - `typing.clp`: inferência de tipos conservadora (escalares, defs, enums, arrays, dicionários, `func`, genéricos, apelidos, defs e funções de arquivos ligados) com declarações, atribuições, retornos, condições, operadores (inclusive `operator` de defs), chamadas e argumentos, built-ins, membros, `!private`, `abstract`, `value def`, valores padrão de campos, variantes de enum, `match` (casos de outro tipo, cobertura), arrays/dicionários/índices e `for-in` (inclusive `Items()`).
-  - `linked.clp`: lê os arquivos do `link` (e `std/` via `CLPP_STD`).
-- Faltam 5 de `errors.fail.clp`: `optional` (2: precisa do estreitamento depois de `if (x != null)`, senão dá falso positivo), funções nativas (2: `Text.trim`, `Math.sqrt`; as assinaturas só existem em Rust; caminho: o `clpp-boot` gerar um arquivo de assinaturas que o verificador em CL++ lê) e 1 erro repetido. Avisos (código inalcançável etc.) ainda não são comparados.
+  - `names.clp`: nomes não definidos (com escopos), global usado antes da sua linha.
+  - `typenames.clp`: tipo desconhecido, "não é um tipo", módulo desconhecido, tipo que o módulo não tem / não exporta.
+  - `typing.clp`: inferência conservadora (escalares, defs, enums, arrays, dicionários, `func`, `optional` com estreitamento, genéricos, apelidos, arquivos ligados, nativos) com declarações, atribuições, retornos, condições, operadores (inclusive `operator` de defs), chamadas, built-ins, membros, `!private`, `abstract`, `value def`, padrões de campos, variantes, `match`, índices, `for-in` e literais decimais em tipos inteiros.
+  - `linked.clp`: lê os arquivos do `link`, a pasta `std/` e as assinaturas nativas de `std/natives.txt` (gerado por `clpp-boot signatures`; um teste Rust garante que está em dia).
+- Fora do escopo desta etapa: avisos (código inalcançável, divisão inteira em float...) não são comparados; o compilador ainda usa o verificador Rust (`clpp-boot build`), trocar é uma decisão à parte.
 - Achado: o parser Rust aceita palavras-chave como nomes (`bool defer`, `Ast.Node link`, `bool auto`), o parser em CL++ não. Alinhar na etapa 14.
 
 ### 13. Pacotes

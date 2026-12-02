@@ -331,7 +331,7 @@ HOW_BUILT = {"title": "How CL++ Is Built", "menu": "How CL++ Is Built", "blocks"
         ["Part", "Written in", "What it does"],
         ["`src/lexer`, `src/parser`, `src/ast`", "CL++", "turn source text into a syntax tree"],
         ["`src/codegen`", "CL++", "turns the tree into bytecode for the VM"],
-        ["`src/checker`", "CL++", "the type checker being moved from Rust: today 81 of the 86 errors of the error test file"],
+        ["`src/checker`", "CL++", "the type checker moved from Rust: finds every error of the error test file, compared by `clpp-boot selfcheck`"],
         ["`clpp-boot`", "Rust", "interpreter, type checker, formatter, language server, test runner"],
         ["`clpp-vm`", "Rust", "register virtual machine that runs `.clpb` bytecode"],
         ["`@clpp` modules", "Rust", "shared by the interpreter and the VM, so they behave the same"],

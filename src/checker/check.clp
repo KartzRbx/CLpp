@@ -34,6 +34,7 @@ string source = Fs.read(arguments[0])
 auto tokens = Lexing.Lex(source)
 auto module = Parsing.Parse(source, tokens)
 auto linked = Linked.Load(module, arguments[0])
+auto natives = Linked.LoadNatives(module)
 for (string line in Jumps.Check(module, tokens)) {
     post(line)
 }
@@ -43,7 +44,7 @@ for (string line in Structure.Check(module, tokens)) {
 for (string line in Names.Check(module, tokens)) {
     post(line)
 }
-for (string line in Typing.Check(module, tokens, linked)) {
+for (string line in Typing.Check(module, tokens, linked, natives)) {
     post(line)
 }
 for (string line in TypeNames.Check(module, tokens, linked)) {

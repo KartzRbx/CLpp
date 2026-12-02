@@ -70,6 +70,7 @@ def main():
   <Default Extension=".md" ContentType="text/markdown"/>
   <Default Extension=".png" ContentType="image/png"/>
   <Default Extension=".clp" ContentType="text/plain"/>
+  <Default Extension=".txt" ContentType="text/plain"/>
   <Default Extension=".exe" ContentType="application/octet-stream"/>
   <Default Extension=".vsixmanifest" ContentType="text/xml"/>
   <Default Extension=".xml" ContentType="text/xml"/>
@@ -102,7 +103,7 @@ def main():
             count += 1
         # The standard library written in CL++ (@clpp.vec, @clpp.collections):
         # clpp-boot finds extension/std going up from extension/bin/<platform>.
-        for p in sorted((ROOT / "std").rglob("*.clp")):
+        for p in sorted(q for q in (ROOT / "std").rglob("*") if q.suffix in (".clp", ".txt")):
             z.write(p, f"extension/std/{p.relative_to(ROOT / 'std').as_posix()}")
             count += 1
     size = out.stat().st_size / 1024 / 1024

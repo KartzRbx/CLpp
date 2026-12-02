@@ -18,9 +18,13 @@
     - func: functions and lambdas as values
     - generic defs: `Box<number>` gives T = number to fields and methods
     - type aliases of this file: `def Handler = func` is func
+    - optional<T>: reading a member of a value that may be null, giving it
+      where T is expected; narrowed by `x != null`, `if (x)`, `not`,
+      and/or, guard, and `if (x == null) { return }`, also on paths such
+      as `box.Item`
     - linked files (linked.clp): their defs and exported functions, used as
       `Alias.Def` and `Alias.Function(...)`; a name declared in two files
-      is "?"
+      is "?"; native modules from the signatures in std/natives.txt
 
     Types are worked out only where they are certain: literals, variables
     declared with number, float, string, bool or a def of this file (or
@@ -88,6 +92,11 @@ def TypingChecker {
     array<string> Functions
     array<string> Returns
     array<array<string>> Params
+    << False for a native with `...` parameters: any number of arguments.
+    array<bool> Counted
+    << `Math.pi`: native constants and their types.
+    array<string> Constants
+    array<string> ConstantTypes
     array<DefModel> Models
     array<string> ModelNames
     << "" for a def of this file, else the alias of the file that declares it.
@@ -276,6 +285,13 @@ def TypingChecker {
         if (written == "func") {
             return "func"
         }
+        if (Text.startsWith(written, "optional<") and Text.endsWith(written, ">")) {
+            string inner = @TypeFromName(written[9 .. len(written) - 1])
+            if (inner != UNKNOWN) {
+                return "optional<" .: inner .: ">"
+            }
+            return UNKNOWN
+        }
         if (Text.startsWith(written, "array<") and Text.endsWith(written, ">")) {
             string inner = @TypeFromName(written[6 .. len(written) - 1])
             if (inner != UNKNOWN) {
@@ -377,10 +393,26 @@ def TypingChecker {
         return false
     }
 
+    << `optional<Player>` -> Player; "" when the type is not optional.
+    string Inner(string type) {
+        if (Text.startsWith(type, "optional<") and Text.endsWith(type, ">")) {
+            return type[9 .. len(type) - 1]
+        }
+        return ""
+    }
+
     << The Rust checker's `assignable` (no subclasses).
     bool Assignable(string target, string actual) {
         if (target == UNKNOWN or actual == UNKNOWN or target == actual) {
             return true
+        }
+        string inner = @Inner(target)
+        if (inner != "") {
+            return actual == "null" or @Assignable(inner, actual) or (@Inner(actual) != "" and @Assignable(inner, @Inner(actual)))
+        }
+        if (@Inner(actual) != "") {
+            << May be null: check with `!= null` first.
+            return false
         }
         if (target == "float" and actual == "number") {
             return true
@@ -397,7 +429,11 @@ def TypingChecker {
 
     << What `mismatch` accepts: assignable, or a def that inherits from it.
     bool Fits(string target, string actual) {
-        return @Assignable(target, actual) or @IsSubclass(actual, target)
+        string inner = @Inner(target)
+        if (inner == "") {
+            inner = target
+        }
+        return @Assignable(target, actual) or @IsSubclass(actual, inner)
     }
 
     << A member of the def or of one of its bases (Model -1 when none).
@@ -626,6 +662,141 @@ def TypingChecker {
         return UNKNOWN
     }
 
+    << ------------------------------------------------------------ narrowing
+
+    << `box.Item`, `@Context`, `a.b.c`: a path narrowing can remember; "".
+    string PathKey(Ast.Node node) {
+        match (node.Kind) {
+            Ast.NodeKind::IdentifierExpression => return node.Name
+            Ast.NodeKind::ThisExpression => return "@this"
+            Ast.NodeKind::MemberExpression => {
+                if (node.Name == "[]") {
+                    return ""
+                }
+                string base = @PathKey(node.Children[0])
+                if (base == "") {
+                    return ""
+                }
+                return base .: "." .: node.Name
+            }
+            _ => return ""
+        }
+        return ""
+    }
+
+    << The type of a path, without reporting anything.
+    string PathType(Ast.Node node) {
+        string key = @PathKey(node)
+        if (key != "" and @IsLocal(key)) {
+            return @LocalType(key)
+        }
+        match (node.Kind) {
+            Ast.NodeKind::IdentifierExpression => {
+                number g = find(@GlobalNames, node.Name)
+                if (g >= 0) {
+                    return @GlobalTypes[g]
+                }
+                return UNKNOWN
+            }
+            Ast.NodeKind::ThisExpression => return @ThisDef
+            Ast.NodeKind::MemberExpression => {
+                if (node.Name == "[]") {
+                    return UNKNOWN
+                }
+                string base = @PathType(node.Children[0])
+                if (not @IsDef(base) or not @Complete(base)) {
+                    return UNKNOWN
+                }
+                Found found = @Find(base, node.Name)
+                if (found.Model < 0 or @Models[found.Model].Kinds[found.Member] != "field") {
+                    return UNKNOWN
+                }
+                return @Resolve(@Models[found.Model].Written[found.Member], base, found.Model)
+            }
+            _ => return UNKNOWN
+        }
+        return UNKNOWN
+    }
+
+    << `x` (as key|type) when one side is a path of an optional type and the
+    << other is null.
+    array<string> NullCompared(Ast.Node a, Ast.Node b) {
+        array<string> out = {}
+        Ast.Node value = a
+        bool aNull = a.Kind == Ast.NodeKind::LiteralExpression and a.Value == "null"
+        bool bNull = b.Kind == Ast.NodeKind::LiteralExpression and b.Value == "null"
+        if (bNull) {
+            value = a
+        } else if (aNull) {
+            value = b
+        } else {
+            return out
+        }
+        string key = @PathKey(value)
+        if (key == "") {
+            return out
+        }
+        string inner = @Inner(@PathType(value))
+        if (inner != "") {
+            push(out, key .: "|" .: inner)
+        }
+        return out
+    }
+
+    << Paths that are not null when the condition is true.
+    array<string> Narrowed(Ast.Node c) {
+        array<string> out = {}
+        if (c.Kind == Ast.NodeKind::BinaryExpression and c.Name == "and") {
+            for (string x in @Narrowed(c.Children[0])) {
+                push(out, x)
+            }
+            for (string x in @Narrowed(c.Children[1])) {
+                push(out, x)
+            }
+            return out
+        }
+        if (c.Kind == Ast.NodeKind::BinaryExpression and c.Name == "!=") {
+            return @NullCompared(c.Children[0], c.Children[1])
+        }
+        if (c.Kind == Ast.NodeKind::UnaryExpression and (c.Name == "not" or c.Name == "!")) {
+            return @NarrowedWhenFalse(c.Children[0])
+        }
+        if (c.Kind == Ast.NodeKind::IdentifierExpression or (c.Kind == Ast.NodeKind::MemberExpression and c.Name != "[]")) {
+            Ast.Node none = Ast.Node { Kind = Ast.NodeKind::LiteralExpression, Name = "", TypeName = "", Value = "null", StartToken = c.StartToken, EndToken = c.EndToken, Children = {}, Docs = {} }
+            return @NullCompared(c, none)
+        }
+        return out
+    }
+
+    << Paths that are not null when the condition is false.
+    array<string> NarrowedWhenFalse(Ast.Node c) {
+        array<string> out = {}
+        if (c.Kind == Ast.NodeKind::BinaryExpression and c.Name == "or") {
+            for (string x in @NarrowedWhenFalse(c.Children[0])) {
+                push(out, x)
+            }
+            for (string x in @NarrowedWhenFalse(c.Children[1])) {
+                push(out, x)
+            }
+            return out
+        }
+        if (c.Kind == Ast.NodeKind::BinaryExpression and c.Name == "==") {
+            return @NullCompared(c.Children[0], c.Children[1])
+        }
+        if (c.Kind == Ast.NodeKind::UnaryExpression and (c.Name == "not" or c.Name == "!")) {
+            return @Narrowed(c.Children[0])
+        }
+        return out
+    }
+
+    << Declares each "key|type" in the innermost scope.
+    void DeclareAll(array<string> entries) {
+        for (string entry in entries) {
+            number bar = Text.lastIndexOf(entry, "|")
+            @Declare(entry[0 .. bar], entry[bar + 1 .. len(entry)])
+        }
+    }
+
     << ------------------------------------------------------------ scopes
 
     void Open() {
@@ -771,7 +942,16 @@ def TypingChecker {
             }
             Ast.NodeKind::BinaryExpression => {
                 string left = @TypeOf(node.Children[0])
+                << `x != null and x.Ready`: the right side knows what the left proved;
+                << after `or`, what the left being false proved.
+                @Open()
+                if (node.Name == "and") {
+                    @DeclareAll(@Narrowed(node.Children[0]))
+                } else if (node.Name == "or") {
+                    @DeclareAll(@NarrowedWhenFalse(node.Children[0]))
+                }
                 string right = @TypeOf(node.Children[1])
+                @Close()
                 return @Binary(node, left, right)
             }
             Ast.NodeKind::Assignment => {
@@ -787,8 +967,15 @@ def TypingChecker {
             }
             Ast.NodeKind::ConditionalExpression => {
                 @Condition(node.Children[0], "'?'")
+                << `who ? who.Name : "none"`: each branch knows what the condition proved.
+                @Open()
+                @DeclareAll(@Narrowed(node.Children[0]))
                 string yes = @TypeOf(node.Children[1])
+                @Close()
+                @Open()
+                @DeclareAll(@NarrowedWhenFalse(node.Children[0]))
                 string no = @TypeOf(node.Children[2])
+                @Close()
                 if (yes == no) {
                     return yes
                 }
@@ -834,7 +1021,25 @@ def TypingChecker {
                     }
                     return UNKNOWN
                 }
+                << `Math.pi`: a native constant.
+                if (base.Kind == Ast.NodeKind::IdentifierExpression and not @IsLocal(base.Name) and find(@LinkAliases, base.Name) >= 0) {
+                    number constant = find(@Constants, base.Name .: "." .: node.Name)
+                    if (constant >= 0) {
+                        return @ConstantTypes[constant]
+                    }
+                    return UNKNOWN
+                }
+                << `if (box.Item != null) { box.Item... }`: the path was narrowed.
+                string key = @PathKey(node)
+                if (Text.contains(key, ".") and @IsLocal(key)) {
+                    @Known(base)
+                    return @LocalType(key)
+                }
                 string type = @BaseType(base)
+                if (@Inner(type) != "") {
+                    @Error(node, "'" .: node.Name .: "' is read from a value that may be null (" .: type .: ")")
+                    return UNKNOWN
+                }
                 if (@IsDef(type) and @Complete(type)) {
                     return @Member(node, type, node.Name, base.Kind == Ast.NodeKind::ThisExpression)
                 }
@@ -889,8 +1094,12 @@ def TypingChecker {
 
     << Arguments against parameter types: "argument 1 of Name: ...".
     void Arguments(Ast.Node node, string name, array<string> params, bool check) {
+        @CountedArguments(node, name, params, check, check)
+    }
+
+    void CountedArguments(Ast.Node node, string name, array<string> params, bool check, bool counted) {
         number count = len(node.Children) - 1
-        if (check and len(params) != count) {
+        if (counted and len(params) != count) {
             @Error(node, name .: " expects " .: len(params) .: " argument(s), got " .: count)
         }
         number a = 1
@@ -928,13 +1137,18 @@ def TypingChecker {
             if (base.Kind == Ast.NodeKind::IdentifierExpression and not @IsLocal(base.Name) and find(@LinkAliases, base.Name) >= 0) {
                 number linked = find(@Functions, base.Name .: "." .: callee.Name)
                 if (linked >= 0) {
-                    @Arguments(node, callee.Name, @Params[linked], true)
+                    @CountedArguments(node, callee.Name, @Params[linked], true, @Counted[linked])
                     return @Returns[linked]
                 }
                 @Arguments(node, "", {}, false)
                 return UNKNOWN
             }
             string type = @BaseType(base)
+            if (@Inner(type) != "") {
+                @Error(callee, "'" .: callee.Name .: "' is read from a value that may be null (" .: type .: ")")
+                @Arguments(node, "", {}, false)
+                return UNKNOWN
+            }
             if (@IsDef(type) and @Complete(type)) {
                 Found found = @Find(type, callee.Name)
                 if (found.Model < 0) {
@@ -954,6 +1168,11 @@ def TypingChecker {
                     @MethodArguments(node, callee.Name, owner.Params[found.Member], type, found.Model)
                     return @Resolve(owner.Written[found.Member], type, found.Model)
                 }
+                << `player.Name()`: a field that does not hold a function.
+                string fieldType = @Resolve(owner.Written[found.Member], type, found.Model)
+                if (IsScalar(fieldType) or @IsCollection(fieldType) or @IsDef(fieldType)) {
+                    @Error(node, "'" .: callee.Name .: "' is a field, not a method")
+                }
                 @Arguments(node, callee.Name, {}, false)
                 return UNKNOWN
             }
@@ -966,6 +1185,12 @@ def TypingChecker {
             if (f >= 0) {
                 @Arguments(node, callee.Name, @Params[f], true)
                 return @Returns[f]
+            }
+            << `Player()`: a def is created with `{ }`.
+            if (find(@GlobalNames, callee.Name) < 0 and @Model(callee.Name) >= 0 and @Models[@Model(callee.Name)].Name == callee.Name and @ModelModules[@Model(callee.Name)] == "") {
+                @Error(node, "use '" .: callee.Name .: " { Field = value }' to create a " .: callee.Name)
+                @Arguments(node, "", {}, false)
+                return UNKNOWN
             }
             << `score(3)` where score is a global number.
             number g = find(@GlobalNames, callee.Name)
@@ -1143,6 +1368,36 @@ def TypingChecker {
         return type
     }
 
+    << `number whole = 2.5`: a whole-number type given a fraction (the Rust
+    << checker's `coerce`). Only for literals written the way Rust prints
+    << them (2.5, 3.0), so the message is the same.
+    void WholeLiteral(Ast.Node node, string declared, Ast.Node value) {
+        if (find({ "number", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64" }, declared) < 0) {
+            return
+        }
+        string sign = ""
+        Ast.Node literal = value
+        if (value.Kind == Ast.NodeKind::UnaryExpression and value.Name == "-" and len(value.Children) == 1) {
+            sign = "-"
+            literal = value.Children[0]
+        }
+        if (literal.Kind != Ast.NodeKind::LiteralExpression or @Literal(literal) != "float") {
+            return
+        }
+        string text = literal.Value
+        number dot = Text.indexOf(text, ".")
+        if (dot <= 0 or Text.contains(text, "e") or Text.contains(text, "E")) {
+            return
+        }
+        string whole = text[0 .. dot]
+        string fraction = text[dot + 1 .. len(text)]
+        bool canonical = fraction != "" and (fraction == "0" or not Text.endsWith(fraction, "0"))
+            and (whole == "0" or not Text.startsWith(whole, "0")) and len(text) < 16
+        if (canonical) {
+            @Error(node, declared .: " needs a whole number, got " .: sign .: text .: " (convert with Math.floor, Math.round or Math.trunc)")
+        }
+    }
+
     << ------------------------------------------------------------ statements
 
     << A function, method or lambda: parameters, return type, body.
@@ -1212,6 +1467,9 @@ def TypingChecker {
                         actual = @TypeOf(value)
                     }
                 }
+                if (not inferred and len(node.Children) > 0) {
+                    @WholeLiteral(node, declared, node.Children[0])
+                }
                 if (inferred) {
                     @Declare(node.Name, actual)
                 } else {
@@ -1233,16 +1491,29 @@ def TypingChecker {
                 }
             }
             Ast.NodeKind::IfStatement => {
-                @Condition(node.Children[0], "if")
-                number i = 1
-                while (i < len(node.Children)) {
-                    @Statement(node.Children[i])
-                    i += 1
+                Ast.Node c = node.Children[0]
+                @Condition(c, "if")
+                @Open()
+                @DeclareAll(@Narrowed(c))
+                @Statement(node.Children[1])
+                @Close()
+                array<string> whenFalse = @NarrowedWhenFalse(c)
+                if (len(node.Children) > 2) {
+                    @Open()
+                    @DeclareAll(whenFalse)
+                    @Statement(node.Children[2])
+                    @Close()
+                } else if (AlwaysLeaves(node.Children[1])) {
+                    << `if (x == null) { return }`: after it, x is not null.
+                    @DeclareAll(whenFalse)
                 }
             }
             Ast.NodeKind::WhileStatement => {
                 @Condition(node.Children[0], "while")
+                @Open()
+                @DeclareAll(@Narrowed(node.Children[0]))
                 @Statement(node.Children[1])
+                @Close()
             }
             Ast.NodeKind::DoWhileStatement => {
                 @Statement(node.Children[0])
@@ -1251,6 +1522,8 @@ def TypingChecker {
             Ast.NodeKind::GuardStatement => {
                 @Condition(node.Children[0], "guard")
                 @Statement(node.Children[1])
+                << After `guard (x != null) else { ... }`, x is not null.
+                @DeclareAll(@Narrowed(node.Children[0]))
             }
             Ast.NodeKind::ForInStatement => {
                 Ast.Node variable = node.Children[0]
@@ -1469,10 +1742,98 @@ DefModel ModelOf(Ast.Node declaration) {
 }
 
 << Errors as "<line>: <message>".
-export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens, array<Linked.LinkedModule> linked) {
+<< The Rust checker's `always_leaves`: the block's last statement is a
+<< return, break, continue or report(...).
+bool AlwaysLeaves(Ast.Node block) {
+    if (block.Kind != Ast.NodeKind::Block) {
+        return false
+    }
+    if (len(block.Children) == 0) {
+        return false
+    }
+    Ast.Node last = block.Children[len(block.Children) - 1]
+    match (last.Kind) {
+        Ast.NodeKind::ReturnStatement, Ast.NodeKind::BreakStatement, Ast.NodeKind::ContinueStatement => return true
+        Ast.NodeKind::ExpressionStatement => {
+            if (len(last.Children) == 0) {
+                return false
+            }
+            Ast.Node call = last.Children[0]
+            return call.Kind == Ast.NodeKind::CallExpression
+                and call.Children[0].Kind == Ast.NodeKind::IdentifierExpression
+                and call.Children[0].Name == "report"
+        }
+        Ast.NodeKind::Block => return AlwaysLeaves(last)
+        Ast.NodeKind::IfStatement => {
+            return len(last.Children) > 2 and AlwaysLeaves(last.Children[1]) and AlwaysLeaves(last.Children[2])
+        }
+        _ => return false
+    }
+    return false
+}
+
+<< The Rust checker's `signature_return`: only these types count.
+string NativeReturn(string signature) {
+    string first = Text.split(Text.trim(signature), " ")[0]
+    match (first) {
+        "number", "float", "string", "bool", "array<string>", "array<number>" => return first
+        _ => return UNKNOWN
+    }
+    return UNKNOWN
+}
+
+<< The Rust checker's `signature_params`: number, float, string and bool;
+<< anything else "?".
+array<string> NativeParams(string signature) {
+    array<string> types = {}
+    number open = Text.indexOf(signature, "(")
+    if (open < 0) {
+        return types
+    }
+    string inside = signature[open + 1 .. len(signature)]
+    if (Text.endsWith(inside, ")")) {
+        inside = inside[0 .. len(inside) - 1]
+    }
+    if (Text.trim(inside) == "") {
+        return types
+    }
+    number depth = 0
+    string current = ""
+    number i = 0
+    while (i <= len(inside)) {
+        string c = ""
+        if (i < len(inside)) {
+            c = inside[i .. i + 1]
+        }
+        if (c == "<") {
+            depth += 1
+        } else if (c == ">") {
+            depth -= 1
+        }
+        if ((c == "," and depth == 0) or c == "") {
+            string param = Text.trim(current)
+            string type = param
+            if (Text.lastIndexOf(param, " ") >= 0) {
+                type = param[0 .. Text.lastIndexOf(param, " ")]
+            }
+            if (IsScalar(type)) {
+                push(types, type)
+            } else {
+                push(types, UNKNOWN)
+            }
+            current = ""
+        } else {
+            current = current .: c
+        }
+        i += 1
+    }
+    return types
+}
+
+export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens, array<Linked.LinkedModule> linked, array<Linked.NativeModule> natives) {
     TypingChecker checker = TypingChecker {
         Tokens = tokens, Errors = {}, ScopeNames = {}, ScopeTypes = {},
-        GlobalNames = {}, GlobalTypes = {}, Functions = {}, Returns = {}, Params = {},
+        GlobalNames = {}, GlobalTypes = {}, Functions = {}, Returns = {}, Params = {}, Counted = {}, Constants = {}, ConstantTypes = {},
         Models = {}, ModelNames = {}, ModelModules = {}, LinkAliases = {}, AliasNames = {}, AliasTargets = {}, AliasDepth = 0, Enums = {}, EnumNames = {}, InPattern = false, ReturnType = "", ThisDef = ""
     }
     << Defs and exported functions of the linked files.
@@ -1524,6 +1885,7 @@ export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens, a
         for (Ast.Node declaration in other.Module.Declarations) {
             if (declaration.Kind == Ast.NodeKind::FunctionDeclaration and declaration.IsExported) {
                 push(checker.Functions, other.Alias .: "." .: declaration.Name)
+                push(checker.Counted, true)
                 push(checker.Returns, checker.TypeFromName(declaration.TypeName))
                 array<string> types = {}
                 for (Ast.Node child in declaration.Children) {
@@ -1538,6 +1900,7 @@ export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens, a
     for (Ast.Node declaration in module.Declarations) {
         if (declaration.Kind == Ast.NodeKind::FunctionDeclaration) {
             push(checker.Functions, declaration.Name)
+            push(checker.Counted, true)
             push(checker.Returns, checker.TypeFromName(declaration.TypeName))
             array<string> types = {}
             for (Ast.Node child in declaration.Children) {
@@ -1551,6 +1914,23 @@ export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens, a
             push(checker.GlobalNames, declaration.Name)
             << `auto` globals are not worked out here.
             push(checker.GlobalTypes, checker.TypeFromName(declaration.TypeName))
+        }
+    }
+    << Native modules: "name|signature" from std/natives.txt.
+    for (Linked.NativeModule native in natives) {
+        for (string member in native.Members) {
+            number bar = Text.indexOf(member, "|")
+            string name = member[0 .. bar]
+            string signature = member[bar + 1 .. len(member)]
+            if (Text.indexOf(signature, "(") < 0) {
+                push(checker.Constants, native.Alias .: "." .: name)
+                push(checker.ConstantTypes, NativeReturn(signature))
+            } else {
+                push(checker.Functions, native.Alias .: "." .: name)
+                push(checker.Returns, NativeReturn(signature))
+                push(checker.Params, NativeParams(signature))
+                push(checker.Counted, not Text.contains(signature, "..."))
+            }
         }
     }
     for (Ast.Node declaration in module.Declarations) {

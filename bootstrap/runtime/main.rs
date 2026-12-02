@@ -151,7 +151,7 @@ fn run_tests(target: &Path, only: Option<&str>) -> bool {
 /// (src/checker/check.clp) next to the Rust one. Every error the CL++ checker
 /// reports must also come from the Rust checker (same line and message);
 /// the count shows how much of the Rust checker is ported.
-fn selfcheck(target: &Path) -> bool {
+fn selfcheck(target: &Path, all: bool) -> bool {
     let exe = std::env::current_exe().expect("current exe");
     let mut files = Vec::new();
     if target.is_file() {
@@ -193,6 +193,10 @@ fn selfcheck(target: &Path) -> bool {
         }
     }
     println!("\n{} file(s): the CL++ checker found {} of the {} errors the Rust checker reports; {} wrong", files.len(), ported, total, wrong);
+    if all && ported < total {
+        println!("--all: {} error(s) of the Rust checker are not found by the CL++ checker", total - ported);
+        return false;
+    }
     wrong == 0
 }
 
@@ -516,9 +520,14 @@ fn real_main() -> ExitCode {
         Some("lsp") => ExitCode::from(lsp::run() as u8),
         Some("repl") => ExitCode::from(repl::run() as u8),
         Some("debug") => ExitCode::from(dap::run() as u8),
+        Some("signatures") => {
+            print!("{}", stdlib::signature_lines());
+            ExitCode::SUCCESS
+        }
         Some("selfcheck") => {
             let target = argv.get(1).map(PathBuf::from).unwrap_or_else(|| PathBuf::from("tests"));
-            if selfcheck(&target) {
+            // `--all`: every error of the Rust checker must be found too.
+            if selfcheck(&target, argv.iter().any(|a| a == "--all")) {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
