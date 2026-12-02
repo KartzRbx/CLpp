@@ -225,6 +225,72 @@ export def Generator {
         return clean[0 .. slash]
     }
 
+    << `a/b/../c` -> `a/c`, keeping a leading `/` or drive.
+    string Normalize(string path) {
+        string clean = Text.replace(path, "\\", "/")
+        array<string> parts = array<string>()
+        for (string part in Text.split(clean, "/")) {
+            if (part == "..") {
+                if (len(parts) > 0 and parts[len(parts) - 1] != "..") {
+                    pop(parts)
+                } else {
+                    push(parts, part)
+                }
+            } else if (part != "." and part != "") {
+                push(parts, part)
+            }
+        }
+        string joined = Text.join(parts, "/")
+        if (Text.startsWith(clean, "/")) {
+            joined = "/" .: joined
+        }
+        return joined
+    }
+
+    << `pkg:utils/text.clp` (packages.rs has the same rule): the nearest
+    << folder with clpp.toml above this file, then clpp_packages/utils/text.clp
+    << there, or the folder written in clpp_packages/utils.path.
+    string PackageFile(Ast.Node declaration, string written) {
+        string rest = written[4 .. len(written)]
+        number slash = Text.indexOf(rest, "/")
+        guard (slash > 0) else {
+            @Fail(declaration, "a package link names the package and a file: pkg:name/file.clp")
+        }
+        string name = rest[0 .. slash]
+        string file = rest[slash + 1 .. len(rest)]
+        string dir = @Directory(@SourcePath)
+        while (true) {
+            string manifest = "clpp.toml"
+            if (dir != "") {
+                manifest = dir .: "/clpp.toml"
+            }
+            if (Fs.exists(manifest)) {
+                break
+            }
+            guard (dir != "") else {
+                @Fail(declaration, "'" .: written .: "' needs a clpp.toml: none found above " .: @SourcePath)
+            }
+            dir = @Directory(dir)
+        }
+        string root = ""
+        if (dir != "") {
+            root = dir .: "/"
+        }
+        string base = root .: "clpp_packages/" .: name
+        string marker = base .: ".path"
+        if (Fs.exists(marker)) {
+            string target = Text.trim(Fs.read(marker))
+            if (Text.startsWith(target, "/") or Text.contains(target, ":")) {
+                base = target
+            } else {
+                base = @Normalize(root .: target)
+            }
+        } else if (not Fs.exists(base)) {
+            @Fail(declaration, "package '" .: name .: "' is not installed: add it to clpp.toml and run clpp-boot install")
+        }
+        return @Normalize(base .: "/" .: file)
+    }
+
     << Joins a link path to the folder of the current file, resolving . and ..
     string Resolve(string relative) {
         string clean = Text.replace(relative, "\\", "/")
@@ -275,6 +341,8 @@ export def Generator {
         string path = ""
         if (Text.startsWith(quoted, "@")) {
             path = @StdFile(quoted)
+        } else if (Text.startsWith(quoted, "\"pkg:")) {
+            path = @PackageFile(declaration, quoted[1 .. len(quoted) - 1])
         } else {
             path = @Resolve(quoted[1 .. len(quoted) - 1])
         }

@@ -426,6 +426,11 @@ pub fn module_alias(link: &str) -> Option<(&'static str, &'static str)> {
     }
 }
 
+/// TOML text as maps and values (clpp.toml).
+pub fn parse_toml(text: &str) -> Result<SVal, String> {
+    more::toml_parse(text)
+}
+
 /// Every native function and constant as `module|name|signature`, one per
 /// line: std/natives.txt, read by the checker written in CL++.
 pub fn signature_lines() -> String {

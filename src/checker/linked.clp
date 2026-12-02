@@ -105,6 +105,54 @@ bool Readable(string file) {
     return false
 }
 
+<< `pkg:utils/text.clp` (the rule of packages.rs): clpp_packages/utils/text.clp
+<< next to the nearest clpp.toml, or the folder in clpp_packages/utils.path;
+<< "" when it is not installed.
+string PackageFile(string written, string directory) {
+    string rest = written[4 .. len(written)]
+    number slash = Text.indexOf(rest, "/")
+    if (slash <= 0) {
+        return ""
+    }
+    string name = rest[0 .. slash]
+    string dir = directory
+    while (true) {
+        string manifest = "clpp.toml"
+        if (dir != "") {
+            manifest = dir .: "/clpp.toml"
+        }
+        if (Readable(manifest)) {
+            break
+        }
+        if (dir == "" or Text.lastIndexOf(dir, "/") < 0) {
+            if (dir == "") {
+                return ""
+            }
+            dir = ""
+        } else {
+            dir = dir[0 .. Text.lastIndexOf(dir, "/")]
+        }
+    }
+    string root = ""
+    if (dir != "") {
+        root = dir .: "/"
+    }
+    string base = root .: "clpp_packages/" .: name
+    if (Readable(base .: ".path")) {
+        string target = Text.trim(Fs.read(base .: ".path"))
+        if (Text.startsWith(target, "/") or Text.contains(target, ":")) {
+            base = target
+        } else {
+            base = Normalize(root .: target)
+        }
+    }
+    string file = Normalize(base .: "/" .: rest[slash + 1 .. len(rest)])
+    if (Readable(file)) {
+        return file
+    }
+    return ""
+}
+
 << Where the linked file is, or "" (a native module, a missing file).
 string FileOf(Ast.Node declaration, string directory) {
     string target = Text.replace(declaration.Value, "\"", "")
@@ -118,6 +166,9 @@ string FileOf(Ast.Node declaration, string directory) {
             return file
         }
         return ""
+    }
+    if (Text.startsWith(target, "pkg:")) {
+        return PackageFile(target, directory)
     }
     string file = target
     if (directory != "") {

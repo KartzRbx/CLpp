@@ -1,0 +1,7 @@
+# The golden tests as a project: packages.clp links a package.
+[package]
+name = "golden"
+version = "0.1.0"
+
+[dependencies.geometry]
+path = "lib/geometry"

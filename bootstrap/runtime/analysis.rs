@@ -970,6 +970,9 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                 let target_path = match &std_file {
                     Some(f) => clean_path(f),
                     None if native => PathBuf::from(target),
+                    None if crate::packages::is_package_link(target) => {
+                        crate::packages::resolve(target, &base_dir).unwrap_or_else(|_| clean_path(&base_dir.join(target)))
+                    }
                     None => clean_path(&base_dir.join(target)),
                 };
                 let alias_name = alias.clone().unwrap_or_else(|| {

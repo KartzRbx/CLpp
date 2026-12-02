@@ -1287,7 +1287,7 @@ fn toml_key(k: &str) -> String {
     k.trim_matches('"').to_string()
 }
 
-fn toml_parse(text: &str) -> Result<SVal, String> {
+pub(super) fn toml_parse(text: &str) -> Result<SVal, String> {
     let mut root: Vec<(SVal, SVal)> = Vec::new();
     let mut table: Vec<String> = Vec::new();
     for (n, raw) in text.lines().enumerate() {

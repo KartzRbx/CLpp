@@ -8,6 +8,7 @@
 //!   clpp-boot fmt [--check] <file>...  format files in place
 //!   clpp-boot repl                   type code and see the result (REPL)
 //!   clpp-boot debug                  debug adapter (DAP) over stdio, for editors
+//!   clpp-boot install                install the dependencies of clpp.toml
 //!   clpp-boot lsp                    language server over stdio
 //!   clpp-boot build <f> [-o out] [--run]  type check, compile, run on clpp-vm
 //!   clpp-boot bootstrap              the compiler compiles itself; stages must match
@@ -15,6 +16,7 @@
 
 mod analysis;
 mod dap;
+mod packages;
 mod repl;
 mod cycles;
 mod ast;
@@ -520,6 +522,24 @@ fn real_main() -> ExitCode {
         Some("lsp") => ExitCode::from(lsp::run() as u8),
         Some("repl") => ExitCode::from(repl::run() as u8),
         Some("debug") => ExitCode::from(dap::run() as u8),
+        Some("install") => {
+            let here = std::env::current_dir().unwrap_or_default();
+            match packages::install(&here) {
+                Ok(lines) => {
+                    for line in &lines {
+                        println!("installed {}", line);
+                    }
+                    if lines.is_empty() {
+                        println!("no dependencies in clpp.toml");
+                    }
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("error: {}", e);
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some("signatures") => {
             print!("{}", stdlib::signature_lines());
             ExitCode::SUCCESS

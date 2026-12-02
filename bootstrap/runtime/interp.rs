@@ -740,7 +740,14 @@ impl Interp {
                 }
                 Item::Link { path, alias, line, .. } => {
                     let std_file = if path.starts_with('@') { stdlib::std_file(path) } else { None };
-                    let target = std_file.clone().unwrap_or_else(|| base_dir.join(path));
+                    let target = if crate::packages::is_package_link(path) {
+                        match crate::packages::resolve(path, &base_dir) {
+                            Ok(file) => file,
+                            Err(message) => return fail(format!("{}:{}: {}", file, line, message)),
+                        }
+                    } else {
+                        std_file.clone().unwrap_or_else(|| base_dir.join(path))
+                    };
                     let linked = self.load_module(&target).map_err(|flow| match flow {
                         Flow::Error(mut e) => {
                             if e.location.is_none() {

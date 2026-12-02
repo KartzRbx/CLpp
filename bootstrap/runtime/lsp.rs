@@ -1449,7 +1449,14 @@ fn link_targets(path: &Path, text: &str) -> Vec<(usize, usize, usize, String)> {
         let (written, target) = if let Some(quoted) = rest.strip_prefix('"') {
             let Some(end) = quoted.find('"') else { continue };
             let relative = &quoted[..end];
-            let file = analysis::clean_path(&dir.join(relative));
+            let file = if crate::packages::is_package_link(relative) {
+                match crate::packages::resolve(relative, dir) {
+                    Ok(f) => f,
+                    Err(_) => continue,
+                }
+            } else {
+                analysis::clean_path(&dir.join(relative))
+            };
             if !file.is_file() {
                 continue;
             }
