@@ -135,6 +135,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <h4>Modules and Library</h4>
 <a href="modules.html">CL++ Modules</a>
 <a class="on" href="exporting_types.html">CL++ Exporting Types</a>
+<a href="packages.html">CL++ Packages</a>
 <a href="text.html">CL++ Text</a>
 <a href="time.html">CL++ Time</a>
 <a href="json.html">CL++ JSON</a>
@@ -186,7 +187,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Exporting Types</h1><div class="pager"><a href="modules.html">&#10094; Previous</a><span></span><a href="text.html">Next &#10095;</a></div><hr>
+<main><h1>Exporting Types</h1><div class="pager"><a href="modules.html">&#10094; Previous</a><span></span><a href="packages.html">Next &#10095;</a></div><hr>
 <p>A linked file shares only what it marks <code>export</code>: functions, defs, enums, aliases and constants. Everything else stays private to the file, which keeps helpers out of other files&#x27; way.</p>
 <div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="str">&quot;./shop.clp&quot;</span> <span class="decl">as</span> <span class="name">Shop</span>
 
@@ -203,7 +204,7 @@ help: add &#x27;export&#x27; before the declaration in the linked file</pre></di
 <h2>Ways a file can share</h2>
 <table class="ref"><tr><th>Write in the file</th><th>Use from the other file</th></tr><tr><td><code>export def Item { }</code></td><td><code>Shop.Item x = { ... }</code>, <code>Shop.Item { ... }</code></td></tr><tr><td><code>export abstract def Base { }</code></td><td><code>def Mine:Shop.Base { }</code></td></tr><tr><td><code>export enum class Kind { A, B }</code></td><td><code>Shop.Kind::A</code></td></tr><tr><td><code>export def Money = number</code></td><td><code>Shop.Money budget = 10</code></td></tr><tr><td><code>export def Named = { string Name }</code> (interface)</td><td><code>void Show(Shop.Named thing)</code></td></tr><tr><td><code>export number Total(...)</code></td><td><code>Shop.Total(...)</code></td></tr><tr><td><code>export const number TAX = 10</code></td><td><code>Shop.TAX</code></td></tr><tr><td><code>return { Version = 2, Hello = func ... }</code></td><td><code>Shop.Version</code>, <code>Shop.Hello()</code></td></tr><tr><td><code>return func (...) -&gt; T { }</code></td><td><code>Shop(...)</code></td></tr></table>
 <ul><li><strong>Good practice:</strong> export the types and functions other files need; keep helpers private. A small export list is easier to change later.</li><li>A def&#x27;s fields and methods do not need <code>export</code>: exporting the def shares all of it.</li><li>Links can form chains (a file linking a file): types travel through them, including inheritance from a def two links away.</li></ul>
-<hr><div class="pager"><a href="modules.html">&#10094; Previous</a><span></span><a href="text.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="modules.html">&#10094; Previous</a><span></span><a href="packages.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}}

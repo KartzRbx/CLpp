@@ -966,12 +966,50 @@ DEBUGGING = {"title": "Debugging", "menu": "CL++ Debugging", "blocks": [
     ]),
 ]}
 
+PACKAGES = {"title": "Packages", "menu": "CL++ Packages", "blocks": [
+    ("p", "A package is a folder of CL++ files that another project uses: from a git repository, or from a folder on your machine. The project lists them in `clpp.toml`, `clpp-boot install` fetches them, and `link \"pkg:name/file.clp\"` links a file of a package."),
+    ("h2", "clpp.toml"),
+    ("p", "Put it in the project's top folder. Each dependency is a table with `git` (and optionally `rev`, a tag, branch or commit) or `path`."),
+    ("syntax", '''[package]
+name = "game"
+version = "0.1.0"
+
+[dependencies.utils]
+git = "https://github.com/someone/clpp-utils.git"
+rev = "v1.2.0"
+
+[dependencies.shared]
+path = "../shared"'''),
+    ("h2", "Install"),
+    ("syntax", '''> clpp-boot install
+installed utils: https://github.com/someone/clpp-utils.git at 3f9c2a1b7d04
+installed shared: ../shared (folder)'''),
+    ("list", [
+        "A git dependency is cloned into `clpp_packages/utils/` and checked out at `rev`. Running install again fetches and checks out again.",
+        "A path dependency is not copied: `clpp_packages/shared.path` records the folder, so changes there are seen at once.",
+        "`clpp.lock` records what each dependency resolved to (the commit of a git dependency).",
+        "Add `clpp_packages/` to `.gitignore`: anyone can recreate it with `clpp-boot install`.",
+    ]),
+    ("h2", "Using a package"),
+    ("syntax", '''link "pkg:utils/text.clp" as TextUtils
+link "pkg:shared/geometry.clp" as Geo
+
+post(TextUtils.Shout("hello"))
+Geo.Rect r = Geo.Rect { W = 3.0, H = 4.0 }'''),
+    ("p", "`pkg:name/file.clp` is found from any file of the project: CL++ looks for the nearest `clpp.toml` above the linking file. Everything else works as with any link: `export` decides what the file shares (see Exporting Types), and the interpreter, the compiler, the checker and the editor all follow the same rule."),
+    ("list", [
+        "**Not installed:** running or checking gives `package 'utils' is not installed: add it to clpp.toml and run clpp-boot install`.",
+        "**Versions:** use `rev` with a tag to stay on a known version; without `rev` you get the repository's default branch.",
+        "Packages need `git` on the PATH for git dependencies.",
+    ]),
+]}
+
 CONCEPT_INSERTS = [
     ("Methods", [VISIBILITY, OPERATORS, VALUE_DEFS, VECTORS, COLLECTIONS, ITERATORS]),
     ("Enums", [ENUM_DATA]),
     ("Inheritance", [ABSTRACT_FINAL]),
     ("Exceptions", [TYPED_ERRORS, DEFER]),
-    ("Modules", [EXPORTING]),
+    ("Modules", [EXPORTING, PACKAGES]),
     ("Type Conversion", [NUMBER_RULES]),
     ("Table Functions", [COLLECTION_RULES]),
     ("Benchmarks", [PRACTICES, PERFORMANCE]),

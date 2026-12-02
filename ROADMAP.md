@@ -91,7 +91,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | `clpp-boot lsp` | done |
 | Benchmarks (`benchmarks/run.py`) | done |
 | Project build (`clpp build` over a folder), incremental cache | planned |
-| Package manager (`clpp.toml`, lockfile, git dependencies) | planned |
+| Package manager (`clpp.toml`, lockfile, git dependencies) | done (`clpp-boot install`: git with `rev` and path dependencies, `clpp.lock`, `link "pkg:name/file.clp"` in the interpreter, compiler, checkers and editor) |
 | Test framework: `assert`, per-function discovery, failure diffs | done (`assert`, `assertEqual` with expected/got and the first differing line; `clpp-boot test` runs each `Test...` function on its own, filter by name) |
 | Doc generator from `<<{ }>>` | planned |
 | Debugger (Debug Adapter Protocol), profiler | debugger done (`clpp-boot debug`: breakpoints, step over/into/out, call stack, locals/globals, hover values); profiler planned |
@@ -186,6 +186,6 @@ syntax was kept in each case:
 5. **Editor:** done (find references, rename, signature help, inlay hints,
    quick fixes).
 6. **Project build:** (`assert` and per-function tests done) `clpp build`
-   over a folder, then the package manager.
+   over a folder (the package manager is done).
 7. `defer`, iterators, tagged unions, the REPL and the debugger (DAP) done.
 8. Concurrency, FFI, macros/comptime, LLVM.
