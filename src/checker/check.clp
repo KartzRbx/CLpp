@@ -9,7 +9,10 @@
     Rules ported so far:
     - jumps.clp: break / continue outside a loop, jumps out of a defer
     - structure.clp: inheriting from a final def, match patterns with fields
-    - names.clp: names that are not defined
+    - names.clp: names that are not defined, globals used before their line
+    - typing.clp: declared types, assignments, returns and conditions
+    - typenames.clp: types that do not exist
+    - linked.clp reads the linked files, so their defs and functions have types
 ]>>
 
 link @clpp.fs as Fs
@@ -18,6 +21,9 @@ link "../parser/parser.clp" as Parsing
 link "./jumps.clp" as Jumps
 link "./structure.clp" as Structure
 link "./names.clp" as Names
+link "./typing.clp" as Typing
+link "./typenames.clp" as TypeNames
+link "./linked.clp" as Linked
 
 array<string> arguments = args()
 guard (len(arguments) == 1) else {
@@ -27,6 +33,7 @@ guard (len(arguments) == 1) else {
 string source = Fs.read(arguments[0])
 auto tokens = Lexing.Lex(source)
 auto module = Parsing.Parse(source, tokens)
+auto linked = Linked.Load(module, arguments[0])
 for (string line in Jumps.Check(module, tokens)) {
     post(line)
 }
@@ -34,5 +41,11 @@ for (string line in Structure.Check(module, tokens)) {
     post(line)
 }
 for (string line in Names.Check(module, tokens)) {
+    post(line)
+}
+for (string line in Typing.Check(module, tokens, linked)) {
+    post(line)
+}
+for (string line in TypeNames.Check(module, tokens, linked)) {
     post(line)
 }

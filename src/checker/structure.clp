@@ -5,6 +5,8 @@
       ("Coin is final, so FakeCoin cannot inherit from it")
     - match patterns that name enum fields: only names or _ inside
       `Shape::Circle(...)`, and such a pattern alone in its case
+    - a function with a return type that can reach its end without a
+      `return` ("Half can reach its end without returning a number")
 
     Messages and lines are the Rust checker's (bootstrap/runtime/analysis.rs
     and types.rs), so `clpp-boot selfcheck` can compare them.
@@ -12,6 +14,7 @@
 
 link "../ast/ast.clp" as Ast
 link "../lexer/token.clp" as TokenModule
+link @clpp.text as Text
 
 def StructureChecker {
     array<TokenModule.Token> Tokens
@@ -63,6 +66,108 @@ def StructureChecker {
     }
 }
 
+<< `report(...)`: the code after it never runs.
+bool Reports(Ast.Node statement) {
+    if (statement.Kind != Ast.NodeKind::ExpressionStatement or len(statement.Children) == 0) {
+        return false
+    }
+    Ast.Node call = statement.Children[0]
+    return call.Kind == Ast.NodeKind::CallExpression
+        and call.Children[0].Kind == Ast.NodeKind::IdentifierExpression
+        and call.Children[0].Name == "report"
+}
+
+<< A `break` that leaves this loop (not one of an inner loop).
+bool Breaks(Ast.Node node) {
+    match (node.Kind) {
+        Ast.NodeKind::BreakStatement => return true
+        Ast.NodeKind::WhileStatement, Ast.NodeKind::DoWhileStatement, Ast.NodeKind::ForInStatement => return false
+        Ast.NodeKind::FunctionDeclaration, Ast.NodeKind::LambdaExpression => return false
+        _ => {
+            for (Ast.Node child in node.Children) {
+                if (Breaks(child)) {
+                    return true
+                }
+            }
+            return false
+        }
+    }
+    return false
+}
+
+<< Every way through the statement ends in return or report (the Rust
+<< checker's `returns`).
+bool Returns(Ast.Node statement) {
+    match (statement.Kind) {
+        Ast.NodeKind::ReturnStatement => return true
+        Ast.NodeKind::ExpressionStatement => return Reports(statement)
+        Ast.NodeKind::Block => return AlwaysReturns(statement.Children)
+        Ast.NodeKind::IfStatement => {
+            return len(statement.Children) > 2 and Returns(statement.Children[1]) and Returns(statement.Children[2])
+        }
+        Ast.NodeKind::TryStatement => {
+            for (Ast.Node part in statement.Children) {
+                Ast.Node body = part
+                if (part.Kind == Ast.NodeKind::CatchClause) {
+                    body = part.Children[len(part.Children) - 1]
+                }
+                if (not Returns(body)) {
+                    return false
+                }
+            }
+            return true
+        }
+        Ast.NodeKind::MatchStatement => {
+            bool wildcard = false
+            number i = 1
+            while (i < len(statement.Children)) {
+                Ast.Node arm = statement.Children[i]
+                number p = 0
+                while (p < len(arm.Children) - 1) {
+                    if (arm.Children[p].Kind == Ast.NodeKind::IdentifierExpression and arm.Children[p].Value == "wildcard") {
+                        wildcard = true
+                    }
+                    p += 1
+                }
+                if (not Returns(arm.Children[len(arm.Children) - 1])) {
+                    return false
+                }
+                i += 1
+            }
+            return wildcard
+        }
+        Ast.NodeKind::WhileStatement => {
+            Ast.Node condition = statement.Children[0]
+            bool forever = condition.Kind == Ast.NodeKind::LiteralExpression and condition.Value == "true"
+            return forever and not Breaks(statement.Children[1])
+        }
+        _ => return false
+    }
+    return false
+}
+
+bool AlwaysReturns(array<Ast.Node> statements) {
+    for (Ast.Node statement in statements) {
+        if (Returns(statement)) {
+            return true
+        }
+    }
+    return false
+}
+
+<< `number Half(number x) { if (x > 0) { return x / 2 } }`.
+void CheckEnd(StructureChecker checker, Ast.Node function) {
+    string type = function.TypeName
+    << Types with `<>` are written differently by the Rust checker: not compared.
+    if (type == "void" or type == "auto" or type == "" or Text.contains(type, "<")) {
+        return
+    }
+    Ast.Node body = function.Children[len(function.Children) - 1]
+    if (body.Kind == Ast.NodeKind::Block and not AlwaysReturns(body.Children)) {
+        checker.Error(function, function.Name .: " can reach its end without returning a " .: type)
+    }
+}
+
 << Errors as "<line>: <message>".
 export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens) {
     StructureChecker checker = StructureChecker { Tokens = tokens, Errors = {} }
@@ -78,6 +183,16 @@ export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens) {
             checker.Error(declaration, declaration.Value .: " is final, so " .: declaration.Name .: " cannot inherit from it")
         }
         checker.Walk(declaration)
+        if (declaration.Kind == Ast.NodeKind::FunctionDeclaration) {
+            CheckEnd(checker, declaration)
+        }
+        if (declaration.Kind == Ast.NodeKind::DefDeclaration) {
+            for (Ast.Node member in declaration.Children) {
+                if (member.Kind == Ast.NodeKind::FunctionDeclaration) {
+                    CheckEnd(checker, member)
+                }
+            }
+        }
     }
     return checker.Errors
 }

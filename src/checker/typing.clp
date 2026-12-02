@@ -1,0 +1,1580 @@
+<<[ Checker rules ported from the Rust checker (bootstrap/runtime/types.rs)
+    that need the types of values:
+
+    - 'x': expected T, got U, assignment: ..., return value: ..., and a void
+      function returning a value
+    - if / while / do-while / guard / '?' needs a bool, 'not' and and/or
+    - operators: comparing, joining text with +, numbers, `operator` methods
+    - calls: argument count and types (functions of this file, methods,
+      built-ins), calling a global that is not a function
+    - defs of this file: fields in `Type { ... }`, members that do not exist,
+      `!private` members, abstract defs created, value def fields changed,
+      field defaults
+    - enums of this file: variant fields when created and matched, match
+      cases of another type, cases a match does not cover
+    - arrays and dictionaries: elements of `{ ... }`, pushed values, keys,
+      indexes, for-in (what can be looped over, the loop variable's type,
+      defs with Items())
+    - func: functions and lambdas as values
+    - generic defs: `Box<number>` gives T = number to fields and methods
+    - type aliases of this file: `def Handler = func` is func
+    - linked files (linked.clp): their defs and exported functions, used as
+      `Alias.Def` and `Alias.Function(...)`; a name declared in two files
+      is "?"
+
+    Types are worked out only where they are certain: literals, variables
+    declared with number, float, string, bool or a def of this file (or
+    `auto` from one of those), calls to functions and methods of this file,
+    fields, len(), comparisons, and/or/not, `.:` and arithmetic. Anything
+    else is "?" and never gives an error, so the rules never report what the
+    Rust checker does not. Defs that are generic or inherit from another
+    file are "?" too.
+]>>
+
+link "../ast/ast.clp" as Ast
+link "../lexer/token.clp" as TokenModule
+link "./linked.clp" as Linked
+link @clpp.text as Text
+
+const string UNKNOWN = "?"
+
+<< Characters of a name, for replacing type parameters.
+const string WORD_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
+
+bool IsScalar(string type) {
+    return type == "number" or type == "float" or type == "string" or type == "bool"
+}
+
+<< A def of this file: what the checker knows about it.
+def DefModel {
+    string Name
+    << `def Box<T, U>`: T and U.
+    array<string> TypeParams
+    string Base
+    bool IsAbstract
+    bool IsValue
+    << Own members: name, "field" or "method", field type or method return
+    << type as written, parameter types as written, private.
+    array<string> Names
+    array<string> Kinds
+    array<string> Written
+    array<array<string>> Params
+    array<bool> Private
+}
+
+<< An enum of this file: its variants and their fields.
+def EnumModel {
+    string Name
+    array<string> Variants
+    array<array<string>> FieldNames
+    array<array<string>> FieldTypes
+}
+
+<< A member found in a def or one of its bases.
+def Found {
+    number Model
+    number Member
+}
+
+def TypingChecker {
+    array<TokenModule.Token> Tokens
+    array<string> Errors
+    << Innermost last: names and their types, scope by scope.
+    array<array<string>> ScopeNames
+    array<array<string>> ScopeTypes
+    array<string> GlobalNames
+    array<string> GlobalTypes
+    << Functions of this file, their return types and parameter types.
+    array<string> Functions
+    array<string> Returns
+    array<array<string>> Params
+    array<DefModel> Models
+    array<string> ModelNames
+    << "" for a def of this file, else the alias of the file that declares it.
+    array<string> ModelModules
+    << Every link alias of this file.
+    array<string> LinkAliases
+    << `def Handler = func`: alias names and the types they stand for.
+    array<string> AliasNames
+    array<string> AliasTargets
+    number AliasDepth
+    array<EnumModel> Enums
+    array<string> EnumNames
+    << Checking a match pattern: `Shape::Circle` alone is allowed there.
+    bool InPattern
+    << Return type of the function being checked: "" outside a function,
+    << "?" when it is not checked (a lambda without `->`, a generic type).
+    string ReturnType
+    << The def whose method is being checked, or "".
+    string ThisDef
+
+    << The same error twice on one line counts once, as in the Rust checker.
+    void Error(Ast.Node node, string message) {
+        string entry = @Tokens[node.StartToken].Line .: ": " .: message
+        if (find(@Errors, entry) < 0) {
+            push(@Errors, entry)
+        }
+    }
+
+    << ------------------------------------------------------------ defs
+
+    << The def a type names (`Hero`, or `Units.Hero` from a linked file);
+    << -1 when there is none, or when two files declare that name.
+    number Model(string written) {
+        string type = @BaseOf(written)
+        string name = type
+        string module = ""
+        number dot = Text.indexOf(type, ".")
+        if (dot >= 0) {
+            module = type[0 .. dot]
+            name = type[dot + 1 .. len(type)]
+        }
+        number found = -1
+        number i = 0
+        while (i < len(@ModelNames)) {
+            if (@ModelNames[i] == name) {
+                if (found >= 0) {
+                    return -1
+                }
+                found = i
+            }
+            i += 1
+        }
+        if (found >= 0 and module != "" and @ModelModules[found] != module) {
+            return -1
+        }
+        return found
+    }
+
+    << Its bases all known (none generic), without a loop.
+    bool Complete(string type) {
+        number m = @Model(type)
+        number steps = 0
+        while (steps < 32) {
+            if (m < 0) {
+                return false
+            }
+            if (@Models[m].Base == "") {
+                return true
+            }
+            if (Text.contains(@Models[m].Base, "<")) {
+                return false
+            }
+            m = @Model(@Models[m].Base)
+            steps += 1
+        }
+        return false
+    }
+
+    << `Box<number>` -> Box.
+    string BaseOf(string type) {
+        number open = Text.indexOf(type, "<")
+        if (open < 0) {
+            return type
+        }
+        return type[0 .. open]
+    }
+
+    << `Pair<number, Box<string>>` -> number, Box<string>.
+    array<string> ArgsOf(string type) {
+        array<string> args = {}
+        number open = Text.indexOf(type, "<")
+        if (open < 0 or not Text.endsWith(type, ">")) {
+            return args
+        }
+        string inner = type[open + 1 .. len(type) - 1]
+        while (true) {
+            number comma = @TopComma(inner)
+            if (comma < 0) {
+                push(args, Text.trim(inner))
+                return args
+            }
+            push(args, Text.trim(inner[0 .. comma]))
+            inner = inner[comma + 1 .. len(inner)]
+        }
+        return args
+    }
+
+    << A member's written type with the receiver's type arguments put in
+    << for the def's type parameters, then made a type.
+    string Resolve(string written, string receiver, number owner) {
+        array<string> params = @Models[owner].TypeParams
+        if (len(params) == 0) {
+            return @TypeFromName(written)
+        }
+        array<string> args = @ArgsOf(receiver)
+        if (len(args) != len(params)) {
+            return UNKNOWN
+        }
+        << Replace whole names only: T in `array<T>`, not in `Tag`.
+        string out = ""
+        string word = ""
+        number i = 0
+        while (i <= len(written)) {
+            string c = ""
+            if (i < len(written)) {
+                c = written[i .. i + 1]
+            }
+            bool letter = c != "" and Text.contains(WORD_CHARS, c)
+            if (letter) {
+                word = word .: c
+            } else {
+                number p = find(params, word)
+                if (p >= 0) {
+                    out = out .: args[p]
+                } else {
+                    out = out .: word
+                }
+                word = ""
+                out = out .: c
+            }
+            i += 1
+        }
+        return @TypeFromName(out)
+    }
+
+    << number, float, string, bool, a def or enum of this file, or an array
+    << of one of those; else "?".
+    string TypeFromName(string written) {
+        if (IsScalar(written)) {
+            return written
+        }
+        number alias = find(@AliasNames, written)
+        if (alias >= 0 and @AliasDepth < 16) {
+            @AliasDepth += 1
+            string target = @TypeFromName(@AliasTargets[alias])
+            @AliasDepth -= 1
+            return target
+        }
+        if (@Model(written) >= 0 and @Complete(written)) {
+            << Messages name a def without its file: `Vec2`, not `Vec.Vec2`.
+            DefModel model = @Models[@Model(written)]
+            array<string> args = @ArgsOf(written)
+            if (len(model.TypeParams) == 0) {
+                if (len(args) > 0) {
+                    return UNKNOWN
+                }
+                return model.Name
+            }
+            << `Box<number>`: every type argument must be known.
+            if (len(args) != len(model.TypeParams)) {
+                return UNKNOWN
+            }
+            array<string> known = {}
+            for (string arg in args) {
+                string resolved = @TypeFromName(arg)
+                if (resolved == UNKNOWN) {
+                    return UNKNOWN
+                }
+                push(known, resolved)
+            }
+            return model.Name .: "<" .: Text.join(known, ", ") .: ">"
+        }
+        if (find(@EnumNames, written) >= 0) {
+            return written
+        }
+        if (written == "func") {
+            return "func"
+        }
+        if (Text.startsWith(written, "array<") and Text.endsWith(written, ">")) {
+            string inner = @TypeFromName(written[6 .. len(written) - 1])
+            if (inner != UNKNOWN) {
+                return "array<" .: inner .: ">"
+            }
+        }
+        if (Text.startsWith(written, "dictionary<") and Text.endsWith(written, ">")) {
+            string inner = written[11 .. len(written) - 1]
+            number comma = @TopComma(inner)
+            if (comma >= 0) {
+                string key = @TypeFromName(Text.trim(inner[0 .. comma]))
+                string value = @TypeFromName(Text.trim(inner[comma + 1 .. len(inner)]))
+                if (key != UNKNOWN and value != UNKNOWN) {
+                    << Written as the Rust checker shows it: `dictionary<K, V>`.
+                    return "dictionary<" .: key .: ", " .: value .: ">"
+                }
+            }
+        }
+        return UNKNOWN
+    }
+
+    << The first comma not inside `< >`, or -1.
+    number TopComma(string text) {
+        number depth = 0
+        number i = 0
+        while (i < len(text)) {
+            string c = text[i .. i + 1]
+            if (c == "<") {
+                depth += 1
+            } else if (c == ">") {
+                depth -= 1
+            } else if (c == "," and depth == 0) {
+                return i
+            }
+            i += 1
+        }
+        return -1
+    }
+
+    << `dictionary<string, number>` -> string (Key) or number (Value); "".
+    string DictionaryPart(string type, bool key) {
+        if (not Text.startsWith(type, "dictionary<")) {
+            return ""
+        }
+        string inner = type[11 .. len(type) - 1]
+        number comma = @TopComma(inner)
+        if (comma < 0) {
+            return ""
+        }
+        if (key) {
+            return Text.trim(inner[0 .. comma])
+        }
+        return Text.trim(inner[comma + 1 .. len(inner)])
+    }
+
+    << Text, arrays and dictionaries are collections for len/find/remove.
+    bool IsCollection(string type) {
+        return @Element(type) != "" or @DictionaryPart(type, true) != ""
+    }
+
+    << Not usable as a condition: numbers, text, null, functions.
+    bool NotCondition(string type) {
+        return (IsScalar(type) and type != "bool") or type == "null" or type == "func"
+    }
+
+    bool IsEnum(string type) {
+        return find(@EnumNames, type) >= 0
+    }
+
+    << `array<number>` -> number; "" when the type is not an array.
+    string Element(string type) {
+        if (Text.startsWith(type, "array<") and Text.endsWith(type, ">")) {
+            return type[6 .. len(type) - 1]
+        }
+        return ""
+    }
+
+    bool IsDef(string type) {
+        return @Model(type) >= 0
+    }
+
+    bool IsSubclass(string child, string parent) {
+        number target = @Model(parent)
+        if (target < 0) {
+            return false
+        }
+        number m = @Model(child)
+        number steps = 0
+        while (steps < 32) {
+            if (m < 0 or @Models[m].Base == "") {
+                return false
+            }
+            m = @Model(@Models[m].Base)
+            if (m == target) {
+                return true
+            }
+            steps += 1
+        }
+        return false
+    }
+
+    << The Rust checker's `assignable` (no subclasses).
+    bool Assignable(string target, string actual) {
+        if (target == UNKNOWN or actual == UNKNOWN or target == actual) {
+            return true
+        }
+        if (target == "float" and actual == "number") {
+            return true
+        }
+        if (actual == "null") {
+            return not (target == "number" or target == "float" or target == "bool")
+        }
+        << `Box { }` carries no type arguments: it fits any Box<...>.
+        if (@BaseOf(target) == @BaseOf(actual) and (len(@ArgsOf(target)) == 0 or len(@ArgsOf(actual)) == 0)) {
+            return true
+        }
+        return false
+    }
+
+    << What `mismatch` accepts: assignable, or a def that inherits from it.
+    bool Fits(string target, string actual) {
+        return @Assignable(target, actual) or @IsSubclass(actual, target)
+    }
+
+    << A member of the def or of one of its bases (Model -1 when none).
+    Found Find(string type, string member) {
+        number m = @Model(type)
+        number steps = 0
+        while (steps < 32) {
+            if (m < 0) {
+                return Found { Model = -1, Member = -1 }
+            }
+            number i = find(@Models[m].Names, member)
+            if (i >= 0) {
+                return Found { Model = m, Member = i }
+            }
+            if (@Models[m].Base == "") {
+                return Found { Model = -1, Member = -1 }
+            }
+            m = @Model(@Models[m].Base)
+            steps += 1
+        }
+        return Found { Model = -1, Member = -1 }
+    }
+
+    << Private members are seen only by methods of their def and its heirs.
+    bool CanSee(Found found) {
+        DefModel owner = @Models[found.Model]
+        if (not owner.Private[found.Member]) {
+            return true
+        }
+        return @ThisDef != "" and (@ThisDef == owner.Name or @IsSubclass(@ThisDef, owner.Name))
+    }
+
+    << `value.Member` where value has a def type: the member's type, or "?"
+    << after an error. `quiet` checks nothing (used for operators).
+    string Member(Ast.Node node, string type, string member, bool fromThis) {
+        Found found = @Find(type, member)
+        if (found.Model < 0) {
+            if (not fromThis) {
+                @Error(node, type .: " has no member '" .: member .: "'")
+            }
+            return UNKNOWN
+        }
+        DefModel owner = @Models[found.Model]
+        if (not @CanSee(found)) {
+            @Error(node, owner.Kinds[found.Member] .: " '" .: member .: "' is private in " .: owner.Name)
+            return UNKNOWN
+        }
+        if (owner.Kinds[found.Member] == "field") {
+            return @Resolve(owner.Written[found.Member], type, found.Model)
+        }
+        return UNKNOWN
+    }
+
+    << `Type { Field = value }`: each value against its field.
+    void Construct(Ast.Node node, string type, array<Ast.Node> fields, number from) {
+        number i = from
+        while (i < len(fields)) {
+            Ast.Node field = fields[i]
+            string name = field.Name
+            Ast.Node value = field
+            if (field.Kind == Ast.NodeKind::FieldInitializer) {
+                value = field.Children[0]
+            } else {
+                << A `{ Name = value }` entry: key, then value.
+                name = field.Children[0].Name
+                value = field.Children[1]
+            }
+            string actual = @TypeOf(value)
+            Found found = @Find(type, name)
+            if (found.Model < 0 or @Models[found.Model].Kinds[found.Member] != "field") {
+                @Error(node, "def " .: type .: " has no field '" .: name .: "'")
+            } else {
+                DefModel owner = @Models[found.Model]
+                if (not @CanSee(found)) {
+                    @Error(node, "field '" .: name .: "' is private in " .: owner.Name)
+                }
+                string target = @Resolve(owner.Written[found.Member], type, found.Model)
+                if (not @Fits(target, actual)) {
+                    @Error(value, "field '" .: name .: "': expected " .: target .: ", got " .: actual)
+                }
+            }
+            i += 1
+        }
+    }
+
+    << `{ Name = 1 }` written where a def is expected.
+    bool FieldLiteral(Ast.Node node) {
+        if (node.Kind != Ast.NodeKind::DictionaryLiteral or len(node.Children) == 0) {
+            return false
+        }
+        for (Ast.Node entry in node.Children) {
+            if (len(entry.Children) < 2 or entry.Children[0].Kind != Ast.NodeKind::IdentifierExpression or entry.Children[0].Value != "bare") {
+                return false
+            }
+        }
+        return true
+    }
+
+    << `p.X = 1` / `p.X++` where p is a value def.
+    void ValueWrite(Ast.Node node, Ast.Node target) {
+        if (target.Kind != Ast.NodeKind::MemberExpression or target.Name == "[]") {
+            return
+        }
+        Ast.Node base = target.Children[0]
+        string type = UNKNOWN
+        if (base.Kind == Ast.NodeKind::ThisExpression) {
+            type = @ThisDef
+        } else {
+            type = @Known(base)
+        }
+        number m = @Model(type)
+        if (m >= 0 and @Models[m].IsValue) {
+            @Error(node, type .: " is a value def: field '" .: target.Name .: "' cannot change")
+        }
+    }
+
+    << ------------------------------------------------------------ operators
+
+    << Operators on two values, as the Rust checker's `binary`.
+    string Binary(Ast.Node node, string left, string right) {
+        string op = node.Name
+        << `a + b` on a def: its `operator +` decides.
+        string method = ""
+        bool swap = op == ">" or op == "<="
+        match (op) {
+            "+" => method = "__add"
+            "-" => method = "__sub"
+            "*" => method = "__mul"
+            "/" => method = "__div"
+            "%" => method = "__mod"
+            "==", "!=" => method = "__eq"
+            "<", ">", "<=", ">=" => method = "__lt"
+            _ => {}
+        }
+        if (method != "") {
+            string receiver = left
+            string argument = right
+            if (swap) {
+                receiver = right
+                argument = left
+            }
+            bool equality = op == "==" or op == "!="
+            if (@IsDef(receiver) and not (equality and (argument == "null" or argument == UNKNOWN))) {
+                if (not @Complete(receiver)) {
+                    return UNKNOWN
+                }
+                Found found = @Find(receiver, method)
+                if (found.Model >= 0) {
+                    DefModel owner = @Models[found.Model]
+                    array<string> params = owner.Params[found.Member]
+                    if (len(params) > 0) {
+                        string param = @Resolve(params[0], receiver, found.Model)
+                        if (not @Fits(param, argument)) {
+                            @Error(node, "operator " .: op .: " of " .: receiver .: " takes " .: param .: ", got " .: argument)
+                        }
+                    }
+                    if (equality or op == "<" or op == ">" or op == "<=" or op == ">=") {
+                        return "bool"
+                    }
+                    return @Resolve(owner.Written[found.Member], receiver, found.Model)
+                }
+                if (not equality) {
+                    @Error(node, receiver .: " has no operator " .: op)
+                    return UNKNOWN
+                }
+            } else if (@IsDef(receiver) or @IsDef(argument)) {
+                if (not @Complete(receiver) and @IsDef(receiver)) {
+                    return UNKNOWN
+                }
+            }
+        }
+        << A def that is not complete: nothing certain.
+        if ((@IsDef(left) and not @Complete(left)) or (@IsDef(right) and not @Complete(right))) {
+            return UNKNOWN
+        }
+        bool known = left != UNKNOWN and right != UNKNOWN
+        bool numbers = (left == "number" or left == "float") and (right == "number" or right == "float")
+        match (op) {
+            ".:" => return "string"
+            ".." => return "range"
+            "==", "!=" => {
+                bool plain = left != UNKNOWN and left != "null" and right != UNKNOWN and right != "null"
+                if (plain and not @Assignable(left, right) and not @Assignable(right, left)) {
+                    string outcome = "false"
+                    if (op == "!=") {
+                        outcome = "true"
+                    }
+                    @Error(node, "comparing " .: left .: " with " .: right .: " is always " .: outcome)
+                }
+                return "bool"
+            }
+            "and", "or" => {
+                for (string side in { left, right }) {
+                    if (@NotCondition(side)) {
+                        @Error(node, "'" .: op .: "' needs bool values (or optionals), got " .: side)
+                    }
+                }
+                return "bool"
+            }
+            "<", "<=", ">", ">=" => {
+                bool ok = numbers or (left == "string" and right == "string")
+                if (known and not ok) {
+                    @Error(node, "cannot compare " .: left .: " with " .: right)
+                }
+                return "bool"
+            }
+            "+", "-", "*", "/", "%" => {
+                if (known and (left == "string" or right == "string") and op == "+") {
+                    @Error(node, "'+' does not join text, use '.:'")
+                    return "string"
+                }
+                if (known and not numbers) {
+                    @Error(node, "'" .: op .: "' needs numbers, got " .: left .: " and " .: right)
+                    return UNKNOWN
+                }
+                if (numbers and (left == "float" or right == "float")) {
+                    return "float"
+                }
+                if (left == "number" and right == "number") {
+                    return "number"
+                }
+                return UNKNOWN
+            }
+            _ => return UNKNOWN
+        }
+        return UNKNOWN
+    }
+
+    << ------------------------------------------------------------ scopes
+
+    void Open() {
+        push(@ScopeNames, array<string>())
+        push(@ScopeTypes, array<string>())
+    }
+
+    void Close() {
+        pop(@ScopeNames)
+        pop(@ScopeTypes)
+    }
+
+    void Declare(string name, string type) {
+        if (name != "" and len(@ScopeNames) > 0) {
+            push(@ScopeNames[len(@ScopeNames) - 1], name)
+            push(@ScopeTypes[len(@ScopeTypes) - 1], type)
+        }
+    }
+
+    string LocalType(string name) {
+        number depth = len(@ScopeNames) - 1
+        while (depth >= 0) {
+            number i = len(@ScopeNames[depth]) - 1
+            while (i >= 0) {
+                if (@ScopeNames[depth][i] == name) {
+                    return @ScopeTypes[depth][i]
+                }
+                i -= 1
+            }
+            depth -= 1
+        }
+        return UNKNOWN
+    }
+
+    bool IsLocal(string name) {
+        for (array<string> scope in @ScopeNames) {
+            if (find(scope, name) >= 0) {
+                return true
+            }
+        }
+        return false
+    }
+
+    string NameType(string name) {
+        if (@IsLocal(name)) {
+            return @LocalType(name)
+        }
+        number g = find(@GlobalNames, name)
+        if (g >= 0) {
+            return @GlobalTypes[g]
+        }
+        return UNKNOWN
+    }
+
+    << A value used as a condition: bool, or anything that may be absent
+    << (objects too). Numbers, text and null are not.
+    void Condition(Ast.Node node, string what) {
+        string type = @TypeOf(node)
+        if (@NotCondition(type)) {
+            @Error(node, what .: " needs a bool, got " .: type)
+        }
+    }
+
+    string Literal(Ast.Node node) {
+        string text = node.Value
+        if (text == "true" or text == "false") {
+            return "bool"
+        }
+        if (text == "null") {
+            return "null"
+        }
+        if (Text.startsWith(text, "\"")) {
+            return "string"
+        }
+        if (text == "") {
+            return UNKNOWN
+        }
+        if (Text.startsWith(text, "0x") or Text.startsWith(text, "0b") or Text.startsWith(text, "0X") or Text.startsWith(text, "0B")) {
+            return "number"
+        }
+        if (Text.contains(text, ".") or Text.contains(text, "e") or Text.contains(text, "E")) {
+            return "float"
+        }
+        return "number"
+    }
+
+    << The type of `value.Name`'s value part, where value may be `@this`.
+    string BaseType(Ast.Node base) {
+        if (base.Kind == Ast.NodeKind::ThisExpression) {
+            return @ThisDef
+        }
+        return @TypeOf(base)
+    }
+
+    << ------------------------------------------------------------ values
+
+    << The value's type; checks what is inside it on the way.
+    string TypeOf(Ast.Node node) {
+        match (node.Kind) {
+            Ast.NodeKind::LiteralExpression => return @Literal(node)
+            Ast.NodeKind::IdentifierExpression => {
+                if (node.Value == "bare" or node.Value == "wildcard") {
+                    return UNKNOWN
+                }
+                << A function of this file used as a value.
+                if (not @IsLocal(node.Name) and find(@GlobalNames, node.Name) < 0 and find(@Functions, node.Name) >= 0) {
+                    return "func"
+                }
+                return @NameType(node.Name)
+            }
+            Ast.NodeKind::ThisExpression => {
+                if (@ThisDef != "" and @Complete(@ThisDef)) {
+                    return @ThisDef
+                }
+                return UNKNOWN
+            }
+            Ast.NodeKind::UnaryExpression => {
+                if (node.TypeName == "postfix") {
+                    @ValueWrite(node, node.Children[0])
+                }
+                string inner = @TypeOf(node.Children[0])
+                if (node.Name == "not" or node.Name == "!") {
+                    if (@NotCondition(inner)) {
+                        @Error(node, "'not' needs a bool (or an optional), got " .: inner)
+                    }
+                    return "bool"
+                }
+                if (node.Name == "-" and node.TypeName != "postfix" and @IsDef(inner)) {
+                    if (not @Complete(inner)) {
+                        return UNKNOWN
+                    }
+                    Found found = @Find(inner, "__neg")
+                    if (found.Model < 0) {
+                        @Error(node, inner .: " has no operator - (negation)")
+                        return UNKNOWN
+                    }
+                    return @TypeFromName(@Models[found.Model].Written[found.Member])
+                }
+                if (inner == "number" or inner == "float") {
+                    return inner
+                }
+                return UNKNOWN
+            }
+            Ast.NodeKind::BinaryExpression => {
+                string left = @TypeOf(node.Children[0])
+                string right = @TypeOf(node.Children[1])
+                return @Binary(node, left, right)
+            }
+            Ast.NodeKind::Assignment => {
+                Ast.Node target = node.Children[0]
+                @ValueWrite(node, target)
+                string targetType = @TypeOf(target)
+                string valueType = @TypeOf(node.Children[1])
+                bool named = target.Kind == Ast.NodeKind::IdentifierExpression or target.Kind == Ast.NodeKind::MemberExpression
+                if (node.Name == "=" and named and not @Fits(targetType, valueType)) {
+                    @Error(node, "assignment: expected " .: targetType .: ", got " .: valueType)
+                }
+                return targetType
+            }
+            Ast.NodeKind::ConditionalExpression => {
+                @Condition(node.Children[0], "'?'")
+                string yes = @TypeOf(node.Children[1])
+                string no = @TypeOf(node.Children[2])
+                if (yes == no) {
+                    return yes
+                }
+                return UNKNOWN
+            }
+            Ast.NodeKind::CallExpression => return @Call(node)
+            Ast.NodeKind::TypedExpression => {
+                @TypeOf(node.Children[0])
+                return @TypeFromName(node.TypeName)
+            }
+            Ast.NodeKind::LambdaExpression => {
+                @Function(node, true)
+                return "func"
+            }
+            Ast.NodeKind::MemberExpression => {
+                Ast.Node base = node.Children[0]
+                if (node.Name == "[]") {
+                    << `items[i]`: an element; `text[i]`: text.
+                    string collection = @TypeOf(base)
+                    string key = @TypeOf(node.Children[1])
+                    if (collection == "string") {
+                        return "string"
+                    }
+                    string element = @Element(collection)
+                    if (element != "" and key == "range") {
+                        return collection
+                    }
+                    if (element != "") {
+                        if (key != UNKNOWN and key != "number") {
+                            @Error(node, "array index must be a number, got " .: key)
+                        }
+                        return element
+                    }
+                    string keyType = @DictionaryPart(collection, true)
+                    if (keyType != "") {
+                        if (not @Fits(keyType, key)) {
+                            @Error(node, "dictionary key: expected " .: keyType .: ", got " .: key)
+                        }
+                        return @DictionaryPart(collection, false)
+                    }
+                    if (IsScalar(collection) and collection != "string" or @IsDef(collection)) {
+                        @Error(node, "cannot index " .: collection .: ": only text, arrays and dictionaries have '[ ]'")
+                    }
+                    return UNKNOWN
+                }
+                string type = @BaseType(base)
+                if (@IsDef(type) and @Complete(type)) {
+                    return @Member(node, type, node.Name, base.Kind == Ast.NodeKind::ThisExpression)
+                }
+                return UNKNOWN
+            }
+            Ast.NodeKind::ScopeExpression => {
+                Ast.Node owner = node.Children[0]
+                if (owner.Kind != Ast.NodeKind::IdentifierExpression or not @IsEnum(owner.Name)) {
+                    return UNKNOWN
+                }
+                EnumModel e = @Enums[find(@EnumNames, owner.Name)]
+                number v = find(e.Variants, node.Name)
+                if (v >= 0 and len(e.FieldTypes[v]) > 0 and not @InPattern) {
+                    @Error(node, e.Name .: "::" .: node.Name .: " has fields: create it with " .: e.Name .: "::" .: node.Name .: "(...)")
+                }
+                return e.Name
+            }
+            Ast.NodeKind::ObjectConstruction => {
+                Ast.Node path = node.Children[0]
+                string type = UNKNOWN
+                if (path.Kind == Ast.NodeKind::IdentifierExpression and path.TypeName == "") {
+                    type = @TypeFromName(path.Name)
+                } else if (path.Kind == Ast.NodeKind::IdentifierExpression) {
+                    << `Box<number> { ... }`
+                    type = @TypeFromName(path.TypeName)
+                } else if (path.Kind == Ast.NodeKind::MemberExpression and path.Children[0].Kind == Ast.NodeKind::IdentifierExpression) {
+                    type = @TypeFromName(path.Children[0].Name .: "." .: path.Name)
+                }
+                if (not @IsDef(type)) {
+                    number i = 1
+                    while (i < len(node.Children)) {
+                        @TypeOf(node.Children[i])
+                        i += 1
+                    }
+                    return UNKNOWN
+                }
+                if (@Models[@Model(type)].IsAbstract) {
+                    @Error(node, @Models[@Model(type)].Name .: " is abstract: it is only a base, it cannot be created")
+                }
+                @Construct(node, type, node.Children, 1)
+                return type
+            }
+            _ => {
+                for (Ast.Node child in node.Children) {
+                    @TypeOf(child)
+                }
+                return UNKNOWN
+            }
+        }
+        return UNKNOWN
+    }
+
+    << Arguments against parameter types: "argument 1 of Name: ...".
+    void Arguments(Ast.Node node, string name, array<string> params, bool check) {
+        number count = len(node.Children) - 1
+        if (check and len(params) != count) {
+            @Error(node, name .: " expects " .: len(params) .: " argument(s), got " .: count)
+        }
+        number a = 1
+        while (a < len(node.Children)) {
+            string actual = @TypeOf(node.Children[a])
+            if (check and a - 1 < len(params)) {
+                string expected = @TypeFromName(params[a - 1])
+                if (not @Fits(expected, actual)) {
+                    @Error(node, "argument " .: a .: " of " .: name .: ": expected " .: expected .: ", got " .: actual)
+                }
+            }
+            a += 1
+        }
+    }
+
+    << Arguments of a method: its parameter types with the receiver's type
+    << arguments put in.
+    void MethodArguments(Ast.Node node, string name, array<string> params, string receiver, number owner) {
+        array<string> resolved = {}
+        for (string param in params) {
+            string type = @Resolve(param, receiver, owner)
+            << Resolve gives a type; Arguments reads written names, and every
+            << resolved type reads back as itself.
+            push(resolved, type)
+        }
+        @Arguments(node, name, resolved, true)
+    }
+
+    string Call(Ast.Node node) {
+        Ast.Node callee = node.Children[0]
+        << `value.Method(...)` on a def of this file.
+        if (callee.Kind == Ast.NodeKind::MemberExpression and callee.Name != "[]") {
+            Ast.Node base = callee.Children[0]
+            << `Units.Make(...)`: a function of a linked file.
+            if (base.Kind == Ast.NodeKind::IdentifierExpression and not @IsLocal(base.Name) and find(@LinkAliases, base.Name) >= 0) {
+                number linked = find(@Functions, base.Name .: "." .: callee.Name)
+                if (linked >= 0) {
+                    @Arguments(node, callee.Name, @Params[linked], true)
+                    return @Returns[linked]
+                }
+                @Arguments(node, "", {}, false)
+                return UNKNOWN
+            }
+            string type = @BaseType(base)
+            if (@IsDef(type) and @Complete(type)) {
+                Found found = @Find(type, callee.Name)
+                if (found.Model < 0) {
+                    if (base.Kind != Ast.NodeKind::ThisExpression) {
+                        @Error(callee, type .: " has no member '" .: callee.Name .: "'")
+                    }
+                    @Arguments(node, callee.Name, {}, false)
+                    return UNKNOWN
+                }
+                DefModel owner = @Models[found.Model]
+                if (not @CanSee(found)) {
+                    @Error(callee, owner.Kinds[found.Member] .: " '" .: callee.Name .: "' is private in " .: owner.Name)
+                    @Arguments(node, callee.Name, {}, false)
+                    return UNKNOWN
+                }
+                if (owner.Kinds[found.Member] == "method") {
+                    @MethodArguments(node, callee.Name, owner.Params[found.Member], type, found.Model)
+                    return @Resolve(owner.Written[found.Member], type, found.Model)
+                }
+                @Arguments(node, callee.Name, {}, false)
+                return UNKNOWN
+            }
+            @TypeOf(callee)
+            @Arguments(node, "", {}, false)
+            return UNKNOWN
+        }
+        if (callee.Kind == Ast.NodeKind::IdentifierExpression and not @IsLocal(callee.Name)) {
+            number f = find(@Functions, callee.Name)
+            if (f >= 0) {
+                @Arguments(node, callee.Name, @Params[f], true)
+                return @Returns[f]
+            }
+            << `score(3)` where score is a global number.
+            number g = find(@GlobalNames, callee.Name)
+            string globalType = UNKNOWN
+            if (g >= 0) {
+                globalType = @GlobalTypes[g]
+            }
+            if (IsScalar(globalType) or @IsCollection(globalType) or @IsDef(globalType)) {
+                @Error(node, "'" .: callee.Name .: "' has type " .: @GlobalTypes[g] .: ": it is not a function")
+                @Arguments(node, "", {}, false)
+                return UNKNOWN
+            }
+            @Arguments(node, "", {}, false)
+            @Builtin(node, callee.Name)
+            if (callee.Name == "len") {
+                return "number"
+            }
+            return UNKNOWN
+        }
+        if (callee.Kind == Ast.NodeKind::ScopeExpression) {
+            return @Variant(node)
+        }
+        @TypeOf(callee)
+        @Arguments(node, "", {}, false)
+        return UNKNOWN
+    }
+
+    << `Shape::Circle(2.0)`: one value per field, each of its field's type.
+    string Variant(Ast.Node node) {
+        Ast.Node callee = node.Children[0]
+        Ast.Node owner = callee.Children[0]
+        number count = len(node.Children) - 1
+        if (owner.Kind != Ast.NodeKind::IdentifierExpression or not @IsEnum(owner.Name)) {
+            @Arguments(node, "", {}, false)
+            return UNKNOWN
+        }
+        EnumModel e = @Enums[find(@EnumNames, owner.Name)]
+        number v = find(e.Variants, callee.Name)
+        if (v < 0) {
+            @Arguments(node, "", {}, false)
+            return UNKNOWN
+        }
+        string full = e.Name .: "::" .: callee.Name
+        array<string> types = e.FieldTypes[v]
+        if (len(types) != count) {
+            if (len(types) == 0) {
+                @Error(node, full .: " has no fields: write it without (...)")
+            } else {
+                @Error(node, full .: " takes " .: len(types) .: " field(s), got " .: count)
+            }
+        }
+        number a = 1
+        while (a < len(node.Children)) {
+            string actual = @TypeOf(node.Children[a])
+            if (a - 1 < len(types)) {
+                string target = @TypeFromName(types[a - 1])
+                if (not @Fits(target, actual)) {
+                    @Error(node.Children[a], "field '" .: e.FieldNames[v][a - 1] .: "' of " .: full .: ": expected " .: target .: ", got " .: actual)
+                }
+            }
+            a += 1
+        }
+        return e.Name
+    }
+
+    << The Rust checker's `check_builtin`: argument count, then what the
+    << first argument must be (only when its type is known).
+    void Builtin(Ast.Node node, string name) {
+        number least = 1
+        number most = 1
+        match (name) {
+            "post", "warn", "report", "len", "pop", "sort", "freeze", "unfreeze", "isfreeze" => {}
+            "push" => {
+                least = 2
+                most = 1000000
+            }
+            "insert" => {
+                least = 3
+                most = 3
+            }
+            "remove", "find", "assert", "assertEqual" => {
+                least = 2
+                most = 2
+            }
+            "args" => {
+                least = 0
+                most = 0
+            }
+            _ => return
+        }
+        number count = len(node.Children) - 1
+        if (count < least or count > most) {
+            string expected = "" .: least
+            if (least != most) {
+                expected = "at least " .: least
+            }
+            @Error(node, name .: " expects " .: expected .: " argument(s), got " .: count)
+            return
+        }
+        array<string> types = {}
+        number a = 1
+        while (a < len(node.Children)) {
+            push(types, @Known(node.Children[a]))
+            a += 1
+        }
+        if (len(types) == 0 or types[0] == UNKNOWN) {
+            return
+        }
+        string first = types[0]
+        << The known types here are scalars, null and defs: none is a collection.
+        string needs = ""
+        match (name) {
+            "report" => {
+                if (first != "string" and not @IsDef(first)) {
+                    needs = "text or an object of a def"
+                }
+            }
+            "len", "find" => {
+                if (first != "string" and not @IsCollection(first)) {
+                    needs = "text, an array or a dictionary"
+                }
+            }
+            "push", "pop", "insert", "sort" => {
+                if (@Element(first) == "") {
+                    needs = "an array"
+                }
+            }
+            "remove" => {
+                if (not @IsCollection(first)) {
+                    needs = "an array or a dictionary"
+                }
+            }
+            "freeze", "unfreeze", "isfreeze" => {
+                if (not @IsDef(first) and not @IsEnum(first) and not @IsCollection(first)) {
+                    needs = "an array, a dictionary or an object"
+                }
+            }
+            _ => {}
+        }
+        if (needs != "") {
+            @Error(node, name .: "() needs " .: needs .: ", got " .: first)
+            return
+        }
+        if (name == "push" and @Element(first) != "") {
+            number t = 1
+            while (t < len(types)) {
+                if (not @Fits(@Element(first), types[t])) {
+                    @Error(node, "pushed value: expected " .: @Element(first) .: ", got " .: types[t])
+                }
+                t += 1
+            }
+        }
+        if (name == "assert") {
+            if (first != "bool") {
+                @Error(node, "assert() needs a bool condition, got " .: first)
+            }
+            if (len(types) > 1 and types[1] != UNKNOWN and types[1] != "string") {
+                @Error(node, "assert() needs a text message, got " .: types[1])
+            }
+        }
+        if (name == "assertEqual" and len(types) > 1 and types[1] != UNKNOWN) {
+            if (not @Assignable(first, types[1]) and not @Assignable(types[1], first)) {
+                @Error(node, "assertEqual compares " .: first .: " with " .: types[1] .: ": they can never be equal")
+            }
+        }
+    }
+
+    << The type of a value already checked by TypeOf (no second report).
+    string Known(Ast.Node node) {
+        number before = len(@Errors)
+        string type = @TypeOf(node)
+        while (len(@Errors) > before) {
+            pop(@Errors)
+        }
+        return type
+    }
+
+    << ------------------------------------------------------------ statements
+
+    << A function, method or lambda: parameters, return type, body.
+    void Function(Ast.Node node, bool lambda) {
+        string saved = @ReturnType
+        if (lambda and (node.TypeName == "void" or node.TypeName == "")) {
+            << `func (...) { }` without `->`: not checked.
+            @ReturnType = UNKNOWN
+        } else if (node.TypeName == "void") {
+            @ReturnType = "void"
+        } else {
+            @ReturnType = @TypeFromName(node.TypeName)
+        }
+        @Open()
+        for (Ast.Node child in node.Children) {
+            if (child.Kind == Ast.NodeKind::Parameter) {
+                @Declare(child.Name, @TypeFromName(child.TypeName))
+            }
+        }
+        for (Ast.Node child in node.Children) {
+            if (child.Kind != Ast.NodeKind::Parameter) {
+                @Statement(child)
+            }
+        }
+        @Close()
+        @ReturnType = saved
+    }
+
+    void Block(Ast.Node node) {
+        @Open()
+        for (Ast.Node child in node.Children) {
+            @Statement(child)
+        }
+        @Close()
+    }
+
+    void Statement(Ast.Node node) {
+        match (node.Kind) {
+            Ast.NodeKind::Block => @Block(node)
+            Ast.NodeKind::VariableDeclaration => {
+                string declared = node.TypeName
+                bool inferred = node.IsAuto or declared == "auto" or declared == ""
+                string target = UNKNOWN
+                if (not inferred) {
+                    target = @TypeFromName(declared)
+                }
+                string actual = UNKNOWN
+                if (len(node.Children) > 0) {
+                    Ast.Node value = node.Children[0]
+                    if (@Element(target) != "" and value.Kind == Ast.NodeKind::ArrayLiteral) {
+                        << `array<number> xs = { 1, "two" }`: each element.
+                        for (Ast.Node item in value.Children) {
+                            string itemType = @TypeOf(item)
+                            if (not @Fits(@Element(target), itemType)) {
+                                @Error(item, "array element: expected " .: @Element(target) .: ", got " .: itemType)
+                            }
+                        }
+                        actual = target
+                    } else if (@IsDef(target) and @FieldLiteral(value)) {
+                        << `Player p = { Name = "Ada" }` creates a Player.
+                        if (@Models[@Model(target)].IsAbstract) {
+                            @Error(node, target .: " is abstract: it is only a base, it cannot be created")
+                        }
+                        @Construct(value, target, value.Children, 0)
+                        actual = target
+                    } else {
+                        actual = @TypeOf(value)
+                    }
+                }
+                if (inferred) {
+                    @Declare(node.Name, actual)
+                } else {
+                    if (len(node.Children) > 0 and not @Fits(target, actual)) {
+                        @Error(node, "'" .: node.Name .: "': expected " .: target .: ", got " .: actual)
+                    }
+                    @Declare(node.Name, target)
+                }
+            }
+            Ast.NodeKind::ReturnStatement => {
+                if (len(node.Children) == 0) {
+                    return
+                }
+                string actual = @TypeOf(node.Children[0])
+                if (@ReturnType == "void") {
+                    @Error(node, "a void function cannot return a value")
+                } else if (@ReturnType != "" and not @Fits(@ReturnType, actual)) {
+                    @Error(node, "return value: expected " .: @ReturnType .: ", got " .: actual)
+                }
+            }
+            Ast.NodeKind::IfStatement => {
+                @Condition(node.Children[0], "if")
+                number i = 1
+                while (i < len(node.Children)) {
+                    @Statement(node.Children[i])
+                    i += 1
+                }
+            }
+            Ast.NodeKind::WhileStatement => {
+                @Condition(node.Children[0], "while")
+                @Statement(node.Children[1])
+            }
+            Ast.NodeKind::DoWhileStatement => {
+                @Statement(node.Children[0])
+                @Condition(node.Children[1], "do-while")
+            }
+            Ast.NodeKind::GuardStatement => {
+                @Condition(node.Children[0], "guard")
+                @Statement(node.Children[1])
+            }
+            Ast.NodeKind::ForInStatement => {
+                Ast.Node variable = node.Children[0]
+                string element = @Looped(node.Children[1])
+                string declared = UNKNOWN
+                if (not variable.IsAuto and variable.TypeName != "auto") {
+                    declared = @TypeFromName(variable.TypeName)
+                    if (not @Fits(declared, element)) {
+                        @Error(node, "loop variable '" .: variable.Name .: "': expected " .: declared .: ", got " .: element)
+                    }
+                } else {
+                    declared = element
+                }
+                @Open()
+                @Declare(variable.Name, declared)
+                number i = 2
+                while (i < len(node.Children)) {
+                    @Statement(node.Children[i])
+                    i += 1
+                }
+                @Close()
+            }
+            Ast.NodeKind::TryStatement => {
+                for (Ast.Node child in node.Children) {
+                    @Statement(child)
+                }
+            }
+            Ast.NodeKind::CatchClause => {
+                @Open()
+                @Declare(node.Name, UNKNOWN)
+                for (Ast.Node child in node.Children) {
+                    @Statement(child)
+                }
+                @Close()
+            }
+            Ast.NodeKind::MatchStatement => {
+                string subject = @TypeOf(node.Children[0])
+                array<string> covered = {}
+                bool wildcard = false
+                number i = 1
+                while (i < len(node.Children)) {
+                    if (@Arm(node.Children[i], subject, covered)) {
+                        wildcard = true
+                    }
+                    i += 1
+                }
+                << Every variant of an enum, unless there is a `_` case.
+                if (not wildcard and @IsEnum(subject)) {
+                    EnumModel e = @Enums[find(@EnumNames, subject)]
+                    array<string> missing = {}
+                    for (string variant in e.Variants) {
+                        if (find(covered, variant) < 0) {
+                            push(missing, e.Name .: "::" .: variant)
+                        }
+                    }
+                    if (len(missing) > 0) {
+                        @Error(node, "match does not cover " .: Text.join(missing, ", "))
+                    }
+                }
+            }
+            Ast.NodeKind::DeferStatement => {
+                for (Ast.Node child in node.Children) {
+                    @Statement(child)
+                }
+            }
+            Ast.NodeKind::ExpressionStatement => {
+                for (Ast.Node child in node.Children) {
+                    @TypeOf(child)
+                }
+            }
+            Ast.NodeKind::FunctionDeclaration => @Function(node, false)
+            Ast.NodeKind::BreakStatement, Ast.NodeKind::ContinueStatement => {}
+            _ => {
+                @TypeOf(node)
+            }
+        }
+    }
+
+    << What a for-in loops over: the type of its items, or "?".
+    string Looped(Ast.Node iterable) {
+        string type = @TypeOf(iterable)
+        if (@IsDef(type) and @Complete(type)) {
+            << A def with `array<T> Items()` loops over what Items returns.
+            Found found = @Find(type, "Items")
+            bool method = found.Model >= 0 and @Models[found.Model].Kinds[found.Member] == "method" and len(@Models[found.Model].Params[found.Member]) == 0
+            if (not method) {
+                @Error(iterable, "cannot loop over " .: type)
+                return UNKNOWN
+            }
+            string returned = @Resolve(@Models[found.Model].Written[found.Member], type, found.Model)
+            if (returned == UNKNOWN) {
+                return UNKNOWN
+            }
+            if (@Element(returned) == "") {
+                @Error(iterable, "cannot loop over " .: type .: ": its Items() returns " .: returned .: ", not an array")
+                return UNKNOWN
+            }
+            return @Element(returned)
+        }
+        if (type == "string") {
+            return "string"
+        }
+        if (type == "range") {
+            return "number"
+        }
+        if (@Element(type) != "") {
+            return @Element(type)
+        }
+        if (@DictionaryPart(type, true) != "") {
+            return @DictionaryPart(type, true)
+        }
+        if (type != UNKNOWN and not @IsDef(type)) {
+            @Error(iterable, "cannot loop over " .: type)
+        }
+        return UNKNOWN
+    }
+
+    << One case of a match: its patterns against the value's type, the
+    << variants it covers, and `Shape::Circle(r)` declaring r with the
+    << field's type. True when the case is `_`.
+    bool Arm(Ast.Node arm, string subject, array<string> covered) {
+        @Open()
+        bool wildcard = false
+        number last = len(arm.Children) - 1
+        number p = 0
+        while (p < last) {
+            Ast.Node pattern = arm.Children[p]
+            if (pattern.Kind == Ast.NodeKind::IdentifierExpression and pattern.Value == "wildcard") {
+                wildcard = true
+            } else if (pattern.Kind == Ast.NodeKind::CallExpression and pattern.Children[0].Kind == Ast.NodeKind::ScopeExpression) {
+                Ast.Node scope = pattern.Children[0]
+                @InPattern = true
+                string caseType = @TypeOf(scope)
+                @InPattern = false
+                @CaseFits(pattern, caseType, subject)
+                push(covered, scope.Name)
+                array<string> types = {}
+                if (@IsEnum(caseType)) {
+                    EnumModel e = @Enums[find(@EnumNames, caseType)]
+                    number v = find(e.Variants, scope.Name)
+                    if (v >= 0) {
+                        types = e.FieldTypes[v]
+                        if (len(types) != len(pattern.Children) - 1) {
+                            @Error(pattern, e.Name .: "::" .: scope.Name .: " has " .: len(types) .: " field(s), the pattern names " .: (len(pattern.Children) - 1))
+                        }
+                    }
+                }
+                number a = 1
+                while (a < len(pattern.Children)) {
+                    string fieldType = UNKNOWN
+                    if (a - 1 < len(types)) {
+                        fieldType = @TypeFromName(types[a - 1])
+                    }
+                    @Declare(pattern.Children[a].Name, fieldType)
+                    a += 1
+                }
+            } else {
+                @InPattern = true
+                string caseType = @TypeOf(pattern)
+                @InPattern = false
+                @CaseFits(pattern, caseType, subject)
+                if (pattern.Kind == Ast.NodeKind::ScopeExpression) {
+                    push(covered, pattern.Name)
+                }
+            }
+            p += 1
+        }
+        if (last >= 0) {
+            @Statement(arm.Children[last])
+        }
+        @Close()
+        return wildcard
+    }
+
+    void CaseFits(Ast.Node pattern, string caseType, string subject) {
+        if (not @Assignable(subject, caseType) and not @Assignable(caseType, subject)) {
+            @Error(pattern, "match case is " .: caseType .: ", but the value is " .: subject)
+        }
+    }
+}
+
+<< What the checker needs to know about a def.
+DefModel ModelOf(Ast.Node declaration) {
+    DefModel model = DefModel {
+        Name = declaration.Name, TypeParams = {}, Base = declaration.Value, IsAbstract = declaration.IsAbstract, IsValue = declaration.IsValue,
+        Names = {}, Kinds = {}, Written = {}, Params = {}, Private = {}
+    }
+    << `def Pair<K, V: Bound>`: K and V.
+    for (string param in Text.split(declaration.TypeName, ",")) {
+        string name = Text.trim(param)
+        if (Text.indexOf(name, ":") >= 0) {
+            name = Text.trim(name[0 .. Text.indexOf(name, ":")])
+        }
+        if (name != "") {
+            push(model.TypeParams, name)
+        }
+    }
+    for (Ast.Node member in declaration.Children) {
+        push(model.Names, member.Name)
+        push(model.Written, member.TypeName)
+        push(model.Private, member.Value == "private")
+        array<string> params = {}
+        if (member.Kind == Ast.NodeKind::FunctionDeclaration) {
+            push(model.Kinds, "method")
+            for (Ast.Node child in member.Children) {
+                if (child.Kind == Ast.NodeKind::Parameter) {
+                    push(params, child.TypeName)
+                }
+            }
+        } else {
+            push(model.Kinds, "field")
+        }
+        push(model.Params, params)
+    }
+    return model
+}
+
+<< Errors as "<line>: <message>".
+export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens, array<Linked.LinkedModule> linked) {
+    TypingChecker checker = TypingChecker {
+        Tokens = tokens, Errors = {}, ScopeNames = {}, ScopeTypes = {},
+        GlobalNames = {}, GlobalTypes = {}, Functions = {}, Returns = {}, Params = {},
+        Models = {}, ModelNames = {}, ModelModules = {}, LinkAliases = {}, AliasNames = {}, AliasTargets = {}, AliasDepth = 0, Enums = {}, EnumNames = {}, InPattern = false, ReturnType = "", ThisDef = ""
+    }
+    << Defs and exported functions of the linked files.
+    for (Linked.LinkedModule other in linked) {
+        for (Ast.Node declaration in other.Module.Declarations) {
+            if (declaration.Kind == Ast.NodeKind::DefDeclaration) {
+                push(checker.Models, ModelOf(declaration))
+                push(checker.ModelNames, declaration.Name)
+                push(checker.ModelModules, other.Alias)
+            }
+        }
+    }
+    << Defs and enums first: types of functions and globals can name them.
+    for (Ast.Node declaration in module.Declarations) {
+        if (declaration.Kind == Ast.NodeKind::EnumDeclaration) {
+            EnumModel e = EnumModel { Name = declaration.Name, Variants = {}, FieldNames = {}, FieldTypes = {} }
+            for (Ast.Node member in declaration.Children) {
+                push(e.Variants, member.Name)
+                array<string> names = {}
+                array<string> types = {}
+                for (Ast.Node field in member.Children) {
+                    push(names, field.Name)
+                    push(types, field.TypeName)
+                }
+                push(e.FieldNames, names)
+                push(e.FieldTypes, types)
+            }
+            push(checker.Enums, e)
+            push(checker.EnumNames, declaration.Name)
+        }
+        if (declaration.Kind == Ast.NodeKind::DefDeclaration) {
+            push(checker.Models, ModelOf(declaration))
+            push(checker.ModelNames, declaration.Name)
+            push(checker.ModelModules, "")
+        }
+        if (declaration.Kind == Ast.NodeKind::LinkDeclaration) {
+            push(checker.LinkAliases, Linked.AliasOf(declaration))
+        }
+        << `def Handler = func`, `def Hero = Units.Player`: one type, nothing more.
+        if (declaration.Kind == Ast.NodeKind::TypeDeclaration and len(declaration.Children) == 1) {
+            Ast.Node target = declaration.Children[0]
+            if (target.Kind == Ast.NodeKind::TypeReference and len(target.Children) == 0) {
+                push(checker.AliasNames, declaration.Name)
+                push(checker.AliasTargets, target.TypeName)
+            }
+        }
+    }
+    for (Linked.LinkedModule other in linked) {
+        for (Ast.Node declaration in other.Module.Declarations) {
+            if (declaration.Kind == Ast.NodeKind::FunctionDeclaration and declaration.IsExported) {
+                push(checker.Functions, other.Alias .: "." .: declaration.Name)
+                push(checker.Returns, checker.TypeFromName(declaration.TypeName))
+                array<string> types = {}
+                for (Ast.Node child in declaration.Children) {
+                    if (child.Kind == Ast.NodeKind::Parameter) {
+                        push(types, child.TypeName)
+                    }
+                }
+                push(checker.Params, types)
+            }
+        }
+    }
+    for (Ast.Node declaration in module.Declarations) {
+        if (declaration.Kind == Ast.NodeKind::FunctionDeclaration) {
+            push(checker.Functions, declaration.Name)
+            push(checker.Returns, checker.TypeFromName(declaration.TypeName))
+            array<string> types = {}
+            for (Ast.Node child in declaration.Children) {
+                if (child.Kind == Ast.NodeKind::Parameter) {
+                    push(types, child.TypeName)
+                }
+            }
+            push(checker.Params, types)
+        }
+        if (declaration.Kind == Ast.NodeKind::VariableDeclaration) {
+            push(checker.GlobalNames, declaration.Name)
+            << `auto` globals are not worked out here.
+            push(checker.GlobalTypes, checker.TypeFromName(declaration.TypeName))
+        }
+    }
+    for (Ast.Node declaration in module.Declarations) {
+        match (declaration.Kind) {
+            Ast.NodeKind::FunctionDeclaration => checker.Function(declaration, false)
+            Ast.NodeKind::DefDeclaration => {
+                checker.ThisDef = declaration.Name
+                for (Ast.Node member in declaration.Children) {
+                    if (member.Kind == Ast.NodeKind::FunctionDeclaration) {
+                        checker.Function(member, false)
+                    } else if (len(member.Children) > 0) {
+                        << `number Health = "full"`: the default against the field type.
+                        string target = checker.TypeFromName(member.TypeName)
+                        string actual = checker.TypeOf(member.Children[0])
+                        if (not checker.Fits(target, actual)) {
+                            checker.Error(member, "default of field '" .: member.Name .: "': expected " .: target .: ", got " .: actual)
+                        }
+                    }
+                }
+                checker.ThisDef = ""
+            }
+            Ast.NodeKind::LinkDeclaration, Ast.NodeKind::TypeDeclaration, Ast.NodeKind::EnumDeclaration => {}
+            _ => checker.Statement(declaration)
+        }
+    }
+    return checker.Errors
+}

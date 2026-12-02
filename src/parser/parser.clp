@@ -10,6 +10,8 @@ export def Parser {
     string Source;
     array<TokenModule.Token> Tokens;
     number Current;
+    << `template<typename T>` just read: "T", given to the next function.
+    string Template;
 
     bool IsAtEnd() {
         return @Tokens[@Current].Kind == TokenModule.TokenKind::EndOfFile;
@@ -934,6 +936,9 @@ export def Parser {
             @Current
         )
         function.IsExported = isExported
+        << The function's template parameters, "T,U" (the checker reads them).
+        function.Value = @Template
+        @Template = ""
         if (not @CheckKind(TokenModule.TokenKind::RightParen)) {
             while (true) {
                 number parameterStart = @Current
@@ -968,7 +973,7 @@ export def Parser {
         bool isExported = @MatchText("export");
         << template<typename T> T First(array<T> values): parameters matter to the checker only.
         if (@MatchText("template")) {
-            @ParseTypeParameters()
+            @Template = @ParseTypeParameters()
         }
         number startToken = @Current;
 
@@ -2240,6 +2245,7 @@ export def Parser {
 
 export Ast.Module Parse(string source, array<TokenModule.Token> tokens) {
     Parser parser = Parser {
+        Template = "",
         Source = source,
         Tokens = tokens,
         Current = 0

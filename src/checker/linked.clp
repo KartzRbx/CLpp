@@ -1,0 +1,126 @@
+<<[ The files a module links, read and parsed for the checker: their defs
+    and functions give types to `Alias.Name`.
+
+    `link "./units.clp"` is found next to the checked file, `link @clpp.vec`
+    in the std folder (CLPP_STD, which clpp-boot sets). Native modules
+    (@clpp.math, @clpp.text...) have no CL++ source, so they are not loaded.
+]>>
+
+link @clpp.fs as Fs
+link @clpp.env as Env
+link @clpp.text as Text
+link "../ast/ast.clp" as Ast
+link "../lexer/token.clp" as TokenModule
+link "../lexer/lexer.clp" as Lexing
+link "../parser/parser.clp" as Parsing
+
+export def LinkedModule {
+    string Alias
+    Ast.Module Module
+    array<TokenModule.Token> Tokens
+}
+
+<< The name a link gets: its alias, or `Math` for @clpp.math, `units` for
+<< "./units.clp".
+export string AliasOf(Ast.Node declaration) {
+    if (declaration.Name != "") {
+        return declaration.Name
+    }
+    string target = Text.replace(declaration.Value, "\"", "")
+    if (Text.startsWith(target, "@clpp.")) {
+        string short = target[6 .. len(target)]
+        return Text.upper(short[0 .. 1]) .: short[1 .. len(short)]
+    }
+    string stem = target
+    if (Text.lastIndexOf(stem, "/") >= 0) {
+        stem = stem[Text.lastIndexOf(stem, "/") + 1 .. len(stem)]
+    }
+    if (Text.endsWith(stem, ".clp")) {
+        stem = stem[0 .. len(stem) - 4]
+    }
+    return stem
+}
+
+<< `a/b/../c` -> `a/c`, `./x` -> `x` (Fs refuses `..`).
+string Normalize(string path) {
+    array<string> parts = {}
+    for (string part in Text.split(path, "/")) {
+        if (part == "..") {
+            if (len(parts) > 0 and parts[len(parts) - 1] != "..") {
+                pop(parts)
+            } else {
+                push(parts, part)
+            }
+        } else if (part != "." and part != "") {
+            push(parts, part)
+        }
+    }
+    string joined = Text.join(parts, "/")
+    if (Text.startsWith(path, "/")) {
+        joined = "/" .: joined
+    }
+    return joined
+}
+
+<< Whether a file can be read (a path Fs refuses counts as missing).
+bool Readable(string file) {
+    try {
+        return Fs.exists(file)
+    } catch (error) {
+        return false
+    }
+    return false
+}
+
+<< Where the linked file is, or "" (a native module, a missing file).
+string FileOf(Ast.Node declaration, string directory) {
+    string target = Text.replace(declaration.Value, "\"", "")
+    if (Text.startsWith(target, "@clpp.")) {
+        string std = Text.replace(Env.get("CLPP_STD"), "\\", "/")
+        if (std == "") {
+            return ""
+        }
+        string file = std .: "/" .: target[6 .. len(target)] .: ".clp"
+        if (Readable(file)) {
+            return file
+        }
+        return ""
+    }
+    string file = target
+    if (directory != "") {
+        file = directory .: "/" .: target
+    }
+    file = Normalize(file)
+    if (Readable(file)) {
+        return file
+    }
+    return ""
+}
+
+<< The modules `module` links, as far as they can be read and parsed.
+export array<LinkedModule> Load(Ast.Module module, string path) {
+    string clean = Text.replace(path, "\\", "/")
+    string directory = ""
+    if (Text.lastIndexOf(clean, "/") >= 0) {
+        directory = clean[0 .. Text.lastIndexOf(clean, "/")]
+    }
+    array<LinkedModule> loaded = {}
+    for (Ast.Node declaration in module.Declarations) {
+        if (declaration.Kind != Ast.NodeKind::LinkDeclaration) {
+            continue
+        }
+        string file = FileOf(declaration, directory)
+        if (file == "") {
+            continue
+        }
+        try {
+            string source = Fs.read(file)
+            array<TokenModule.Token> tokens = Lexing.Lex(source)
+            Ast.Module parsed = Parsing.Parse(source, tokens)
+            push(loaded, LinkedModule { Alias = AliasOf(declaration), Module = parsed, Tokens = tokens })
+        } catch (error) {
+            << A file that does not parse gives no types.
+        }
+    }
+    return loaded
+}
