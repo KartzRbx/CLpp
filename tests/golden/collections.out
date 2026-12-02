@@ -1,0 +1,33 @@
+true
+true
+false
+2
+true false
+tag fire
+tag ice
+3 in the union
+both: ice
+only here: fire
+true false
+1
+true
+{3, 1, 2}
+ana is first, 3 waiting
+ana
+{"bia", "caio"}
+90 pops, sum 4005, next 90
+caught: Queue.Pop: the queue is empty
+{"delete", "type b", "type a"}
+delete, then type b
+2
+true false false
+apple costs 2
+fig costs 7
+pear costs 3
+{2, 7, 3}
+apple .. pear
+0
+true false 2
+{10, 30, 50, 90}
+caught: SortedMap.Get: no key kiwi
+cave: 2 kinds

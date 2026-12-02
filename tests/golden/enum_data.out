@@ -1,0 +1,17 @@
+Shape::Circle(2.0) has area 12.0
+Shape::Rect(3.0, 4.0) has area 12.0
+Shape::Point has area 0.0
+a rect 9.0 tall
+some circle
+something else
+true
+false
+true
+true
+picked 3 gem
+moved inside 10.0
+quit
+ok 5
+failed: division by zero (400)
+rect 1.5 by 2.0
+302.0

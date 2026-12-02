@@ -110,10 +110,12 @@ pub const BUILTINS: &[(&str, &str, &str)] = &[
     ("freeze", "T freeze(T value)", "Makes an array, dictionary or object read-only and returns it. Changing it afterwards is an error."),
     ("unfreeze", "T unfreeze(T value)", "Makes a frozen array, dictionary or object writable again and returns it."),
     ("isfreeze", "bool isfreeze(any value)", "Whether an array, dictionary or object is frozen."),
+    ("assert", "void assert(bool condition, string message)", "Raises an error with the message when the condition is false. For tests (see clpp-boot test)."),
+    ("assertEqual", "void assertEqual(T actual, T expected)", "Raises an error showing the expected and the actual value when they differ. Arrays and dictionaries compare by contents."),
 ];
 
 pub const KEYWORDS: &[&str] = &[
-    "if", "else", "while", "do", "for", "in", "guard", "try", "catch", "break", "continue", "return",
+    "if", "else", "while", "do", "for", "in", "guard", "try", "catch", "break", "continue", "return", "defer",
     "link", "as", "export", "def", "enum", "class", "const", "auto", "true", "false", "null", "and",
     "or", "not", "shl", "shr", "typeof", "public", "private", "number", "float", "string", "bool",
     "void", "array", "dictionary",
@@ -314,7 +316,7 @@ pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
         inherit_docs(linked, &linked_snapshot);
     }
 
-    let mut checker = Checker { a: &analysis, index: &index, diags: Vec::new(), scopes: Vec::new(), def: None, loops: 0, program: None, generics: Vec::new(), params: Vec::new(), top_line: None };
+    let mut checker = Checker { a: &analysis, index: &index, diags: Vec::new(), scopes: Vec::new(), def: None, loops: 0, in_defer: false, program: None, generics: Vec::new(), params: Vec::new(), top_line: None };
     checker.check_program(&program);
     let diags = checker.diags;
     let (type_diags, inferred) = {
@@ -962,10 +964,18 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
     for item in &program.items {
         match item {
             Item::Link { path: target, alias, line, pos } => {
-                let native = target.starts_with('@');
-                let target_path = if native { PathBuf::from(target) } else { clean_path(&base_dir.join(target)) };
+                // `@clpp.vec` and other std modules written in CL++ are files.
+                let std_file = if target.starts_with('@') { crate::stdlib::std_file(target) } else { None };
+                let native = target.starts_with('@') && std_file.is_none();
+                let target_path = match &std_file {
+                    Some(f) => clean_path(f),
+                    None if native => PathBuf::from(target),
+                    None => clean_path(&base_dir.join(target)),
+                };
                 let alias_name = alias.clone().unwrap_or_else(|| {
-                    if native {
+                    if let Some(a) = crate::stdlib::std_alias(target).filter(|_| std_file.is_some()) {
+                        a.to_string()
+                    } else if native {
                         crate::stdlib::module_alias(target).map(|(_, a)| a.to_string()).unwrap_or_else(|| "Std".to_string())
                     } else {
                         target_path.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string()
@@ -985,7 +995,15 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                 sym.params = decl.type_params.clone();
                 let generic = if decl.type_params.is_empty() { String::new() } else { format!("<{}>", decl.type_params.join(", ")) };
                 let base = decl.base.as_ref().map(|b| format!(":{}", b.render())).unwrap_or_default();
-                let abstract_word = if decl.is_abstract { "abstract " } else if decl.is_final { "final " } else { "" };
+                let abstract_word = if decl.is_abstract {
+                    "abstract "
+                } else if decl.is_final {
+                    "final "
+                } else if decl.is_value {
+                    "value "
+                } else {
+                    ""
+                };
                 let mut lines = vec![format!("{}def {}{}{} {{", abstract_word, decl.name, generic, base)];
                 for f in &decl.fields {
                     match &f.default {
@@ -1028,7 +1046,21 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                     None,
                 );
                 for v in &decl.variants {
-                    sym.children.push(leaf(v.pos, &v.name, SymKind::Variant, format!("{}::{}", decl.name, v.name), true, None));
+                    // `Circle(float r)`: arity and field types for the checker.
+                    let fields: Vec<String> = v.fields.iter().map(|f| format!("{} {}", f.ty.render(), f.name)).collect();
+                    let signature = if fields.is_empty() {
+                        format!("{}::{}", decl.name, v.name)
+                    } else {
+                        format!("{}::{}({})", decl.name, v.name, fields.join(", "))
+                    };
+                    let mut variant = leaf(v.pos, &v.name, SymKind::Variant, signature, true, None);
+                    if !v.fields.is_empty() {
+                        variant.arity = Some(v.fields.len());
+                        for f in &v.fields {
+                            variant.children.push(leaf(f.pos, &f.name, SymKind::Field, format!("{} {}", f.ty.render(), f.name), true, Some(f.ty.render())));
+                        }
+                    }
+                    sym.children.push(variant);
                 }
                 symbols.push(sym);
             }
@@ -1140,6 +1172,9 @@ struct Checker<'a> {
     def: Option<&'a Sym>,
     /// Loops around the statement being checked (for `break`/`continue`).
     loops: usize,
+    /// Inside the body of a `defer`: return, and break/continue of an outer
+    /// loop, cannot leave it.
+    in_defer: bool,
     program: Option<&'a Program>,
     /// Type parameters in scope: `def Box<T>`, `template<typename T>`.
     generics: Vec<String>,
@@ -1466,10 +1501,36 @@ impl<'a> Checker<'a> {
             StmtKind::Match(subject, arms) => {
                 self.expr(subject);
                 for arm in arms {
+                    // `Shape::Circle(r) =>`: r is a name the case declares.
+                    let mut bound = HashMap::new();
                     for p in arm.patterns.iter().flatten() {
-                        self.expr(p);
+                        match crate::ast::variant_pattern(p) {
+                            Some((_, _, names)) => {
+                                if let ExprKind::Call(callee, _) = &p.kind {
+                                    self.expr(callee);
+                                }
+                                for n in names {
+                                    match &n.kind {
+                                        ExprKind::Ident(name) => {
+                                            if name != "_" {
+                                                bound.insert(name.clone(), None);
+                                            }
+                                        }
+                                        _ => self.error_help(
+                                            n.line,
+                                            "",
+                                            "a match pattern takes names for the fields: write a name or _".into(),
+                                            Some("for example: Shape::Circle(radius) => ...".into()),
+                                        ),
+                                    }
+                                }
+                            }
+                            None => self.expr(p),
+                        }
                     }
+                    self.scopes.push(bound);
                     self.block(&arm.body);
+                    self.scopes.pop();
                 }
             }
             StmtKind::Guard(c, b) => {
@@ -1498,6 +1559,33 @@ impl<'a> Checker<'a> {
                     self.block(&c.body);
                     self.scopes.pop();
                 }
+            }
+            StmtKind::Defer(b) => {
+                let saved_loops = std::mem::take(&mut self.loops);
+                let saved_defer = std::mem::replace(&mut self.in_defer, true);
+                self.block(b);
+                self.loops = saved_loops;
+                self.in_defer = saved_defer;
+            }
+            StmtKind::Return(value) if self.in_defer => {
+                if let Some(e) = value {
+                    self.expr(e);
+                }
+                self.error_help(
+                    s.line,
+                    "return",
+                    "'return' cannot leave a defer".into(),
+                    Some("a defer runs while its block is ending; it cannot return or jump out (put the return before it)".into()),
+                );
+            }
+            StmtKind::Break | StmtKind::Continue if self.loops == 0 && self.in_defer => {
+                let word = if matches!(s.kind, StmtKind::Break) { "break" } else { "continue" };
+                self.error_help(
+                    s.line,
+                    word,
+                    format!("'{}' cannot leave a defer", word),
+                    Some("a defer runs while its block is ending; only a loop inside the defer can use break/continue".into()),
+                );
             }
             StmtKind::Return(Some(e)) => self.expr(e),
             StmtKind::Break | StmtKind::Continue if self.loops == 0 => {
@@ -1791,9 +1879,7 @@ impl<'a> Checker<'a> {
                 {
                     let msg = format!("'{}' is not defined", name);
                     let names = self.visible_names();
-                    let standard = ["@clpp.math", "@clpp.text", "@clpp.table", "@clpp.fs", "@clpp.time", "@clpp.json"]
-                        .into_iter()
-                        .find(|l| crate::stdlib::module_alias(l).map(|(_, a)| a == name.as_str()).unwrap_or(false));
+                    let standard = crate::stdlib::all_links().into_iter().find(|(_, a)| *a == name.as_str()).map(|(l, _)| l);
                     let habit = match name.as_str() {
                         "print" | "println" | "printf" | "puts" | "echo" | "console" => Some("CL++ prints with post(value)".to_string()),
                         "len" | "size" | "length" | "count" => None,
@@ -1957,12 +2043,14 @@ impl<'a> Checker<'a> {
                 }
                 self.scopes.push(scope);
                 let saved_loops = std::mem::take(&mut self.loops);
+                let saved_defer = std::mem::replace(&mut self.in_defer, false);
                 let saved_top = self.top_line.take();
                 let saved_params = std::mem::replace(&mut self.params, decl.params.clone());
                 self.block(&decl.body);
                 self.top_line = saved_top;
                 self.params = saved_params;
                 self.loops = saved_loops;
+                self.in_defer = saved_defer;
                 self.scopes.pop();
             }
             ExprKind::Typed(ty, inner) => {
@@ -2101,9 +2189,24 @@ pub fn locals_at(program: &Program, index: &FileIndex, line: usize) -> Vec<Sym> 
                     out.push(make(name, SymKind::Local, *pos, ty.as_ref().map(TypeName::render), None));
                     walk(body, line, out, make);
                 }
-                StmtKind::Block(b) | StmtKind::While(_, b) | StmtKind::DoWhile(b, _) | StmtKind::Guard(_, b) => walk(b, line, out, make),
+                StmtKind::Block(b) | StmtKind::While(_, b) | StmtKind::DoWhile(b, _) | StmtKind::Guard(_, b) | StmtKind::Defer(b) => walk(b, line, out, make),
                 StmtKind::Match(_, arms) => {
-                    for arm in arms {
+                    for (k, arm) in arms.iter().enumerate() {
+                        // `Shape::Circle(r) =>`: r is a local of its own case only.
+                        let next_case = arms.get(k + 1).map(|a| a.line).unwrap_or(usize::MAX);
+                        if arm.line <= line && line < next_case {
+                            for p in arm.patterns.iter().flatten() {
+                                if let Some((_, _, names)) = crate::ast::variant_pattern(p) {
+                                    for n in names {
+                                        if let ExprKind::Ident(name) = &n.kind {
+                                            if name != "_" {
+                                                out.push(make(name, SymKind::Local, Pos { line: n.line, col: 0 }, None, None));
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         walk(&arm.body, line, out, make);
                     }
                 }
@@ -2315,6 +2418,7 @@ pub fn each_expr<'p>(program: &'p Program, f: &mut dyn FnMut(&'p Expr)) {
                 expr(iterable, f);
                 stmts(body, f);
             }
+            StmtKind::Defer(body) => stmts(body, f),
             StmtKind::Try { body, catches } => {
                 stmts(body, f);
                 for c in catches {

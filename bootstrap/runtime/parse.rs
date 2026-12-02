@@ -14,18 +14,20 @@ pub struct Parser<'a> {
     file: &'a str,
     /// `template<typename T>` read before the next function.
     template: Vec<String>,
+    /// The def being read was written `value def`.
+    next_is_value: bool,
 }
 
 type PResult<T> = Result<T, String>;
 
 const STATEMENT_WORDS: &[&str] = &[
     "if", "else", "while", "do", "for", "guard", "try", "catch", "break", "continue", "return",
-    "link", "export", "def", "enum", "const", "auto", "match", "func",
+    "link", "export", "def", "enum", "const", "auto", "match", "func", "defer",
 ];
 const OPERATOR_WORDS: &[&str] = &["and", "or", "not", "in", "shl", "shr", "as", "true", "false", "null"];
 
 pub fn parse(tokens: Vec<Token>, file: &str, default_name: &str) -> PResult<Program> {
-    let mut parser = Parser { toks: tokens, pos: 0, file, template: Vec::new() };
+    let mut parser = Parser { toks: tokens, pos: 0, file, template: Vec::new(), next_is_value: false };
     parser.program(default_name)
 }
 
@@ -219,6 +221,12 @@ impl<'a> Parser<'a> {
             self.pos += 2;
             return self.def_item(exported, is_abstract, !is_abstract);
         }
+        // `value def Vec2 { ... }`: immutable, compared by its fields.
+        if self.is_word("value") && self.at(self.pos + 1).text == "def" {
+            self.pos += 2;
+            self.next_is_value = true;
+            return self.def_item(exported, false, false);
+        }
         if (self.is_word("abstract") || self.is_word("final")) && matches!(self.at(self.pos + 1).text.as_str(), "abstract" | "final") {
             return self.error("a def cannot be both abstract (only a base) and final (never a base)");
         }
@@ -295,6 +303,9 @@ impl<'a> Parser<'a> {
         if exported {
             return self.error("expected a declaration after 'export'");
         }
+        if self.is_word("defer") {
+            return self.error("'defer' runs when its block ends, so it belongs inside a function or a block { ... }, not at the top of a file");
+        }
         Ok(Item::Stmt(self.statement()?))
     }
 
@@ -356,6 +367,21 @@ impl<'a> Parser<'a> {
             }
             let line = self.tok().line;
             let ty = self.type_name()?;
+            // `Vec2 operator +(Vec2 other) { ... }`: a method named after the operator.
+            if self.is_word("operator") {
+                let member_pos = self.here();
+                self.pos += 1;
+                let symbol = self.tok().text.clone();
+                self.pos += 1;
+                let unary = self.is_sym("(") && self.is_sym_at(self.pos + 1, ")");
+                let Some(member) = operator_method(&symbol, unary) else {
+                    return self.error("operators that a def can define: + - * / % == < and unary -");
+                };
+                let mut decl = self.function_rest(member.to_string(), ty, line, member_pos)?;
+                Rc::get_mut(&mut decl).unwrap().visibility = visibility;
+                methods.push(decl);
+                continue;
+            }
             let (member, member_pos) = self.ident_at("field or method name")?;
             if self.is_sym("(") {
                 let mut decl = self.function_rest(member, ty, line, member_pos)?;
@@ -370,7 +396,7 @@ impl<'a> Parser<'a> {
         let end_line = self.tok().line;
         self.expect_sym("}")?;
         self.eat_sym(";");
-        Ok(Item::Def { decl: Rc::new(DefDecl { name, base, type_params, pos, end_line, fields, methods, is_abstract, is_final }), exported })
+        Ok(Item::Def { decl: Rc::new(DefDecl { name, base, type_params, pos, end_line, fields, methods, is_abstract, is_final, is_value: std::mem::take(&mut self.next_is_value) }), exported })
     }
 
     fn function_rest(&mut self, name: String, ret: TypeName, line: usize, pos: Pos) -> PResult<Rc<FnDecl>> {
@@ -693,6 +719,10 @@ impl<'a> Parser<'a> {
             }
             self.expect_sym("}")?;
             StmtKind::Match(subject, arms)
+        } else if self.eat_word("defer") {
+            // `defer { ... }` or `defer post("bye")`.
+            let body = if self.is_sym("{") { self.block()? } else { vec![self.statement()?] };
+            StmtKind::Defer(body)
         } else if self.eat_word("guard") {
             let cond = self.condition("guard")?;
             self.expect_word("else")?;
@@ -899,7 +929,7 @@ impl<'a> Parser<'a> {
                     return Err(format!("{}:{}:{}: empty ${{}} in template string", self.file, t.line, t.column));
                 }
                 let tokens = crate::lex::lex(&inner, self.file).map_err(|m| format!("{} (inside a template string on line {})", m, line))?;
-                let mut sub = Parser { toks: tokens, pos: 0, file: self.file, template: Vec::new() };
+                let mut sub = Parser { toks: tokens, pos: 0, file: self.file, template: Vec::new(), next_is_value: false };
                 let value = sub.expr(0)?;
                 if !sub.at_end() {
                     return Err(format!("{}:{}:{}: unexpected text inside ${{}} of a template string", self.file, t.line, t.column));
@@ -1282,4 +1312,39 @@ impl<'a> Parser<'a> {
         self.expect_sym("}")?;
         Ok(Expr { kind: ExprKind::ArrayLit(items), line })
     }
+}
+
+/// The method a def defines for an operator: `operator +` is `__add`.
+pub fn operator_method(symbol: &str, unary: bool) -> Option<&'static str> {
+    Some(match (symbol, unary) {
+        ("-", true) => "__neg",
+        ("+", false) => "__add",
+        ("-", false) => "__sub",
+        ("*", false) => "__mul",
+        ("/", false) => "__div",
+        ("%", false) => "__mod",
+        ("==", false) => "__eq",
+        ("<", false) => "__lt",
+        _ => return None,
+    })
+}
+
+/// How a binary operator is reached through a def's methods: the method,
+/// whether its arguments are swapped, and whether the result is negated.
+/// `a != b` is `not a.__eq(b)`, `a > b` is `b.__lt(a)`.
+pub fn operator_call(op: &str) -> Option<(&'static str, bool, bool)> {
+    Some(match op {
+        "+" => ("__add", false, false),
+        "-" => ("__sub", false, false),
+        "*" => ("__mul", false, false),
+        "/" => ("__div", false, false),
+        "%" => ("__mod", false, false),
+        "==" => ("__eq", false, false),
+        "!=" => ("__eq", false, true),
+        "<" => ("__lt", false, false),
+        ">" => ("__lt", true, false),
+        "<=" => ("__lt", true, true),
+        ">=" => ("__lt", false, true),
+        _ => return None,
+    })
 }

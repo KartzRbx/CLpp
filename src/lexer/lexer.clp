@@ -26,7 +26,7 @@ const array<string> NUMBER_SUFFIXES = array<string>(
 
 const array<string> KEYWORDS = array<string>(
     "and", "as", "auto", "bool", "break", "catch", "class", "const",
-    "continue", "def", "do", "else", "enum", "export", "false",
+    "continue", "def", "defer", "do", "else", "enum", "export", "false",
     "float", "for", "func", "guard", "if", "in", "link", "match", "not",
     "null", "number", "or", "post", "private", "public", "report", "return",
     "shl", "shr", "string", "template", "true", "try", "typename", "typeof",

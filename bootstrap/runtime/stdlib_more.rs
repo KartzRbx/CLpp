@@ -109,13 +109,12 @@ pub fn call(module: &str, member: &str, args: &[SVal], name: &str) -> Result<SVa
         ("sys", "newline") => SVal::Str(if cfg!(windows) { "\r\n" } else { "\n" }.into()),
         // ------------------------------------------------------------ io
         ("io", "write") => {
-            print!("{}", s(0)?);
+            super::write_out(&s(0)?, false);
             let _ = std::io::stdout().flush();
             SVal::Null
         }
         ("io", "writeError") => {
-            eprint!("{}", s(0)?);
-            let _ = std::io::stderr().flush();
+            super::write_out(&s(0)?, true);
             SVal::Null
         }
         ("io", "readLine") => SVal::Str(read_line()),
@@ -125,7 +124,7 @@ pub fn call(module: &str, member: &str, args: &[SVal], name: &str) -> Result<SVa
             SVal::Str(text.replace("\r\n", "\n"))
         }
         ("io", "prompt") => {
-            print!("{}", s(0)?);
+            super::write_out(&s(0)?, false);
             let _ = std::io::stdout().flush();
             SVal::Str(read_line())
         }

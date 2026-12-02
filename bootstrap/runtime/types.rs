@@ -255,6 +255,8 @@ pub struct TypeChecker<'a> {
     /// Types worked out for `auto` declarations and untyped loop variables,
     /// keyed by the position of the declared name (canonical form).
     pub inferred: HashMap<(usize, usize), String>,
+    /// Checking a match pattern: `Shape::Circle` alone stands for any Circle.
+    in_pattern: bool,
 }
 
 impl<'a> TypeChecker<'a> {
@@ -266,7 +268,7 @@ impl<'a> TypeChecker<'a> {
                 l.insert(path_key(&linked.path), linked.clone());
             }
         });
-        TypeChecker { a, index, globals: HashMap::new(), scopes: Vec::new(), this_type: None, return_type: None, diags: Vec::new(), inferred: HashMap::new() }
+        TypeChecker { a, index, globals: HashMap::new(), scopes: Vec::new(), this_type: None, return_type: None, diags: Vec::new(), inferred: HashMap::new(), in_pattern: false }
     }
 
     fn column_of(&self, line: usize, name: &str) -> usize {
@@ -359,6 +361,41 @@ impl<'a> TypeChecker<'a> {
     // ------------------------------------------------------------ lookups
 
     /// Index of the file that declares a canonical `Name@path` type.
+    /// The variant `name` of the enum with this canonical type.
+    fn variant_sym(&self, enum_type: &str, name: &str) -> Option<Sym> {
+        let index = self.index_for(enum_type)?;
+        let enum_name = enum_type.split_once('@')?.0;
+        let e = index.find(enum_name).filter(|e| e.kind == SymKind::Enum)?;
+        e.children.iter().find(|v| v.name == name).cloned()
+    }
+
+    /// `Shape::Circle(2.0)`: one value per field, each of its field's type.
+    fn variant_call(&mut self, e: &Expr, base: &Expr, variant: &str, args: &[Expr]) -> Option<String> {
+        let saved = std::mem::replace(&mut self.in_pattern, true);
+        let et = self.expr(&Expr { kind: ExprKind::Scope(Box::new(base.clone()), variant.to_string()), line: e.line }, None);
+        self.in_pattern = saved;
+        let v = self.variant_sym(&et, variant)?;
+        let enum_name = et.split_once('@').map(|(n, _)| n.to_string()).unwrap_or_default();
+        if v.children.len() != args.len() {
+            let message = if v.children.is_empty() {
+                format!("{}::{} has no fields: write it without (...)", enum_name, variant)
+            } else {
+                format!("{}::{} takes {} field(s), got {}", enum_name, variant, v.children.len(), args.len())
+            };
+            self.error(e.line, variant, message, Some(v.signature.clone()));
+        }
+        let ctx = self.index_for(&et).unwrap_or(self.index);
+        for (field, arg) in v.children.iter().zip(args) {
+            let want = canon(field.ty.as_deref().unwrap_or(UNKNOWN), ctx);
+            let got = self.expr(arg, Some(&want));
+            self.mismatch(arg.line, variant, &format!("field '{}' of {}::{}", field.name, enum_name, variant), &want, &got);
+        }
+        for arg in args.iter().skip(v.children.len()) {
+            self.expr(arg, None);
+        }
+        Some(et)
+    }
+
     fn index_for(&self, canonical: &str) -> Option<&'a FileIndex> {
         let path = canonical.split_once('@')?.1;
         let path = split_type(path).0;
@@ -674,11 +711,48 @@ impl<'a> TypeChecker<'a> {
                 let mut covered: Vec<String> = Vec::new();
                 let mut wildcard = false;
                 for arm in arms {
+                    let mut bound: HashMap<String, String> = HashMap::new();
+                    let binds = arm.patterns.iter().flatten().any(|p| crate::ast::variant_pattern(p).is_some());
+                    if binds && arm.patterns.len() > 1 {
+                        self.error(arm.line, "", "a pattern that names fields must be alone in its case".into(), Some("write one case per variant: Shape::Circle(r) => ...".into()));
+                    }
                     for p in &arm.patterns {
                         match p {
                             None => wildcard = true,
                             Some(p) => {
+                                if let Some((base, variant, names)) = crate::ast::variant_pattern(p) {
+                                    // `Shape::Circle(r)`: r gets the field's type.
+                                    let saved = std::mem::replace(&mut self.in_pattern, true);
+                                    let pt = self.expr(&Expr { kind: ExprKind::Scope(Box::new(base.clone()), variant.to_string()), line: p.line }, Some(&st));
+                                    self.in_pattern = saved;
+                                    if !assignable(&st, &pt) && !assignable(&pt, &st) {
+                                        self.error(p.line, "", format!("match case is {}, but the value is {}", show(&pt), show(&st)), None);
+                                    }
+                                    if let Some(v) = self.variant_sym(&pt, variant) {
+                                        let enum_name = pt.split_once('@').map(|(n, _)| n.to_string()).unwrap_or_default();
+                                        if v.children.len() != names.len() {
+                                            self.error(
+                                                p.line,
+                                                variant,
+                                                format!("{}::{} has {} field(s), the pattern names {}", enum_name, variant, v.children.len(), names.len()),
+                                                Some(v.signature.clone()),
+                                            );
+                                        }
+                                        let ctx = self.index_for(&pt).unwrap_or(self.index);
+                                        for (field, n) in v.children.iter().zip(names) {
+                                            if let ExprKind::Ident(name) = &n.kind {
+                                                if name != "_" {
+                                                    bound.insert(name.clone(), canon(field.ty.as_deref().unwrap_or(UNKNOWN), ctx));
+                                                }
+                                            }
+                                        }
+                                    }
+                                    covered.push(variant.to_string());
+                                    continue;
+                                }
+                                let saved = std::mem::replace(&mut self.in_pattern, true);
                                 let pt = self.expr(p, Some(&st));
+                                self.in_pattern = saved;
                                 if !assignable(&st, &pt) && !assignable(&pt, &st) {
                                     self.error(p.line, "", format!("match case is {}, but the value is {}", show(&pt), show(&st)), None);
                                 }
@@ -688,7 +762,9 @@ impl<'a> TypeChecker<'a> {
                             }
                         }
                     }
+                    self.scopes.push(bound);
                     self.block(&arm.body);
+                    self.scopes.pop();
                 }
                 // Enums must be covered completely unless there is a `_` case.
                 if !wildcard {
@@ -708,6 +784,7 @@ impl<'a> TypeChecker<'a> {
                     }
                 }
             }
+            StmtKind::Defer(b) => self.block(b),
             StmtKind::Guard(c, b) => {
                 self.condition(c, "guard");
                 self.block(b);
@@ -717,7 +794,35 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             StmtKind::ForIn { name, ty, iterable, body, pos } => {
-                let it = self.expr(iterable, None);
+                let mut it = self.expr(iterable, None);
+                // A def with `array<T> Items()` loops over what Items returns.
+                if self.def_sym(&it).is_some() {
+                    match self.member_of_quiet(&it, "Items") {
+                        Some(m) if m.kind == SymKind::Method && m.arity == Some(0) => {
+                            let ret = m.ty.clone().unwrap_or_else(|| UNKNOWN.into());
+                            if split_type(&ret).0 == "array" || ret == UNKNOWN {
+                                it = ret;
+                            } else {
+                                self.error(
+                                    iterable.line,
+                                    "",
+                                    format!("cannot loop over {}: its Items() returns {}, not an array", show(&it), show(&ret)),
+                                    Some("for-in over a def calls its method array<T> Items()".into()),
+                                );
+                                it = UNKNOWN.into();
+                            }
+                        }
+                        _ => {
+                            self.error(
+                                iterable.line,
+                                "",
+                                format!("cannot loop over {}", show(&it)),
+                                Some(format!("give {} a method array<T> Items() that returns the values to loop over", show(&it))),
+                            );
+                            it = UNKNOWN.into();
+                        }
+                    }
+                }
                 let (base, args) = split_type(&it);
                 let element = match base.as_str() {
                     "array" => args.first().cloned().unwrap_or_else(|| UNKNOWN.into()),
@@ -859,6 +964,43 @@ impl<'a> TypeChecker<'a> {
             .into_iter()
             .find(|(m, _)| m.name == member)
             .map(|(m, _)| m)
+    }
+
+    /// `Shape::Circle` without `(...)` outside a match pattern.
+    fn variant_needs_fields(&mut self, enum_type: &str, variant: &str, line: usize) {
+        if self.in_pattern {
+            return;
+        }
+        if let Some(v) = self.variant_sym(enum_type, variant) {
+            if !v.children.is_empty() {
+                let enum_name = enum_type.split_once('@').map(|(n, _)| n.to_string()).unwrap_or_default();
+                self.error(
+                    line,
+                    variant,
+                    format!("{}::{} has fields: create it with {}::{}(...)", enum_name, variant, enum_name, variant),
+                    Some(v.signature.clone()),
+                );
+            }
+        }
+    }
+
+    /// `p.X = 1` where p is a `value def`: its fields never change.
+    fn value_field_write(&mut self, base: &Expr, field: &str, line: usize) {
+        let bt = match &base.kind {
+            ExprKind::This => self.this_type.clone().unwrap_or_default(),
+            _ => self.path_type(base).unwrap_or_default(),
+        };
+        if let Some((d, _)) = self.def_sym(&bt) {
+            if d.signature.starts_with("value ") {
+                let name = d.name.clone();
+                self.error(
+                    line,
+                    field,
+                    format!("{} is a value def: field '{}' cannot change", name, field),
+                    Some(format!("create a new {} with the new value: {} {{ ... }} (a method can return it)", name, name)),
+                );
+            }
+        }
     }
 
     /// Inside a method of the def that declares a private member (or of a
@@ -1045,9 +1187,17 @@ impl<'a> TypeChecker<'a> {
                     self.error(e.line, n, format!("'::' needs an enum class, but '{}' is not one", n), help);
                     UNKNOWN.into()
                 }
-                ExprKind::Ident(n) => canon(n, self.index),
+                ExprKind::Ident(n) => {
+                    let t = canon(n, self.index);
+                    self.variant_needs_fields(&t, member, e.line);
+                    t
+                }
                 ExprKind::Member(inner, n) => match &inner.kind {
-                    ExprKind::Ident(alias) => canon(&format!("{}.{}", alias, n), self.index),
+                    ExprKind::Ident(alias) => {
+                        let t = canon(&format!("{}.{}", alias, n), self.index);
+                        self.variant_needs_fields(&t, member, e.line);
+                        t
+                    }
                     _ => UNKNOWN.into(),
                 },
                 _ => UNKNOWN.into(),
@@ -1089,6 +1239,16 @@ impl<'a> TypeChecker<'a> {
                         }
                         "bool".into()
                     }
+                    "-" if self.def_sym(&t).is_some() => match self.member_of_quiet(&t, "__neg") {
+                        Some(m) => {
+                            let ctx = self.def_sym(&t).map(|(_, i)| i).unwrap_or(self.index);
+                            m.ty.as_deref().map(|ty| canon(ty, ctx)).unwrap_or_else(|| UNKNOWN.into())
+                        }
+                        None => {
+                            self.error(e.line, "", format!("{} has no operator - (negation)", show(&t)), Some(format!("declare it in the def: {} operator -() {{ ... }}", show(&t))));
+                            UNKNOWN.into()
+                        }
+                    },
                     "-" | "+" => {
                         if t != UNKNOWN && !is_numeric(&t) {
                             self.error(e.line, "", format!("'{}' needs a number, got {}", op, show(&t)), None);
@@ -1099,6 +1259,9 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             ExprKind::Postfix(op, inner) => {
+                if let ExprKind::Member(base, field) = &inner.kind {
+                    self.value_field_write(base, field, e.line);
+                }
                 if let ExprKind::Ident(n) = &inner.kind {
                     if self.is_const(n) {
                         self.error(e.line, n, format!("'{}' is a const and cannot change", n), Some(format!("'{}' changes the value; declare it without 'const' if it must change", op)));
@@ -1153,7 +1316,7 @@ impl<'a> TypeChecker<'a> {
                             }
                         }
                     }
-                    ExprKind::Member(..) => {}
+                    ExprKind::Member(base, field) => self.value_field_write(base, field, e.line),
                     ExprKind::Index(base, _) => {
                         let bt = self.expr(base, None);
                         if bt == "string" {
@@ -1282,6 +1445,40 @@ impl<'a> TypeChecker<'a> {
 
     fn binary(&mut self, e: &Expr, op: &str, lt: &str, rt: &str) -> String {
         let known = lt != UNKNOWN && rt != UNKNOWN;
+        // `a + b` on a def: its `operator +` decides (`>` and `<=` use the
+        // right side's `operator <`).
+        if let Some((method, swap, _)) = crate::parse::operator_call(op) {
+            let (receiver, argument) = if swap { (rt, lt) } else { (lt, rt) };
+            if self.def_sym(receiver).is_some() && !(matches!(op, "==" | "!=") && (argument == "null" || argument == UNKNOWN)) {
+                let ctx = self.def_sym(receiver).map(|(_, i)| i).unwrap_or(self.index);
+                match self.member_of_quiet(receiver, method) {
+                    Some(m) => {
+                        if let Some(param) = m.params.first() {
+                            let param = canon(param, ctx);
+                            if !assignable(&param, argument) && !self.is_subclass(argument, &param) {
+                                self.error(e.line, op, format!("operator {} of {} takes {}, got {}", op, show(receiver), show(&param), show(argument)), None);
+                            }
+                        }
+                        return if matches!(op, "==" | "!=" | "<" | ">" | "<=" | ">=") {
+                            "bool".into()
+                        } else {
+                            m.ty.as_deref().map(|t| canon(t, ctx)).unwrap_or_else(|| UNKNOWN.into())
+                        };
+                    }
+                    None if !matches!(op, "==" | "!=") => {
+                        let symbol = if matches!(op, ">" | "<=" | ">=") { "<" } else { op };
+                        self.error(
+                            e.line,
+                            op,
+                            format!("{} has no operator {}", show(receiver), op),
+                            Some(format!("declare it in the def: {} operator {}({} other) {{ ... }}", if symbol == "<" { "bool".to_string() } else { show(receiver) }, symbol, show(receiver))),
+                        );
+                        return UNKNOWN.into();
+                    }
+                    None => {}
+                }
+            }
+        }
         match op {
             ".:" => "string".into(),
             "==" | "!=" => {
@@ -1355,6 +1552,8 @@ impl<'a> TypeChecker<'a> {
             "sort" => (1, 1, "sort(array)"),
             "args" => (0, 0, "args()"),
             "freeze" | "unfreeze" | "isfreeze" => (1, 1, "freeze(table)"),
+            "assert" => (2, 2, "assert(condition, message)"),
+            "assertEqual" => (2, 2, "assertEqual(actual, expected)"),
             _ => return,
         };
         if types.len() < min || types.len() > max {
@@ -1383,6 +1582,21 @@ impl<'a> TypeChecker<'a> {
             self.error(line, name, format!("{}() needs {}, got {}", name, needs, show(first)), Some(format!("call it as {}", signature)));
             return;
         }
+        if name == "assert" {
+            if first != "bool" {
+                self.error(line, name, format!("assert() needs a bool condition, got {}", show(first)), Some("compare explicitly: assert(count > 0, \"...\")".into()));
+            }
+            if let Some(m) = types.get(1).filter(|t| t.as_str() != UNKNOWN && t.as_str() != "string") {
+                self.error(line, name, format!("assert() needs a text message, got {}", show(m)), None);
+            }
+        }
+        if name == "assertEqual" {
+            if let Some(second) = types.get(1).filter(|t| t.as_str() != UNKNOWN) {
+                if !assignable(first, second) && !assignable(second, first) {
+                    self.error(line, name, format!("assertEqual compares {} with {}: they can never be equal", show(first), show(second)), None);
+                }
+            }
+        }
         if name == "sort" {
             if let Some(el) = split_type(first).1.first() {
                 if el != UNKNOWN && !is_numeric(el) && el != "string" {
@@ -1406,6 +1620,14 @@ impl<'a> TypeChecker<'a> {
     }
 
     fn call(&mut self, e: &Expr, callee: &Expr, args: &[Expr]) -> String {
+        if let ExprKind::Scope(base, variant) = &callee.kind {
+            let is_local = matches!(&base.kind, ExprKind::Ident(n) if self.local(n).is_some());
+            if !is_local {
+                if let Some(t) = self.variant_call(e, base, variant, args) {
+                    return t;
+                }
+            }
+        }
         match &callee.kind {
             ExprKind::Ident(n) if self.local(n).is_none() => {
                 if let Some(s) = self.index.find(n).filter(|s| s.kind == SymKind::Function) {
@@ -1444,7 +1666,7 @@ impl<'a> TypeChecker<'a> {
                         }
                         "void".into()
                     }
-                    "post" | "warn" | "report" | "insert" | "sort" => "void".into(),
+                    "post" | "warn" | "report" | "insert" | "sort" | "assert" | "assertEqual" => "void".into(),
                     // freeze(t) gives t back, with its type.
                     "freeze" | "unfreeze" => arg_types.first().cloned().unwrap_or_else(|| UNKNOWN.into()),
                     "isfreeze" => "bool".into(),

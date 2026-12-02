@@ -290,12 +290,116 @@ pub fn sort_floats(x: f64, y: f64) -> std::cmp::Ordering {
     }
 }
 
+thread_local! {
+    /// Where post/warn/Io.write go when not to the console: (text, is_error).
+    static OUTPUT: std::cell::RefCell<Option<Box<dyn Fn(&str, bool)>>> = std::cell::RefCell::new(None);
+}
+
+/// Sends program output to `sink` instead of stdout/stderr (the debugger).
+pub fn redirect_output(sink: Option<Box<dyn Fn(&str, bool)>>) {
+    OUTPUT.with(|o| *o.borrow_mut() = sink);
+}
+
+/// Program output: to the console, or where `redirect_output` said.
+pub fn write_out(text: &str, error: bool) {
+    let sent = OUTPUT.with(|o| match &*o.borrow() {
+        Some(sink) => {
+            sink(text, error);
+            true
+        }
+        None => false,
+    });
+    if sent {
+        return;
+    }
+    use std::io::Write;
+    if error {
+        eprint!("{}", text);
+        let _ = std::io::stderr().flush();
+    } else {
+        print!("{}", text);
+    }
+}
+
+/// The error of a failed `assertEqual`: expected and got, one per line.
+/// For text with several lines, the first line that differs.
+pub fn assert_equal_message(expected: &str, actual: &str) -> String {
+    let e: Vec<&str> = expected.split('\n').collect();
+    let a: Vec<&str> = actual.split('\n').collect();
+    if e.len() == 1 && a.len() == 1 {
+        return format!("assertEqual failed\n  expected: {}\n  got:      {}", expected, actual);
+    }
+    // Text over several lines: compare the lines themselves, without the quotes.
+    let unquote = |t: &str| t.strip_prefix('"').and_then(|t| t.strip_suffix('"')).map(str::to_string).unwrap_or_else(|| t.to_string());
+    let (expected, actual) = (unquote(expected), unquote(actual));
+    let e: Vec<&str> = expected.split('\n').collect();
+    let a: Vec<&str> = actual.split('\n').collect();
+    let at = e.iter().zip(a.iter()).position(|(x, y)| x != y).unwrap_or(e.len().min(a.len()));
+    format!(
+        "assertEqual failed at line {} of {}\n  expected: {}\n  got:      {}",
+        at + 1,
+        e.len().max(a.len()),
+        e.get(at).copied().unwrap_or("<no more lines>"),
+        a.get(at).copied().unwrap_or("<no more lines>")
+    )
+}
+
 /// Every standard module, as written in `link`.
 pub const MODULES: &[&str] = &[
     "@clpp.math", "@clpp.text", "@clpp.table", "@clpp.fs", "@clpp.time", "@clpp.json", "@clpp.env", "@clpp.path", "@clpp.process",
     "@clpp.sys", "@clpp.io", "@clpp.url", "@clpp.regex", "@clpp.crypto", "@clpp.random", "@clpp.encoding", "@clpp.semver", "@clpp.net",
     "@clpp.https",
 ];
+
+/// Standard modules written in CL++ (files in the `std/` folder), with the
+/// name a `link` gets when it has no `as`.
+pub const STD_MODULES: &[(&str, &str)] = &[("@clpp.vec", "Vec"), ("@clpp.collections", "Collections")];
+
+/// The `std/` folder: `CLPP_STD`, or the first `std/` found going up from the
+/// executable (so `bootstrap/target/release/clpp-boot` finds the repo's).
+pub fn std_dir() -> Option<std::path::PathBuf> {
+    if let Ok(dir) = std::env::var("CLPP_STD") {
+        let dir = std::path::PathBuf::from(dir);
+        if dir.is_dir() {
+            return Some(dir);
+        }
+    }
+    let exe = std::env::current_exe().ok()?;
+    let mut at = exe.parent();
+    while let Some(dir) = at {
+        let candidate = dir.join("std");
+        if candidate.join("vec.clp").is_file() {
+            return Some(candidate);
+        }
+        at = dir.parent();
+    }
+    None
+}
+
+/// The file behind a standard module written in CL++, such as
+/// `@clpp.vec` -> `<std>/vec.clp`.
+pub fn std_file(link: &str) -> Option<std::path::PathBuf> {
+    STD_MODULES.iter().find(|(name, _)| *name == link)?;
+    let file = std_dir()?.join(format!("{}.clp", link.trim_start_matches("@clpp.")));
+    if file.is_file() {
+        Some(file)
+    } else {
+        None
+    }
+}
+
+/// Every standard link with the alias it gets without `as`: native modules
+/// first, then the ones written in CL++.
+pub fn all_links() -> Vec<(&'static str, &'static str)> {
+    let mut out: Vec<(&'static str, &'static str)> = MODULES.iter().filter_map(|l| module_alias(l).map(|(_, a)| (*l, a))).collect();
+    out.extend(STD_MODULES.iter().copied());
+    out
+}
+
+/// The alias a std module gets without `as`.
+pub fn std_alias(link: &str) -> Option<&'static str> {
+    STD_MODULES.iter().find(|(name, _)| *name == link).map(|(_, alias)| *alias)
+}
 
 pub fn module_alias(link: &str) -> Option<(&'static str, &'static str)> {
     match link {

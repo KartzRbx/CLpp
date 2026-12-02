@@ -38,6 +38,7 @@ export enum class NodeKind {
     DoWhileStatement,
     ForInStatement,
     GuardStatement,
+    DeferStatement,
     TryStatement,
     MatchStatement,
     LambdaExpression,
@@ -65,6 +66,8 @@ export def Node {
     bool IsAbstract;
     << `final def Coin { }`: no def may inherit from it.
     bool IsFinal;
+    << `value def Vec2 { }`: fields never change; `==` compares them.
+    bool IsValue;
     number StartToken;
     number EndToken;
     array<Node> Children;

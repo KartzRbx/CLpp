@@ -365,6 +365,7 @@ export def Parser {
             or text == "do"
             or text == "for"
             or text == "guard"
+            or text == "defer"
             or text == "try"
             or text == "match"
             or text == "catch"
@@ -788,11 +789,30 @@ export def Parser {
             }
 
             string typeName = @ParseTypeName()
-            TokenModule.Token nameToken = @ExpectKind(
-                TokenModule.TokenKind::Identifier,
-                "field or method name in def " .: name
-            )
-            string memberName = TokenModule.GetLexeme(@Source, nameToken)
+            TokenModule.Token nameToken = @Tokens[@Current]
+            string memberName = ""
+            if (@CheckText("operator")) {
+                << `Vec2 operator +(Vec2 other)`: a method named after the operator.
+                @Current += 1
+                string symbol = @Text(@Current)
+                @Current += 1
+                bool unary = @CheckKind(TokenModule.TokenKind::LeftParen)
+                    and @Current + 1 < len(@Tokens)
+                    and @Tokens[@Current + 1].Kind == TokenModule.TokenKind::RightParen
+                memberName = @OperatorMethod(symbol, unary)
+                if (memberName == "") {
+                    report(
+                        "operators that a def can define: + - * / % == < and unary - (at "
+                            .: nameToken.Line .: ":" .: nameToken.Column .: ")"
+                    )
+                }
+            } else {
+                nameToken = @ExpectKind(
+                    TokenModule.TokenKind::Identifier,
+                    "field or method name in def " .: name
+                )
+                memberName = TokenModule.GetLexeme(@Source, nameToken)
+            }
             Ast.Node member = @NewNode(
                 Ast.NodeKind::FieldDeclaration,
                 memberName,
@@ -862,14 +882,36 @@ export def Parser {
                     )
                 }
             }
-            push(declaration.Children, @NewNode(
+            Ast.Node member = @NewNode(
                 Ast.NodeKind::EnumMember,
                 memberName,
                 "",
                 "",
                 @Current - 1,
                 @Current
-            ))
+            )
+            << `Circle(float r)`: the variant's fields, as parameters.
+            if (@MatchKind(TokenModule.TokenKind::LeftParen)) {
+                while (not @CheckKind(TokenModule.TokenKind::RightParen) and not @IsAtEnd()) {
+                    number fieldStart = @Current
+                    string fieldType = @ParseTypeName()
+                    TokenModule.Token fieldName = @ExpectKind(TokenModule.TokenKind::Identifier, "field name in enum variant")
+                    push(member.Children, @NewNode(
+                        Ast.NodeKind::Parameter,
+                        TokenModule.GetLexeme(@Source, fieldName),
+                        fieldType,
+                        "",
+                        fieldStart,
+                        @Current
+                    ))
+                    if (not @MatchKind(TokenModule.TokenKind::Comma)) {
+                        break
+                    }
+                }
+                @ExpectKind(TokenModule.TokenKind::RightParen, "')' after the variant's fields")
+                member.EndToken = @Current
+            }
+            push(declaration.Children, member)
             if (not @MatchKind(TokenModule.TokenKind::Comma)) {
                 break
             }
@@ -931,6 +973,13 @@ export def Parser {
         number startToken = @Current;
 
         << `abstract def Shape { ... }`: a def that is only inherited from.
+        << `value def Vec2 { ... }`: immutable, compared by its fields.
+        if (@CheckText("value") and @Current + 1 < len(@Tokens) and @Text(@Current + 1) == "def") {
+            @Current += 1
+            Ast.Node valueDefinition = @ParseTypeDeclaration(isExported, startToken)
+            valueDefinition.IsValue = true
+            return valueDefinition
+        }
         if (
             (@CheckText("abstract") or @CheckText("final"))
             and @Current + 1 < len(@Tokens)
@@ -1025,6 +1074,12 @@ export def Parser {
         if (isExported) {
             report("expected exported function or typed declaration");
         }
+        if (not @IsAtEnd() and @Text(@Current) == "defer") {
+            report(
+                "'defer' runs when its block ends, so it belongs inside a function or a block, not at the top of a file ("
+                    .: @Tokens[@Current].Line .: ":" .: @Tokens[@Current].Column .: ")"
+            )
+        }
         return @ParseStatement();
     }
 
@@ -1097,6 +1152,7 @@ export def Parser {
                 "do" => return @ParseDoWhile()
                 "for" => return @ParseFor()
                 "guard" => return @ParseGuard()
+                "defer" => return @ParseDefer()
                 "try" => return @ParseTry()
                 "match" => return @ParseMatch()
                 "break", "continue" => {
@@ -1245,6 +1301,20 @@ export def Parser {
         push(statement.Children, @ParseBlock());
         statement.EndToken = @Current;
         return statement;
+    }
+
+    << `defer { ... }` or `defer statement`: runs when the enclosing block ends.
+    Ast.Node ParseDefer() {
+        number startToken = @Current
+        @ExpectText("defer", "'defer'")
+        Ast.Node statement = @NewNode(Ast.NodeKind::DeferStatement, "", "", "", startToken, @Current)
+        if (@CheckKind(TokenModule.TokenKind::LeftBrace)) {
+            push(statement.Children, @ParseBlock())
+        } else {
+            push(statement.Children, @ParseStatement())
+        }
+        statement.EndToken = @Current
+        return statement
     }
 
     << `a ${b} c` becomes "a " .: b .: " c" (a chain of BinaryExpression ".:").
@@ -1842,6 +1912,27 @@ export def Parser {
         }
 
         return left;
+    }
+
+    << The method a def defines for an operator: `operator +` is `__add`.
+    string OperatorMethod(string symbol, bool unary) {
+        if (unary) {
+            if (symbol == "-") {
+                return "__neg"
+            }
+            return ""
+        }
+        match (symbol) {
+            "+" => return "__add"
+            "-" => return "__sub"
+            "*" => return "__mul"
+            "/" => return "__div"
+            "%" => return "__mod"
+            "==" => return "__eq"
+            "<" => return "__lt"
+            _ => return ""
+        }
+        return ""
     }
 
     << `255u8` -> "u8"; "" when the number has no type suffix.

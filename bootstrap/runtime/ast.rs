@@ -87,6 +87,9 @@ pub enum StmtKind {
     /// `match (value) { pattern, pattern => body ... _ => body }`;
     /// a `None` pattern is `_`.
     Match(Expr, Vec<MatchArm>),
+    /// `defer { ... }` / `defer stmt`: runs when the enclosing block ends
+    /// (normally, by return/break/continue or by an error), last first.
+    Defer(Vec<Stmt>),
 }
 
 /// One `catch` clause. With a type it only catches errors reported with an
@@ -99,6 +102,18 @@ pub struct Catch {
     pub body: Vec<Stmt>,
     pub line: usize,
     pub end_line: usize,
+}
+
+/// `Shape::Circle(r)` as a match pattern: the enum expression, the variant
+/// and the names (or `_`) that receive its fields.
+pub fn variant_pattern(e: &Expr) -> Option<(&Expr, &str, &[Expr])> {
+    match &e.kind {
+        ExprKind::Call(callee, args) => match &callee.kind {
+            ExprKind::Scope(base, variant) => Some((base, variant.as_str(), args.as_slice())),
+            _ => None,
+        },
+        _ => None,
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -160,6 +175,9 @@ pub struct DefDecl {
     pub is_abstract: bool,
     /// `final def Coin { }`: complete as it is, no def may inherit from it.
     pub is_final: bool,
+    /// `value def Vec2 { }`: fields never change after creation and `==`
+    /// compares the fields.
+    pub is_value: bool,
 }
 
 /// A single variant of an enum, optionally with payload fields.

@@ -3,6 +3,8 @@
 
 link @clpp.math as Math
 link @clpp.text as Text
+link @clpp.vec as Vec
+link @clpp.collections as Collections
 
 def Player {
     string Name
@@ -189,3 +191,130 @@ post(vault.Pin)  << expect: field 'Pin' is private in Vault
 post(vault.Secret)  << expect: field 'Secret' is private in Vault
 vault.Check()  << expect: method 'Check' is private in Vault
 Vault forced = { Pin = 1 }  << expect: field 'Pin' is private in Vault
+
+<< Operators: only the ones a def declares, with the right argument.
+def Point2 {
+    float X
+
+    bool operator <(Point2 other) {
+        return @X < other.X
+    }
+}
+Point2 p1 = { X = 1.0 }
+Point2 p2 = { X = 2.0 }
+post(p1 < p2)
+post(p1 >= p2)
+post(p1 + p2)  << expect: Point2 has no operator +
+post(p1 < 3)  << expect: operator < of Point2 takes Point2, got number
+post(-p1)  << expect: Point2 has no operator - (negation)
+
+<< value def: fields never change after creation.
+value def Color {
+    number R
+    number G
+
+    void Brighten() {
+        @R += 10  << expect: Color is a value def: field 'R' cannot change
+    }
+}
+Color red = { R = 255, G = 0 }
+red.G = 5  << expect: Color is a value def: field 'G' cannot change
+red.R++  << expect: Color is a value def: field 'R' cannot change
+
+<< @clpp.vec: the std vectors are value defs with typed operators.
+Vec.Vec2 spot = Vec.V2(1.0, 2.0)
+spot.X = 5.0  << expect: Vec2 is a value def: field 'X' cannot change
+Vec.Vec2 doubled = spot * spot  << expect: operator * of Vec2 takes float, got Vec2
+Vec.Vec5 far = Vec.V2(0.0, 0.0)  << expect: module Vec has no type 'Vec5'
+float size = spot.Length(3.0)  << expect: Length expects 0 argument(s), got 1
+Vec.Vec3 depth = Vec.V2(1.0, 1.0)  << expect: 'depth': expected Vec3, got Vec2
+
+<< defer: runs while its block ends, so it cannot jump out of it.
+number Leave() {
+    defer {
+        return 1  << expect: 'return' cannot leave a defer
+    }
+    for (number i in 0 .. 3) {
+        defer {
+            break  << expect: 'break' cannot leave a defer
+        }
+        defer {
+            for (number j in 0 .. 2) {
+                continue
+            }
+        }
+    }
+    defer post(missingName)  << expect: 'missingName' is not defined
+    return 2
+}
+
+<< Iterators: for-in over a def calls its array<T> Items().
+def NoItems {
+    number X
+}
+def BadItems {
+    number Items() {
+        return 1
+    }
+}
+def Words {
+    array<string> Items() {
+        return { "a" }
+    }
+}
+for (number p in NoItems { X = 1 }) {  << expect: cannot loop over NoItems
+    post(p)
+}
+for (number w in BadItems { }) {  << expect: cannot loop over BadItems: its Items() returns number, not an array
+    post(w)
+}
+for (number n in Words { }) {  << expect: loop variable 'n': expected number, got string
+    post(n)
+}
+for (string word in Words { }) {
+    post(word)
+}
+
+<< Enums with data: fields are checked when created and when matched.
+enum class Figure {
+    Disk(float r),
+    Box(float w, float h),
+    Dot
+}
+Figure f1 = Figure::Disk("big")  << expect: field 'r' of Figure::Disk: expected float, got string
+Figure f2 = Figure::Box(1.0)  << expect: Figure::Box takes 2 field(s), got 1
+Figure f3 = Figure::Dot(2.0)  << expect: Figure::Dot has no fields: write it without (...)
+Figure f4 = Figure::Disk  << expect: Figure::Disk has fields: create it with Figure::Disk(...)
+match (f1) {  << expect: match does not cover Figure::Dot
+    Figure::Disk(r, extra) => post(r)  << expect: Figure::Disk has 1 field(s), the pattern names 2
+    Figure::Box(w, h) => post(w .: h)
+}
+match (f1) {
+    Figure::Disk(r) => {
+        string text = r  << expect: 'text': expected string, got float
+    }
+    Figure::Box(1.0, h) => post(h)  << expect: a match pattern takes names for the fields: write a name or _
+    _ => post("x")
+}
+match (f1) {
+    Figure::Disk(r), Figure::Dot => post("y")  << expect: a pattern that names fields must be alone in its case
+    _ => post("z")
+}
+
+<< @clpp.collections: generic collections check their element types.
+Collections.Set<number> ids = {}
+ids.Add("seven")  << expect: argument 1 of Add: expected number, got string
+Collections.Stack<string> names = {}
+number top = names.Pop()  << expect: 'top': expected number, got string
+Collections.SortedMap<string, number> sorted = {}
+sorted.Set(1, 2)  << expect: argument 1 of Set: expected string, got number
+Collections.Bag<number> bag2 = {}  << expect: module Collections has no type 'Bag'
+for (number n in names) {  << expect: loop variable 'n': expected number, got string
+    post(n)
+}
+
+<< assert / assertEqual
+assert(5, "five")  << expect: assert() needs a bool condition, got number
+assert(true, 5)  << expect: assert() needs a text message, got number
+assert(true)  << expect: assert expects 2 argument(s), got 1
+assertEqual(1, "1")  << expect: assertEqual compares number with string: they can never be equal

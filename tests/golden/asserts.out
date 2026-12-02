@@ -1,0 +1,24 @@
+all right so far
+-- 0
+assertion failed: one is not bigger
+-- 1
+assertEqual failed
+  expected: 7
+  got:      6
+-- 2
+assertEqual failed
+  expected: "five"
+  got:      "5"
+-- 3
+assertEqual failed
+  expected: {1, 3}
+  got:      {1, 2}
+-- 4
+assertEqual failed at line 2 of 3
+  expected: line two
+  got:      line 2
+-- 5
+assertEqual failed
+  expected: 0.3
+  got:      0.30000000000000004
+two boxes are two objects

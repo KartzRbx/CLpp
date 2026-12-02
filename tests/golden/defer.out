@@ -1,0 +1,43 @@
+open log
+work log
+flush log
+close log
+1
+leaving Pick
+99
+leaving Pick
+-1
+cleanup after error
+caught: boom
+search closed
+not found: no key
+caught: defer failed
+body 0
+end 0
+end 1
+body 2
+end 2
+end 3
+  j done 0
+  j done 1
+i done 0
+  j done 0
+  j done 1
+i done 1
+inside the block
+inner block done
+after the block
+outer done
+try body done
+caught: inside try
+deep loop 0
+deep loop 1
+deep 1
+deep 2
+save.dat open: true
+save.dat open: false
+lambda done
+42
+arm a
+arm a done
+other

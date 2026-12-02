@@ -259,6 +259,49 @@ fn text(p: &Program, v: &Value) -> String {
     out
 }
 
+/// A method of a def or of its bases.
+fn method_of(p: &Program, def: u32, name: &str) -> Option<u32> {
+    let mut cursor = Some(def);
+    while let Some(d) = cursor {
+        if let Some(f) = p.defs[d as usize].methods.get(name) {
+            return Some(*f);
+        }
+        cursor = p.defs[d as usize].base;
+    }
+    None
+}
+
+/// The method that implements a binary operator on an object, with its
+/// receiver and argument (swapped for `>` and `<=`) and whether to negate.
+fn operator_target(p: &Program, op: Op, l: &Value, r: &Value) -> Option<(u32, Value, Value, bool)> {
+    let (method, swap, negate) = match op {
+        Op::Add => ("__add", false, false),
+        Op::Sub => ("__sub", false, false),
+        Op::Mul => ("__mul", false, false),
+        Op::Div => ("__div", false, false),
+        Op::Mod => ("__mod", false, false),
+        Op::Eq => ("__eq", false, false),
+        Op::Ne => ("__eq", false, true),
+        Op::Lt => ("__lt", false, false),
+        Op::Gt => ("__lt", true, false),
+        Op::Le => ("__lt", true, true),
+        Op::Ge => ("__lt", false, true),
+        _ => return None,
+    };
+    if matches!(op, Op::Eq | Op::Ne) && (matches!(l, Value::Null) || matches!(r, Value::Null)) {
+        return None;
+    }
+    let (receiver, argument) = if swap { (r, l) } else { (l, r) };
+    let Value::Object(o) = receiver else { return None };
+    let f = method_of(p, o.def, method)?;
+    Some((f, receiver.clone(), argument.clone(), negate))
+}
+
+thread_local! {
+    /// Defs declared `value def`: `==` compares their fields.
+    static VALUE_DEFS: RefCell<std::collections::HashSet<u32>> = RefCell::new(std::collections::HashSet::new());
+}
+
 fn equal(a: &Value, b: &Value) -> bool {
     match (a, b) {
         (Value::Null, Value::Null) => true,
@@ -270,7 +313,12 @@ fn equal(a: &Value, b: &Value) -> bool {
         (Value::Enum(e1, i1, f1), Value::Enum(e2, i2, f2)) => {
             e1 == e2 && i1 == i2 && f1.len() == f2.len() && f1.iter().zip(f2.iter()).all(|(a, b)| equal(a, b))
         }
-        (Value::Object(x), Value::Object(y)) => Rc::ptr_eq(x, y),
+        (Value::Object(x), Value::Object(y)) => {
+            Rc::ptr_eq(x, y)
+                || (x.def == y.def
+                    && VALUE_DEFS.with(|v| v.borrow().contains(&x.def))
+                    && x.fields.borrow().iter().zip(y.fields.borrow().iter()).all(|(a, b)| equal(a, b)))
+        }
         (Value::Array(x), Value::Array(y)) => Rc::ptr_eq(x, y),
         (Value::Dict(x), Value::Dict(y)) => Rc::ptr_eq(x, y),
         _ => false,
@@ -327,6 +375,16 @@ pub enum Builtin {
     /// `__isa(value, "Def")`: is the value an object of Def or of a def that
     /// inherits from it (typed `catch`).
     IsA,
+    /// `__isobject(value)`: an object of a def (for-in calls its Items()).
+    IsObject,
+    Assert,
+    AssertEqual,
+    /// `__enumfields(Shape::Circle, 2.0)`: the variant with its fields.
+    EnumFields,
+    /// `__samevariant(value, Shape::Circle)`: same enum and variant, any fields.
+    SameVariant,
+    /// `__field(value, i)`: field i of an enum value (match bindings).
+    Field,
     /// `@clpp.<module>` member, e.g. ("math", "sqrt").
     Native(&'static str, &'static str),
 }
@@ -511,6 +569,12 @@ fn builtin(name: &str) -> Option<Builtin> {
         "unfreeze" => Builtin::Unfreeze,
         "isfreeze" => Builtin::IsFreeze,
         "__isa" => Builtin::IsA,
+        "__isobject" => Builtin::IsObject,
+        "assert" => Builtin::Assert,
+        "assertEqual" => Builtin::AssertEqual,
+        "__enumfields" => Builtin::EnumFields,
+        "__samevariant" => Builtin::SameVariant,
+        "__field" => Builtin::Field,
         other => {
             let (module, member) = other.split_once('.')?;
             let (m, n, _, _) = stdlib::CATALOG.iter().find(|(m, n, ..)| *m == module && *n == member)?;
@@ -604,6 +668,12 @@ pub fn load(source: &str) -> Result<Program, String> {
                     }
                 }
                 program.defs.push(Def { name: parts[1].clone(), fields, field_types, base: None, methods: HashMap::new() })
+            }
+            // `.value Vec2`: compared by fields.
+            ".value" => {
+                if let Some(d) = program.defs.iter().position(|d| d.name == parts[1]) {
+                    VALUE_DEFS.with(|v| v.borrow_mut().insert(d as u32));
+                }
             }
             ".global" => program.globals.push(parts[1].clone()),
             ".base" => bases.push((parts[1].clone(), parts[2].clone())),
@@ -930,6 +1000,8 @@ struct Frame {
     /// Captured values of the closure being run: the first registers of the
     /// frame, written back when it returns.
     env: Option<Rc<RefCell<Vec<Value>>>>,
+    /// A derived operator (`!=`, `<=`, `>=`): the method's result is negated.
+    negate: bool,
 }
 
 struct Handler {
@@ -977,7 +1049,7 @@ impl<'p> Vm<'p> {
     pub fn run(&mut self) -> Result<(), VmError> {
         let main = self.p.funcs.iter().position(|f| f.name == "__main").unwrap() as u32;
         self.regs.resize(self.p.funcs[main as usize].regs as usize + 1, Value::Null);
-        self.frames.push(Frame { func: main, pc: 0, base: 1, ret: 0, env: None });
+        self.frames.push(Frame { func: main, pc: 0, base: 1, ret: 0, env: None, negate: false });
         loop {
             match self.execute() {
                 Ok(()) => return Ok(()),
@@ -1036,10 +1108,23 @@ impl<'p> Vm<'p> {
                 Ins::GetG(a, g) => self.regs[r(*a)] = self.globals[*g as usize].clone(),
                 Ins::SetG(g, a) => self.globals[*g as usize] = self.regs[r(*a)].clone(),
                 Ins::Bin(op, a, b, c) => {
+                    // `a + b` on a def with `operator +` calls the method.
+                    if let Some((f, receiver, argument, negate)) = operator_target(p, *op, &self.regs[r(*b)], &self.regs[r(*c)]) {
+                        self.push_frame(f, vec![receiver, argument], r(*a))?;
+                        self.frames.last_mut().unwrap().negate = negate;
+                        continue;
+                    }
                     let v = binary(p, *op, &self.regs[r(*b)], &self.regs[r(*c)])?;
                     self.regs[r(*a)] = v;
                 }
                 Ins::Unary(op, a, b) => {
+                    if let (Un::Neg, Value::Object(o)) = (op, &self.regs[r(*b)]) {
+                        if let Some(f) = method_of(p, o.def, "__neg") {
+                            let receiver = self.regs[r(*b)].clone();
+                            self.push_frame(f, vec![receiver], r(*a))?;
+                            continue;
+                        }
+                    }
                     let v = match (op, &self.regs[r(*b)]) {
                         (Un::Not, Value::Bool(x)) => Value::Bool(!x),
                         (Un::Not, Value::Null) => Value::Bool(true),
@@ -1247,13 +1332,18 @@ impl<'p> Vm<'p> {
         for i in func.params as usize..func.regs as usize {
             self.regs[base + i] = Value::Null;
         }
-        self.frames.push(Frame { func: f, pc: 0, base, ret, env: None });
+        self.frames.push(Frame { func: f, pc: 0, base, ret, env: None, negate: false });
         Ok(())
     }
 
     /// Returns true when the outermost frame returned.
     fn do_return(&mut self, v: Value) -> bool {
         let frame = self.frames.pop().unwrap();
+        let v = if frame.negate {
+            Value::Bool(matches!(v, Value::Bool(false) | Value::Null))
+        } else {
+            v
+        };
         if let Some(env) = &frame.env {
             let mut env = env.borrow_mut();
             let count = env.len();
@@ -1308,6 +1398,48 @@ impl<'p> Vm<'p> {
                         Err(text(p, v))
                     }
                 }
+            }
+            Builtin::EnumFields => match args.first() {
+                Some(Value::Enum(e, v, _)) => Ok(Value::Enum(*e, *v, args[1..].to_vec())),
+                _ => Err("__enumfields needs an enum value".into()),
+            },
+            Builtin::SameVariant => {
+                arity(2, "__samevariant")?;
+                Ok(Value::Bool(matches!((&args[0], &args[1]), (Value::Enum(e1, v1, _), Value::Enum(e2, v2, _)) if e1 == e2 && v1 == v2)))
+            }
+            Builtin::Field => {
+                arity(2, "__field")?;
+                match (&args[0], &args[1]) {
+                    (Value::Enum(_, _, fields), Value::Int(i)) => fields.get(*i as usize).cloned().ok_or_else(|| "enum field out of range".into()),
+                    _ => Err("__field needs an enum value and an index".into()),
+                }
+            }
+            Builtin::Assert => {
+                arity(2, "assert")?;
+                if !matches!(args[0], Value::Bool(false) | Value::Null) {
+                    Ok(Value::Null)
+                } else {
+                    Err(format!("assertion failed: {}", text(p, &args[1])))
+                }
+            }
+            Builtin::AssertEqual => {
+                arity(2, "assertEqual")?;
+                let same = equal(&args[0], &args[1])
+                    || (matches!((&args[0], &args[1]), (Value::Array(_), Value::Array(_)) | (Value::Dict(_), Value::Dict(_)))
+                        && text(p, &args[0]) == text(p, &args[1]));
+                if same {
+                    Ok(Value::Null)
+                } else {
+                    let shown = |v: &Value| match v {
+                        Value::Str(s) => format!("\"{}\"", s),
+                        other => text(p, other),
+                    };
+                    Err(stdlib::assert_equal_message(&shown(&args[1]), &shown(&args[0])))
+                }
+            }
+            Builtin::IsObject => {
+                arity(1, "__isobject")?;
+                Ok(Value::Bool(matches!(args[0], Value::Object(_))))
             }
             Builtin::IsA => {
                 arity(2, "__isa")?;

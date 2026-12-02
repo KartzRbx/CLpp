@@ -15,6 +15,7 @@ link "../lexer/lexer.clp" as Lexing
 link "../parser/parser.clp" as Parsing
 link @clpp.text as Text
 link @clpp.fs as Fs
+link @clpp.env as Env
 
 const array<string> NUMERIC_TYPES = array<string>(
     "number", "float", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f16", "f32", "f64"
@@ -22,7 +23,7 @@ const array<string> NUMERIC_TYPES = array<string>(
 
 const array<string> BUILTINS = array<string>(
     "post", "warn", "report", "len", "push", "pop", "insert", "remove", "find", "sort", "args",
-    "freeze", "unfreeze", "isfreeze"
+    "freeze", "unfreeze", "isfreeze", "assert", "assertEqual"
 )
 
 def Scope {
@@ -35,6 +36,17 @@ def Loop {
     string ContinueLabel
     string BreakLabel
     number TryDepth
+    << Defers active when the loop started: break/continue run the newer ones.
+    number DeferBase
+}
+
+<< A `defer` waiting for its block to end. The rest of the block runs inside
+<< its TRY (depth TryDepth), and its names resolve in Scopes, the scopes as
+<< they were where the defer was written.
+def Pending {
+    Ast.Node Body
+    number TryDepth
+    array<Scope> Scopes
 }
 
 << Modules already compiled into the output, shared by all generators.
@@ -66,6 +78,8 @@ export def Generator {
     array<string> AliasTargets
     array<Scope> Scopes
     array<Loop> Loops
+    array<Pending> Deferred
+    number InDefer
     number Next
     number MaxRegisters
     number LabelCount
@@ -241,10 +255,29 @@ export def Generator {
         return joined
     }
 
+    << A standard module written in CL++ (@clpp.vec is std/vec.clp), or ""
+    << when the name is a native module. clpp-boot sets CLPP_STD.
+    string StdFile(string written) {
+        string dir = Text.replace(Env.get("CLPP_STD"), "\\", "/")
+        if (dir == "") {
+            return ""
+        }
+        string file = dir .: "/" .: written[6 .. len(written)] .: ".clp"
+        if (Fs.exists(file)) {
+            return file
+        }
+        return ""
+    }
+
     << Compiles a linked file once and returns its prefix.
     string Link(Ast.Node declaration) {
         string quoted = declaration.Value
-        string path = @Resolve(quoted[1 .. len(quoted) - 1])
+        string path = ""
+        if (Text.startsWith(quoted, "@")) {
+            path = @StdFile(quoted)
+        } else {
+            path = @Resolve(quoted[1 .. len(quoted) - 1])
+        }
         number known = find(@Modules.Paths, path)
         if (known >= 0) {
             return @Modules.Prefixes[known]
@@ -288,7 +321,8 @@ export def Generator {
             AliasNames = array<string>(),
             AliasTargets = array<string>(),
             Scopes = array<Scope>(),
-            Loops = array<Loop>()
+            Loops = array<Loop>(),
+            Deferred = array<Pending>()
         }
         push(@Modules.Paths, path)
         push(@Modules.Prefixes, prefix)
@@ -501,7 +535,16 @@ export def Generator {
                 }
                 push(topLevel, declaration)
             } else if (declaration.Kind == Ast.NodeKind::LinkDeclaration) {
-                if (len(declaration.Value) > 6 and declaration.Value[0 .. 6] == "@clpp.") {
+                if (len(declaration.Value) > 6 and declaration.Value[0 .. 6] == "@clpp." and @StdFile(declaration.Value) != "") {
+                    << A std module written in CL++: linked like a file.
+                    string alias = declaration.Name
+                    if (alias == "") {
+                        string short = declaration.Value[6 .. len(declaration.Value)]
+                        alias = Text.upper(short[0 .. 1]) .: short[1 .. len(short)]
+                    }
+                    push(@LinkAliases, alias)
+                    push(@LinkPrefixes, @Link(declaration))
+                } else if (len(declaration.Value) > 6 and declaration.Value[0 .. 6] == "@clpp.") {
                     push(@NativeAliases, declaration.Name)
                     push(@NativeModules, declaration.Value[6 .. len(declaration.Value)])
                 } else {
@@ -574,6 +617,9 @@ export def Generator {
             if (@BaseName(definition) != "") {
                 push(@Lines, ".base " .: @Q(definition.Name) .: " " .: @DefName(@BaseName(definition)))
             }
+            if (definition.IsValue) {
+                push(@Lines, ".value " .: @Q(definition.Name))
+            }
         }
         for (string global in @Globals) {
             push(@Lines, ".global " .: @Q(global))
@@ -639,6 +685,8 @@ export def Generator {
         @Body = array<string>({})
         @Scopes = array<Scope>()
         @Loops = array<Loop>()
+        @Deferred = array<Pending>()
+        @InDefer = 0
         @Next = 0
         @MaxRegisters = 0
         @TryDepth = 0
@@ -680,9 +728,7 @@ export def Generator {
             }
         }
         @TrackLine(function)
-        for (Ast.Node statement in body.Children) {
-            @Statement(statement)
-        }
+        @Statements(body.Children)
         string name = @Q(function.Name)
         if (isMethod) {
             name = @Q(owner) .: "." .: function.Name
@@ -720,11 +766,12 @@ export def Generator {
         match (kind) {
             Ast.NodeKind::Block => {
                 @PushScope()
-                for (Ast.Node child in node.Children) {
-                    @Statement(child)
-                }
+                @Statements(node.Children)
                 @PopScope()
                 @Next = mark
+            }
+            Ast.NodeKind::DeferStatement => {
+                @Fail(node, "'defer' belongs inside a function or a block")
             }
             Ast.NodeKind::ExpressionStatement => {
                 @Expression(node.Children[0], @Alloc())
@@ -734,7 +781,24 @@ export def Generator {
                 @VariableDeclaration(node, mark)
             }
             Ast.NodeKind::ReturnStatement => {
-                if (len(node.Children) == 0) {
+                if (@InDefer > 0) {
+                    @Fail(node, "'return' cannot leave a defer")
+                }
+                if (len(@Deferred) > 0) {
+                    << The value first, then the defers (they cannot change it).
+                    number value = @Alloc()
+                    if (len(node.Children) > 0) {
+                        @Expression(node.Children[0], value)
+                    }
+                    number savedTry = @TryDepth
+                    @LeaveDefers(0)
+                    @TryDepth = savedTry
+                    if (len(node.Children) == 0) {
+                        @Emit("RETN")
+                    } else {
+                        @Emit("RET r" .: value)
+                    }
+                } else if (len(node.Children) == 0) {
                     @Emit("RETN")
                 } else if (@InMain and @Prefix != "" and len(@Scopes) == 1) {
                     @Emit("SETG " .: @Q("__return") .: " r" .: @Operand(node.Children[0]))
@@ -802,11 +866,14 @@ export def Generator {
                     @Fail(node, "'" .: node.Name .: "' outside of a loop")
                 }
                 Loop loop = @Loops[len(@Loops) - 1]
+                number savedTry = @TryDepth
+                @LeaveDefers(loop.DeferBase)
                 number open = @TryDepth - loop.TryDepth
                 while (open > 0) {
                     @Emit("ENDTRY")
                     open -= 1
                 }
+                @TryDepth = savedTry
                 if (kind == Ast.NodeKind::BreakStatement) {
                     @Emit("JMP " .: loop.BreakLabel)
                 } else {
@@ -822,8 +889,111 @@ export def Generator {
         }
     }
 
+    << A block's statements. After a `defer`, the rest of the block runs inside
+    << a TRY so the deferred code also runs on an error; it is compiled inline
+    << at the end of the block (last defer first) and before each
+    << return/break/continue that leaves the block.
+    void Statements(array<Ast.Node> statements) {
+        number base = len(@Deferred)
+        array<number> errors = array<number>()
+        array<string> handlers = array<string>()
+        for (Ast.Node statement in statements) {
+            if (statement.Kind == Ast.NodeKind::DeferStatement) {
+                @TrackLine(statement)
+                number error = @Alloc()
+                @Alloc()
+                string handler = @NewLabel()
+                @Emit("TRY r" .: error .: " " .: handler)
+                @TryDepth += 1
+                push(@Deferred, Pending { Body = statement.Children[0], TryDepth = @TryDepth, Scopes = @ScopeSnapshot() })
+                push(errors, error)
+                push(handlers, handler)
+            } else {
+                @Statement(statement)
+            }
+        }
+        number index = len(errors) - 1
+        while (index >= 0) {
+            Pending pending = @Deferred[base + index]
+            pop(@Deferred)
+            string done = @NewLabel()
+            @Emit("ENDTRY")
+            @TryDepth -= 1
+            @RunDeferred(pending)
+            @Emit("JMP " .: done)
+            << An error in the block: run the defer, then raise the error again.
+            @Mark(handlers[index])
+            @RunDeferred(pending)
+            @Reraise(errors[index], errors[index] + 1)
+            @Mark(done)
+            index -= 1
+        }
+    }
+
+    << The scopes as they are now; the innermost one is copied, so names
+    << declared after the defer stay out of its reach.
+    array<Scope> ScopeSnapshot() {
+        array<Scope> copy = array<Scope>()
+        for (Scope scope in @Scopes) {
+            push(copy, scope)
+        }
+        Scope last = @Scopes[len(@Scopes) - 1]
+        Scope frozen = Scope { Names = array<string>(), Registers = array<number>(), Types = array<string>() }
+        number i = 0
+        while (i < len(last.Names)) {
+            push(frozen.Names, last.Names[i])
+            push(frozen.Registers, last.Registers[i])
+            push(frozen.Types, last.Types[i])
+            i += 1
+        }
+        copy[len(copy) - 1] = frozen
+        return copy
+    }
+
+    << Compiles a defer's body where it runs, with the names it saw.
+    void RunDeferred(Pending pending) {
+        array<Scope> savedScopes = @Scopes
+        array<Loop> savedLoops = @Loops
+        number mark = @Next
+        @Scopes = pending.Scopes
+        @Loops = array<Loop>()
+        @InDefer += 1
+        @Statement(pending.Body)
+        @InDefer -= 1
+        @Scopes = savedScopes
+        @Loops = savedLoops
+        @Next = mark
+    }
+
+    << Before a return/break/continue: the defers newer than `base` run now,
+    << innermost first, each outside its own TRY. Leaves @TryDepth lowered.
+    void LeaveDefers(number base) {
+        number index = len(@Deferred) - 1
+        while (index >= base) {
+            Pending pending = @Deferred[index]
+            while (@TryDepth >= pending.TryDepth) {
+                @Emit("ENDTRY")
+                @TryDepth -= 1
+            }
+            @RunDeferred(pending)
+            index -= 1
+        }
+    }
+
+    << Raises again the error a TRY caught: the reported object when there is
+    << one, else the message.
+    void Reraise(number error, number thrown) {
+        number again = @Alloc()
+        string raise = @NewLabel()
+        @Emit("MOVE r" .: again .: " r" .: thrown)
+        @Emit("JT r" .: again .: " " .: raise)
+        @Emit("MOVE r" .: again .: " r" .: error)
+        @Mark(raise)
+        @Emit("CALLB r" .: again .: " report r" .: again .: " 1")
+    }
+
     void LoopBody(Ast.Node body, string continueLabel, string breakLabel) {
-        push(@Loops, Loop { ContinueLabel = continueLabel, BreakLabel = breakLabel, TryDepth = @TryDepth })
+        push(@Loops, Loop { ContinueLabel = continueLabel, BreakLabel = breakLabel, TryDepth = @TryDepth, DeferBase = len(@Deferred) })
         @Statement(body)
         pop(@Loops)
     }
@@ -924,7 +1094,17 @@ export def Generator {
 
     void ForIn(Ast.Node node, number mark) {
         number items = @Alloc()
-        @Emit("ITERLIST r" .: items .: " r" .: @Operand(node.Children[1]))
+        << A def with `array<T> Items()` iterates what the method returns.
+        number source = @Alloc()
+        number isObject = @Alloc()
+        string plain = @NewLabel()
+        @Expression(node.Children[1], source)
+        @Emit("MOVE r" .: isObject .: " r" .: source)
+        @Emit("CALLB r" .: isObject .: " __isobject r" .: isObject .: " 1")
+        @Emit("JF r" .: isObject .: " " .: plain)
+        @Emit("CALLM r" .: source .: " r" .: source .: " Items r" .: source .: " 0")
+        @Mark(plain)
+        @Emit("ITERLIST r" .: items .: " r" .: source)
         number index = @Alloc()
         number count = @Alloc()
         number condition = @Alloc()
@@ -976,6 +1156,8 @@ export def Generator {
         array<string> savedBody = @Body
         array<Scope> savedScopes = @Scopes
         array<Loop> savedLoops = @Loops
+        array<Pending> savedDeferred = @Deferred
+        number savedInDefer = @InDefer
         number savedNext = @Next
         number savedMax = @MaxRegisters
         number savedTry = @TryDepth
@@ -1004,14 +1186,14 @@ export def Generator {
         }
         @TrackLine(node)
         Ast.Node body = node.Children[len(node.Children) - 1]
-        for (Ast.Node statement in body.Children) {
-            @Statement(statement)
-        }
+        @Statements(body.Children)
         @EndFunction(name, parameters)
 
         @Body = savedBody
         @Scopes = savedScopes
         @Loops = savedLoops
+        @Deferred = savedDeferred
+        @InDefer = savedInDefer
         @Next = savedNext
         @MaxRegisters = savedMax
         @TryDepth = savedTry
@@ -1052,11 +1234,35 @@ export def Generator {
             Ast.Node arm = node.Children[index]
             string body = @NewLabel()
             string next = @NewLabel()
+            number armMark = @Next
+            @PushScope()
             number p = 0
             while (p < len(arm.Children) - 1) {
                 Ast.Node pattern = arm.Children[p]
                 if (pattern.Kind == Ast.NodeKind::IdentifierExpression and pattern.Value == "wildcard") {
                     @Emit("JMP " .: body)
+                } else if (pattern.Kind == Ast.NodeKind::CallExpression and pattern.Children[0].Kind == Ast.NodeKind::ScopeExpression) {
+                    << `Shape::Circle(r)`: the same variant, then r gets the field.
+                    @Emit("JF r" .: @VariantCheck(pattern.Children[0], subject) .: " " .: next)
+                    number field = 0
+                    while (field < len(pattern.Children) - 1) {
+                        Ast.Node name = pattern.Children[field + 1]
+                        if (name.Kind == Ast.NodeKind::IdentifierExpression and name.Name != "_") {
+                            number slot = @Alloc()
+                            number at = @Alloc()
+                            @Emit("MOVE r" .: slot .: " r" .: subject)
+                            @Emit("LOADI r" .: at .: " " .: field)
+                            @Emit("CALLB r" .: slot .: " __field r" .: slot .: " 2")
+                            @Declare(name.Name, slot)
+                        }
+                        field += 1
+                    }
+                    @Emit("JMP " .: body)
+                } else if (pattern.Kind == Ast.NodeKind::ScopeExpression) {
+                    << `Shape::Circle`: any Circle, whatever its fields.
+                    number patternMark = @Next
+                    @Emit("JT r" .: @VariantCheck(pattern, subject) .: " " .: body)
+                    @Next = patternMark
                 } else {
                     number patternMark = @Next
                     number value = @Operand(pattern)
@@ -1070,12 +1276,25 @@ export def Generator {
             @Emit("JMP " .: next)
             @Mark(body)
             @Statement(arm.Children[len(arm.Children) - 1])
+            @PopScope()
+            @Next = armMark
             @Emit("JMP " .: done)
             @Mark(next)
             index += 1
         }
         @Mark(done)
         @Next = mark
+    }
+
+    << Register holding whether `subject` is the variant `scope` names
+    << (same enum and variant; the fields do not matter).
+    number VariantCheck(Ast.Node scope, number subject) {
+        number test = @Alloc()
+        number plain = @Alloc()
+        @Emit("MOVE r" .: test .: " r" .: subject)
+        @Expression(scope, plain)
+        @Emit("CALLB r" .: test .: " __samevariant r" .: test .: " 2")
+        return test
     }
 
     << TRY puts the message in `error` and the reported object (or null) in
@@ -1120,13 +1339,7 @@ export def Generator {
             index += 1
         }
         << No clause took it: raise the same error (object or message) again.
-        number again = @Alloc()
-        string raise = @NewLabel()
-        @Emit("MOVE r" .: again .: " r" .: thrown)
-        @Emit("JT r" .: again .: " " .: raise)
-        @Emit("MOVE r" .: again .: " r" .: error)
-        @Mark(raise)
-        @Emit("CALLB r" .: again .: " report r" .: again .: " 1")
+        @Reraise(error, thrown)
         @Mark(done)
         @Next = mark
     }
@@ -1422,6 +1635,24 @@ export def Generator {
         number count = len(node.Children) - 1
         string head = ""
 
+        if (callee.Kind == Ast.NodeKind::ScopeExpression) {
+            << `Shape::Circle(2.0)`: the variant, then its fields.
+            number first = @Next
+            number index = 0
+            while (index <= count) {
+                @Alloc()
+                index += 1
+            }
+            @Expression(callee, first)
+            index = 0
+            while (index < count) {
+                @Expression(node.Children[index + 1], first + 1 + index)
+                index += 1
+            }
+            @Emit("CALLB r" .: target .: " __enumfields r" .: first .: " " .: (count + 1))
+            return
+        }
+
         if (callee.Kind == Ast.NodeKind::IdentifierExpression) {
             if (@Local(callee.Name) >= 0) {
                 << A local holding a lambda.
@@ -1662,7 +1893,8 @@ export string Generate(Ast.Module module, array<TokenModule.Token> tokens, strin
         AliasNames = array<string>(),
         AliasTargets = array<string>(),
         Scopes = array<Scope>(),
-        Loops = array<Loop>()
+        Loops = array<Loop>(),
+        Deferred = array<Pending>()
     }
     return generator.Generate(module)
 }

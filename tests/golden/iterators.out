@@ -1,0 +1,21 @@
+item sword
+item shield
+item bow
+item lantern
+2
+15
+count 3
+count 2
+count 1
+1-1
+1-2
+3-1
+3-2
+Items called 3 times
+member Ada
+member Linus
+10
+use x
+done x
+use y
+done y

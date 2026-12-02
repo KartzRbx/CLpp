@@ -217,6 +217,8 @@ pub enum Builtin {
     Freeze,
     Unfreeze,
     IsFreeze,
+    Assert,
+    AssertEqual,
     /// `@clpp.<module>` member from stdlib.rs.
     Native(&'static str, &'static str),
 }
@@ -238,6 +240,8 @@ impl Builtin {
             "freeze" => Builtin::Freeze,
             "unfreeze" => Builtin::Unfreeze,
             "isfreeze" => Builtin::IsFreeze,
+            "assert" => Builtin::Assert,
+            "assertEqual" => Builtin::AssertEqual,
             _ => return None,
         })
     }
@@ -377,6 +381,51 @@ fn display(value: &Value, out: &mut String, depth: usize) {
     }
 }
 
+/// `assertEqual`: equal values, or arrays and dictionaries with the same
+/// contents (compared by how they print).
+fn same_for_tests(a: &Value, b: &Value) -> bool {
+    values_equal(a, b)
+        || (matches!((a, b), (Value::Array(_), Value::Array(_)) | (Value::Dict(_), Value::Dict(_))) && to_text(a) == to_text(b))
+}
+
+/// A value in an assertEqual message: text in quotes, so "5" and 5 differ.
+fn shown_for_tests(v: &Value) -> String {
+    match v {
+        Value::Str(s) => format!("\"{}\"", s.text),
+        other => to_text(other),
+    }
+}
+
+/// Runs a file, then each function named Test... (no parameters) on its
+/// own: the name and how it ended, in the order they are declared.
+pub fn run_test_functions(interp: &mut Interp, path: &Path) -> Result<Vec<(String, Result<(), String>)>, String> {
+    let module = match interp.load_module(path) {
+        Ok(m) => m,
+        Err(Flow::Error(e)) => return Err(render_error(&e)),
+        Err(_) => return Err("error: 'break' or 'continue' outside of a loop".into()),
+    };
+    let mut tests: Vec<(usize, String, Rc<FnDecl>)> = module
+        .globals
+        .borrow()
+        .iter()
+        .filter_map(|(name, v)| match v {
+            Value::Func(decl, _) if name.starts_with("Test") && decl.params.is_empty() => Some((decl.line, name.clone(), decl.clone())),
+            _ => None,
+        })
+        .collect();
+    tests.sort_by(|a, b| (a.0, &a.1).cmp(&(b.0, &b.1)));
+    let mut results = Vec::new();
+    for (_, name, decl) in tests {
+        let outcome = match interp.call_function(&decl, module.clone(), None, Vec::new(), &name) {
+            Ok(_) => Ok(()),
+            Err(Flow::Error(e)) => Err(render_error(&e)),
+            Err(_) => Err("error: 'break' or 'continue' outside of a loop".into()),
+        };
+        results.push((name, outcome));
+    }
+    Ok(results)
+}
+
 pub fn to_text(value: &Value) -> String {
     let mut out = String::new();
     display(value, &mut out, 0);
@@ -394,7 +443,13 @@ fn values_equal(a: &Value, b: &Value) -> bool {
         (Value::Enum(e1, i1, f1), Value::Enum(e2, i2, f2)) => {
             Rc::ptr_eq(e1, e2) && i1 == i2 && f1.len() == f2.len() && f1.iter().zip(f2.iter()).all(|(a, b)| values_equal(a, b))
         }
-        (Value::Object(x), Value::Object(y)) => Rc::ptr_eq(x, y),
+        (Value::Object(x), Value::Object(y)) => {
+            // A value def is equal to another with the same fields.
+            Rc::ptr_eq(x, y)
+                || (x.def.decl.is_value
+                    && Rc::ptr_eq(&x.def, &y.def)
+                    && x.fields.borrow().iter().zip(y.fields.borrow().iter()).all(|(a, b)| values_equal(a, b)))
+        }
         (Value::Array(x), Value::Array(y)) => Rc::ptr_eq(x, y),
         (Value::Dict(x), Value::Dict(y)) => Rc::ptr_eq(x, y),
         (Value::Type(x), Value::Type(y)) => Rc::ptr_eq(x, y),
@@ -442,6 +497,20 @@ impl RtError {
 
 // ==================================================================== modules
 
+/// What a REPL session keeps between entries.
+pub struct ReplSession {
+    module: Rc<Module>,
+}
+
+impl ReplSession {
+    /// Names declared so far, with the kind of value each holds.
+    pub fn names(&self) -> Vec<String> {
+        let mut names: Vec<String> = self.module.globals.borrow().iter().map(|(n, v)| format!("{} ({})", n, v.type_name())).collect();
+        names.sort();
+        names
+    }
+}
+
 pub struct Module {
     pub name: String,
     pub path: PathBuf,
@@ -479,6 +548,44 @@ pub struct Interp {
     loading: Vec<PathBuf>,
     pub args: Vec<String>,
     depth: usize,
+    /// `clpp-boot debug`: asked before each statement whether to pause.
+    pub(crate) debug: Option<Box<dyn crate::dap::Hook>>,
+    /// While debugging: (function or file, file path, current line) per call.
+    call_stack: Vec<(String, String, usize)>,
+}
+
+/// What the debugger sees when the program pauses.
+pub struct Snapshot {
+    /// Innermost last: (name, file, line).
+    pub stack: Vec<(String, String, usize)>,
+    pub locals: Vec<(String, Value)>,
+    pub globals: Vec<(String, Value)>,
+}
+
+/// A value as the debugger shows it: text in quotes, collections and
+/// objects with their contents.
+pub fn debug_text(v: &Value) -> String {
+    shown_for_tests(v)
+}
+
+pub fn debug_type(v: &Value) -> String {
+    v.type_name()
+}
+
+/// What can be expanded under a value: elements, entries or fields.
+pub fn debug_children(v: &Value) -> Vec<(String, Value)> {
+    match v {
+        Value::Array(a) => a.borrow().iter().enumerate().map(|(i, x)| (format!("[{}]", i), x.clone())).collect(),
+        Value::Dict(d) => d.borrow().iter().map(|(k, x)| (format!("[{}]", shown_for_tests(k)), x.clone())).collect(),
+        Value::Object(o) => {
+            let mut names: Vec<(&String, &usize)> = o.def.field_index.iter().collect();
+            names.sort_by_key(|(_, i)| **i);
+            let fields = o.fields.borrow();
+            names.into_iter().filter_map(|(n, i)| fields.get(*i).map(|x| (n.clone(), x.clone()))).collect()
+        }
+        Value::Enum(e, i, fields) => e.decl.variants[*i].fields.iter().zip(fields).map(|(f, x)| (f.name.clone(), x.clone())).collect(),
+        _ => Vec::new(),
+    }
 }
 
 /// Same limit as the VM, so a program recurses equally deep on both.
@@ -486,7 +593,70 @@ const MAX_CALL_DEPTH: usize = 20_000;
 
 impl Interp {
     pub fn new(args: Vec<String>) -> Interp {
-        Interp { captured: None, modules: HashMap::new(), loading: Vec::new(), args, depth: 0 }
+        Interp { captured: None, modules: HashMap::new(), loading: Vec::new(), args, depth: 0, debug: None, call_stack: Vec::new() }
+    }
+
+    /// A module that lives for a whole REPL session.
+    pub fn repl_session(&mut self, path: &Path) -> ReplSession {
+        let module = Rc::new(Module {
+            name: "repl".into(),
+            path: path.to_path_buf(),
+            shown: "<repl>".into(),
+            globals: RefCell::new(HashMap::new()),
+            exports: RefCell::new(HashSet::new()),
+            types: RefCell::new(HashMap::new()),
+            consts: RefCell::new(HashSet::new()),
+            returned: RefCell::new(None),
+        });
+        ReplSession { module }
+    }
+
+    /// Runs one REPL entry in the session's module. A bare expression gives
+    /// its value back (text in quotes); declarations replace earlier ones.
+    pub fn repl_run(&mut self, session: &ReplSession, text: &str) -> Result<Option<String>, String> {
+        let tokens = lex::lex(text, "<repl>")?;
+        let program = parse::parse(tokens, "<repl>", "repl")?;
+        let module = session.module.clone();
+        if let [Item::Stmt(Stmt { kind: StmtKind::Expr(e), .. })] = program.items.as_slice() {
+            let prints = matches!(&e.kind, ExprKind::Call(c, _) if matches!(&c.kind, ExprKind::Ident(n) if n == "post" || n == "warn"));
+            let mut frame = Frame::new(module, None);
+            return match self.eval(&mut frame, e) {
+                Ok(Value::Null) => Ok(None),
+                Ok(_) if prints => Ok(None),
+                Ok(v) => Ok(Some(shown_for_tests(&v))),
+                Err(Flow::Error(err)) => Err(render_error(&err)),
+                Err(_) => Err("error: 'break', 'continue' or 'return' outside of a function".into()),
+            };
+        }
+        // Declaring a name again replaces it.
+        for item in &program.items {
+            let name = match item {
+                Item::Function { decl, .. } => Some(decl.name.clone()),
+                Item::Def { decl, .. } => Some(decl.name.clone()),
+                Item::Enum { decl, .. } => Some(decl.name.clone()),
+                Item::TypeAlias { name, .. } => Some(name.clone()),
+                Item::Global { stmt, .. } => match &stmt.kind {
+                    StmtKind::Var { name, .. } => Some(name.clone()),
+                    _ => None,
+                },
+                Item::Link { path, alias, .. } => alias.clone().or_else(|| {
+                    stdlib::module_alias(path)
+                        .map(|(_, a)| a.to_string())
+                        .or_else(|| stdlib::std_alias(path).map(str::to_string))
+                        .or_else(|| Path::new(path).file_stem().and_then(|s| s.to_str()).map(str::to_string))
+                }),
+                Item::Stmt(_) => None,
+            };
+            if let Some(n) = name {
+                module.globals.borrow_mut().remove(&n);
+                module.consts.borrow_mut().remove(&n);
+            }
+        }
+        match self.init_module(&module, program, "<repl>") {
+            Ok(()) => Ok(None),
+            Err(Flow::Error(e)) => Err(render_error(&e)),
+            Err(_) => Err("error: 'break' or 'continue' outside of a loop".into()),
+        }
     }
 
     pub fn run_file(&mut self, path: &Path) -> Result<(), String> {
@@ -498,7 +668,7 @@ impl Interp {
         }
     }
 
-    fn load_module(&mut self, path: &Path) -> R<Rc<Module>> {
+    pub(crate) fn load_module(&mut self, path: &Path) -> R<Rc<Module>> {
         let canonical = match std::fs::canonicalize(path) {
             Ok(p) => p,
             Err(e) => return fail(format!("cannot open '{}': {}", path.display(), e)),
@@ -540,7 +710,14 @@ impl Interp {
         });
 
         self.loading.push(canonical.clone());
+        let debugging = self.debug.is_some();
+        if debugging {
+            self.call_stack.push((format!("{} (top level)", module.name), module.shown.clone(), 1));
+        }
         let result = self.init_module(&module, program, &display_name);
+        if debugging {
+            self.call_stack.pop();
+        }
         self.loading.pop();
         result?;
         self.modules.insert(canonical, module.clone());
@@ -553,7 +730,7 @@ impl Interp {
         // Pass 1: declarations become visible before any statement runs.
         for item in &program.items {
             let (name, value, exported) = match item {
-                Item::Link { path, alias, .. } if path.starts_with('@') => {
+                Item::Link { path, alias, .. } if path.starts_with('@') && stdlib::std_file(path).is_none() => {
                     let native = match native_module(path) {
                         Some(m) => m,
                         None => return fail(format!("{}: unknown standard module '{}'", file, path)),
@@ -562,7 +739,8 @@ impl Interp {
                     (name, Value::Module(native), false)
                 }
                 Item::Link { path, alias, line, .. } => {
-                    let target = base_dir.join(path);
+                    let std_file = if path.starts_with('@') { stdlib::std_file(path) } else { None };
+                    let target = std_file.clone().unwrap_or_else(|| base_dir.join(path));
                     let linked = self.load_module(&target).map_err(|flow| match flow {
                         Flow::Error(mut e) => {
                             if e.location.is_none() {
@@ -574,7 +752,10 @@ impl Interp {
                         }
                         other => other,
                     })?;
-                    let name = alias.clone().unwrap_or_else(|| linked.name.clone());
+                    let name = alias
+                        .clone()
+                        .or_else(|| std_file.as_ref().and_then(|_| stdlib::std_alias(path)).map(str::to_string))
+                        .unwrap_or_else(|| linked.name.clone());
                     (name, Value::Module(linked), false)
                 }
                 Item::Function { decl, exported } => {
@@ -674,6 +855,7 @@ impl Interp {
                     methods: decl.methods.clone(),
                     is_abstract: decl.is_abstract,
                     is_final: decl.is_final,
+                    is_value: decl.is_value,
                 });
                 let info = Rc::new(DefInfo { decl: merged, module: module.clone(), field_index, methods, field_modules, base: Some(base) });
                 module.globals.borrow_mut().insert(decl.name.clone(), Value::Type(info));
@@ -766,18 +948,122 @@ impl Interp {
 
     fn exec_block(&mut self, frame: &mut Frame, stmts: &[Stmt]) -> R<()> {
         frame.scopes.push(HashMap::new());
+        let result = self.run_stmts(frame, stmts);
+        frame.scopes.pop();
+        result
+    }
+
+    /// Runs statements in the current scope. A `defer` is kept and runs when
+    /// they end, however they end, the last one first. An error in a defer
+    /// replaces how the block was ending.
+    fn run_stmts(&mut self, frame: &mut Frame, stmts: &[Stmt]) -> R<()> {
+        let mut deferred: Vec<&Stmt> = Vec::new();
         let mut result = Ok(());
         for stmt in stmts {
+            if let StmtKind::Defer(_) = stmt.kind {
+                deferred.push(stmt);
+                continue;
+            }
             if let Err(flow) = self.exec(frame, stmt) {
                 result = Err(flow);
                 break;
             }
         }
-        frame.scopes.pop();
+        for stmt in deferred.into_iter().rev() {
+            let StmtKind::Defer(body) = &stmt.kind else { continue };
+            let file = frame.module.shown.clone();
+            match self.exec_block(frame, body).map_err(|f| locate(f, &file, stmt.line)) {
+                Ok(()) => {}
+                Err(Flow::Error(e)) => result = Err(Flow::Error(e)),
+                Err(_) => {
+                    result = fail("a defer cannot leave with return, break or continue").map_err(|f| locate(f, &file, stmt.line));
+                }
+            }
+        }
         result
     }
 
+    /// A match pattern naming an enum variant: `Shape::Circle(r)` or
+    /// `Shape::Circle` (any Circle, whatever its fields). None when the
+    /// pattern is not one; Some(None) when the value is another variant.
+    fn variant_test(&mut self, frame: &mut Frame, pattern: &Expr, value: &Value) -> R<Option<Option<HashMap<String, Value>>>> {
+        let (base, variant, names) = match crate::ast::variant_pattern(pattern) {
+            Some((b, v, n)) => (b, v, Some(n)),
+            None => match &pattern.kind {
+                ExprKind::Scope(b, v) => (&**b, v.as_str(), None),
+                _ => return Ok(None),
+            },
+        };
+        let Ok(Value::EnumType(info)) = self.eval(frame, base) else { return Ok(None) };
+        let Some(index) = info.decl.variants.iter().position(|v| v.name == variant) else {
+            return fail(format!("enum class {} has no member '{}'", info.decl.name, variant));
+        };
+        let Value::Enum(e, i, fields) = value else { return Ok(Some(None)) };
+        if !Rc::ptr_eq(e, &info) || *i != index {
+            return Ok(Some(None));
+        }
+        let mut bound = HashMap::new();
+        if let Some(names) = names {
+            if names.len() != fields.len() {
+                return fail(format!("{}::{} has {} field(s), the pattern names {}", info.decl.name, variant, fields.len(), names.len()));
+            }
+            for (n, v) in names.iter().zip(fields) {
+                match &n.kind {
+                    ExprKind::Ident(name) if name == "_" => {}
+                    ExprKind::Ident(name) => {
+                        bound.insert(name.clone(), v.clone());
+                    }
+                    _ => return fail("a match pattern takes names for the fields: write a name or _"),
+                }
+            }
+        }
+        Ok(Some(Some(bound)))
+    }
+
+    /// Debugging: note where the program is, and pause when the debugger
+    /// wants to (a breakpoint, a step).
+    fn debug_hook(&mut self, frame: &Frame, line: usize) -> R<()> {
+        let Some(mut dbg) = self.debug.take() else { return Ok(()) };
+        let file = frame.module.shown.clone();
+        if let Some(top) = self.call_stack.last_mut() {
+            top.1 = file.clone();
+            top.2 = line;
+        }
+        let depth = self.call_stack.len();
+        let result = if dbg.should_pause(&file, line, depth) {
+            let mut locals: Vec<(String, Value)> = Vec::new();
+            for scope in &frame.scopes {
+                let mut names: Vec<(&String, &Value)> = scope.iter().collect();
+                names.sort_by(|a, b| a.0.cmp(b.0));
+                for (n, v) in names {
+                    locals.retain(|(m, _)| m != n);
+                    locals.push((n.clone(), v.clone()));
+                }
+            }
+            if let Some(o) = &frame.this {
+                locals.insert(0, ("@this".into(), Value::Object(o.clone())));
+            }
+            let mut globals: Vec<(String, Value)> = frame
+                .module
+                .globals
+                .borrow()
+                .iter()
+                .filter(|(_, v)| !matches!(v, Value::Func(..) | Value::Type(_) | Value::EnumType(_) | Value::Module(_)))
+                .map(|(n, v)| (n.clone(), v.clone()))
+                .collect();
+            globals.sort_by(|a, b| a.0.cmp(&b.0));
+            dbg.paused(Snapshot { stack: self.call_stack.clone(), locals, globals })
+        } else {
+            Ok(())
+        };
+        self.debug = Some(dbg);
+        result.or_else(|m| fail(m))
+    }
+
     fn exec(&mut self, frame: &mut Frame, stmt: &Stmt) -> R<()> {
+        if self.debug.is_some() {
+            self.debug_hook(frame, stmt.line)?;
+        }
         let file = frame.module.shown.clone();
         self.exec_inner(frame, stmt).map_err(|f| locate(f, &file, stmt.line))
     }
@@ -847,6 +1133,17 @@ impl Interp {
                     Value::Dict(d) => d.borrow().iter().map(|(k, _)| k.clone()).collect(),
                     Value::Str(s) => s.text.chars().map(|c| Value::str(c.to_string())).collect(),
                     Value::Range(a, b) => (a..b).map(Value::Int).collect(),
+                    // A def with `array<T> Items()` iterates what it returns.
+                    Value::Object(obj) => match obj.def.methods.get("Items").cloned() {
+                        Some((decl, module)) => {
+                            let label = format!("{}.Items", obj.def.decl.name);
+                            match self.call_function(&decl, module, Some(obj.clone()), Vec::new(), &label)? {
+                                Value::Array(a) => a.borrow().clone(),
+                                other => return fail(format!("{} must return an array, got {}", label, other.type_name())),
+                            }
+                        }
+                        None => return fail(format!("cannot iterate over {}: give it a method array<T> Items()", obj.def.decl.name)),
+                    },
                     other => return fail(format!("cannot iterate over {}", other.type_name())),
                 };
                 for item in items {
@@ -867,20 +1164,32 @@ impl Interp {
                 let value = self.eval(frame, subject)?;
                 for arm in arms {
                     let mut hit = false;
+                    let mut bound = HashMap::new();
                     for pattern in &arm.patterns {
                         hit = match pattern {
                             None => true,
-                            Some(p) => {
-                                let candidate = self.eval(frame, p)?;
-                                values_equal(&value, &candidate)
-                            }
+                            Some(p) => match self.variant_test(frame, p, &value)? {
+                                // `Shape::Circle(r)`: the names get the fields.
+                                Some(Some(names)) => {
+                                    bound = names;
+                                    true
+                                }
+                                Some(None) => false,
+                                None => {
+                                    let candidate = self.eval(frame, p)?;
+                                    values_equal(&value, &candidate)
+                                }
+                            },
                         };
                         if hit {
                             break;
                         }
                     }
                     if hit {
-                        return self.exec_block(frame, &arm.body);
+                        frame.scopes.push(bound);
+                        let result = self.exec_block(frame, &arm.body);
+                        frame.scopes.pop();
+                        return result;
                     }
                 }
                 Ok(())
@@ -924,6 +1233,8 @@ impl Interp {
                     other => other,
                 }
             }
+            // Blocks keep their defers (run_stmts); one reaching here has no block.
+            StmtKind::Defer(_) => fail("'defer' belongs inside a function or a block { ... }"),
             StmtKind::Break => Err(Flow::Break),
             StmtKind::Continue => Err(Flow::Continue),
             StmtKind::Return(value) => {
@@ -1081,6 +1392,12 @@ impl Interp {
             ExprKind::Call(callee, args) => self.call_expr(frame, callee, args),
             ExprKind::Unary(op, operand) => {
                 let v = self.eval(frame, operand)?;
+                if let (true, Value::Object(obj)) = (op == "-", &v) {
+                    if let Some((decl, module)) = obj.def.methods.get("__neg").cloned() {
+                        let label = format!("{}.operator -", obj.def.decl.name);
+                        return self.call_function(&decl, module, Some(obj.clone()), Vec::new(), &label);
+                    }
+                }
                 match (op.as_str(), v) {
                     ("not", v) => Ok(Value::Bool(!truthy(&v))),
                     ("-", Value::Int(i)) => Ok(Value::Int(i.wrapping_neg())),
@@ -1115,7 +1432,7 @@ impl Interp {
                 }
                 let l = self.eval(frame, left)?;
                 let r = self.eval(frame, right)?;
-                binary(op, &l, &r)
+                self.operate(op, l, r)
             }
             ExprKind::Assign(op, target, value) => {
                 if op == "=" {
@@ -1125,6 +1442,13 @@ impl Interp {
                 }
                 let rhs = self.eval(frame, value)?;
                 let bin = &op[..op.len() - 1];
+                // `position += step` on a def with `operator +`.
+                let current = self.eval(frame, target)?;
+                if matches!(current, Value::Object(_)) {
+                    let v = self.operate(bin, current, rhs)?;
+                    self.store(frame, target, v.clone())?;
+                    return Ok(v);
+                }
                 let mut result = Value::Null;
                 self.update(frame, target, &mut |current| {
                     let v = binary(bin, &current, &rhs)?;
@@ -1465,7 +1789,24 @@ impl Interp {
         }
     }
 
-    fn call_function(
+    /// `a + b` where `a` is an object whose def defines the operator (`b` for
+    /// `>` and `<=`, which swap the sides). Without one, plain arithmetic.
+    fn operate(&mut self, op: &str, l: Value, r: Value) -> R<Value> {
+        let null_check = (op == "==" || op == "!=") && (matches!(l, Value::Null) || matches!(r, Value::Null));
+        if let (Some((method, swap, negate)), false) = (crate::parse::operator_call(op), null_check) {
+            let (receiver, argument) = if swap { (&r, &l) } else { (&l, &r) };
+            if let Value::Object(obj) = receiver {
+                if let Some((decl, module)) = obj.def.methods.get(method).cloned() {
+                    let label = format!("{}.operator {}", obj.def.decl.name, op);
+                    let v = self.call_function(&decl, module, Some(obj.clone()), vec![argument.clone()], &label)?;
+                    return Ok(if negate { Value::Bool(!truthy(&v)) } else { v });
+                }
+            }
+        }
+        binary(op, &l, &r)
+    }
+
+    pub(crate) fn call_function(
         &mut self,
         decl: &Rc<FnDecl>,
         module: Rc<Module>,
@@ -1484,6 +1825,10 @@ impl Interp {
         if self.depth >= MAX_CALL_DEPTH {
             return fail(format!("call depth limit ({}) exceeded in {}", MAX_CALL_DEPTH, label));
         }
+        let debugging = self.debug.is_some();
+        if debugging {
+            self.call_stack.push((label.to_string(), module.shown.clone(), decl.line));
+        }
         let mut frame = Frame::new(module, this);
         let env = self.captured.take();
         if let Some(captured) = &env {
@@ -1497,21 +1842,19 @@ impl Interp {
             frame.scopes[params_scope].insert(name.clone(), value);
         }
         self.depth += 1;
-        let mut result = Ok(Value::Null);
-        for stmt in &decl.body {
-            if let Err(flow) = self.exec(&mut frame, stmt) {
-                result = match flow {
-                    Flow::Return(v) => Ok(v),
-                    Flow::Error(mut e) => {
-                        e.trace.push(format!("{} ({}:{})", label, frame.module.shown, decl.line));
-                        Err(Flow::Error(e))
-                    }
-                    _ => fail(format!("'break' or 'continue' outside of a loop in {}", label)),
-                };
-                break;
+        let result = match self.run_stmts(&mut frame, &decl.body) {
+            Ok(()) => Ok(Value::Null),
+            Err(Flow::Return(v)) => Ok(v),
+            Err(Flow::Error(mut e)) => {
+                e.trace.push(format!("{} ({}:{})", label, frame.module.shown, decl.line));
+                Err(Flow::Error(e))
             }
-        }
+            Err(_) => fail(format!("'break' or 'continue' outside of a loop in {}", label)),
+        };
         self.depth -= 1;
+        if debugging {
+            self.call_stack.pop();
+        }
         if let Some(captured) = env {
             // Keep what the call changed for the lambda's next call.
             let mut vars = captured.borrow_mut();
@@ -1534,12 +1877,12 @@ impl Interp {
         match b {
             Builtin::Post => {
                 arity(1, "post")?;
-                println!("{}", to_text(&args[0]));
+                stdlib::write_out(&format!("{}\n", to_text(&args[0])), false);
                 Ok(Value::Null)
             }
             Builtin::Warn => {
                 arity(1, "warn")?;
-                eprintln!("warning: {}", to_text(&args[0]));
+                stdlib::write_out(&format!("warning: {}\n", to_text(&args[0])), true);
                 Ok(Value::Null)
             }
             Builtin::Report => {
@@ -1578,6 +1921,22 @@ impl Interp {
                     other => return fail(format!("{}() needs an array, a dictionary or an object, got {}", name, other.type_name())),
                 };
                 Ok(if matches!(b, Builtin::IsFreeze) { Value::Bool(frozen) } else { v })
+            }
+            Builtin::Assert => {
+                arity(2, "assert")?;
+                if truthy(&args[0]) {
+                    Ok(Value::Null)
+                } else {
+                    fail(format!("assertion failed: {}", to_text(&args[1])))
+                }
+            }
+            Builtin::AssertEqual => {
+                arity(2, "assertEqual")?;
+                if same_for_tests(&args[0], &args[1]) {
+                    Ok(Value::Null)
+                } else {
+                    fail(stdlib::assert_equal_message(&shown_for_tests(&args[1]), &shown_for_tests(&args[0])))
+                }
             }
             Builtin::Push => {
                 if args.len() < 2 {
@@ -1849,6 +2208,11 @@ fn default_for(ty: &TypeName) -> Value {
 
 fn set_member(obj: &Value, name: &str, value: Value, caller_this: Option<&Rc<Object>>) -> R<()> {
     writable(obj)?;
+    if let Value::Object(o) = obj {
+        if o.def.decl.is_value {
+            return fail(format!("{} is a value def: its fields cannot change; create a new {} instead", o.def.decl.name, o.def.decl.name));
+        }
+    }
     match obj {
         Value::Object(o) => match o.def.field_index.get(name) {
             Some(i) => {
