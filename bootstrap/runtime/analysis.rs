@@ -5,6 +5,7 @@ use crate::ast::*;
 use crate::lex::{self, Tk, Token};
 use crate::parse;
 use std::collections::HashMap;
+use std::rc::Rc;
 use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -39,6 +40,8 @@ pub enum SymKind {
     Param,
     Local,
     Builtin,
+    /// `def Named = { string Describe() }`: a structural contract.
+    Interface,
 }
 
 #[derive(Debug, Clone)]
@@ -104,6 +107,9 @@ pub const BUILTINS: &[(&str, &str, &str)] = &[
     ("find", "number find(array<T> items, T value)", "Index of a value, or -1. With a string, the index of a substring."),
     ("sort", "void sort(array<T> items)", "Sorts numbers or strings in place."),
     ("args", "array<string> args()", "Command-line arguments passed after the file name."),
+    ("freeze", "T freeze(T value)", "Makes an array, dictionary or object read-only and returns it. Changing it afterwards is an error."),
+    ("unfreeze", "T unfreeze(T value)", "Makes a frozen array, dictionary or object writable again and returns it."),
+    ("isfreeze", "bool isfreeze(any value)", "Whether an array, dictionary or object is frozen."),
 ];
 
 pub const KEYWORDS: &[&str] = &[
@@ -280,6 +286,27 @@ pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
         }
     }
 
+    // Files linked by linked files (a base def two links away, say): kept
+    // under keys that are never an alias, so only path lookups find them.
+    let mut queue: Vec<(PathBuf, usize)> = analysis
+        .linked
+        .values()
+        .flat_map(|l| l.links.iter().filter(|k| !k.native).map(|k| (k.target.clone(), 1)))
+        .collect();
+    while let Some((target, depth)) = queue.pop() {
+        if depth > 4 || analysis.linked.values().any(|l| l.path == target) || target == analysis.path {
+            continue;
+        }
+        let Some(linked_text) = loader(&target) else { continue };
+        let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string();
+        let (_, linked_program, _) = parse_text(&linked_text, &stem);
+        if let Some(p) = linked_program {
+            let idx = build_index(&target, &p, &linked_text);
+            queue.extend(idx.links.iter().filter(|k| !k.native).map(|k| (k.target.clone(), depth + 1)));
+            analysis.linked.insert(format!("\0{}", target.display()), idx);
+        }
+    }
+
     // Overrides without their own doc comment show the base method's.
     inherit_docs(&mut index, &analysis.linked);
     let linked_snapshot = analysis.linked.clone();
@@ -287,7 +314,7 @@ pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
         inherit_docs(linked, &linked_snapshot);
     }
 
-    let mut checker = Checker { a: &analysis, index: &index, diags: Vec::new(), scopes: Vec::new(), def: None, loops: 0, program: None };
+    let mut checker = Checker { a: &analysis, index: &index, diags: Vec::new(), scopes: Vec::new(), def: None, loops: 0, program: None, generics: Vec::new(), params: Vec::new(), top_line: None };
     checker.check_program(&program);
     let diags = checker.diags;
     let (type_diags, inferred) = {
@@ -371,6 +398,9 @@ pub fn typed_members<'a>(
         let (params, values): (Vec<String>, Vec<String>) = map.iter().cloned().unzip();
         crate::types::substitute(t, &params, &values)
     };
+    if def.kind == SymKind::Interface {
+        return interface_members(def, index, linked, convert, 0);
+    }
     let mut map = bind(&def.params, args.to_vec());
     let mut current = def;
     let mut ctx = index;
@@ -394,6 +424,47 @@ pub fn typed_members<'a>(
         map = bind(&base.params, base_args);
         current = base;
         ctx = next;
+    }
+    out
+}
+
+/// Members an interface requires: its own, then those of each part
+/// (`def Hero = Named & Movable & { ... }`), which may be defs or interfaces.
+fn interface_members<'a>(
+    iface: &'a Sym,
+    index: &'a FileIndex,
+    linked: &'a HashMap<String, FileIndex>,
+    convert: &dyn Fn(&str, &FileIndex) -> String,
+    depth: usize,
+) -> Vec<(Sym, &'a FileIndex)> {
+    let mut out: Vec<(Sym, &FileIndex)> = iface.children.iter().map(|c| (c.clone(), index)).collect();
+    if depth > 16 {
+        return out;
+    }
+    for part in iface.ty.as_deref().unwrap_or("").split(" & ").filter(|p| !p.is_empty()) {
+        let (base, args) = crate::types::split_type(part);
+        let found = match base.split_once('.') {
+            Some((alias, n)) => index
+                .links
+                .iter()
+                .find(|l| l.alias == alias)
+                .and_then(|link| linked.values().find(|l| l.path == link.target))
+                .and_then(|l| l.find(n).map(|s| (l, s))),
+            None => index.find(&base).map(|s| (index, s)),
+        };
+        let members = match found {
+            Some((ctx, s)) if s.kind == SymKind::Interface => interface_members(s, ctx, linked, convert, depth + 1),
+            Some((ctx, s)) if s.kind == SymKind::Def => {
+                let args: Vec<String> = args.iter().map(|a| convert(a, index)).collect();
+                typed_members(s, ctx, linked, &args, convert)
+            }
+            _ => Vec::new(),
+        };
+        for (m, ctx) in members {
+            if !out.iter().any(|(o, _)| o.name == m.name) {
+                out.push((m, ctx));
+            }
+        }
     }
     out
 }
@@ -512,6 +583,11 @@ pub fn strip_optional(ty: &str) -> String {
 /// The def that a type written in the file `from` refers to, with the index
 /// of the file that declares it.
 pub fn def_in_context<'a>(analysis: &'a Analysis, ty: &str, from: &Path) -> Option<(&'a FileIndex, &'a Sym)> {
+    def_through_aliases(analysis, ty, from, 0)
+}
+
+/// `def Wizard = Mage`: a type written with an alias finds the def it names.
+fn def_through_aliases<'a>(analysis: &'a Analysis, ty: &str, from: &Path, depth: usize) -> Option<(&'a FileIndex, &'a Sym)> {
     let main = analysis.index.as_ref()?;
     let ctx: &FileIndex = if from.as_os_str().is_empty() || from == analysis.path {
         main
@@ -527,12 +603,29 @@ pub fn def_in_context<'a>(analysis: &'a Analysis, ty: &str, from: &Path) -> Opti
             Some((alias, name)) => {
                 let link = ctx.links.iter().find(|l| l.alias == alias)?;
                 let target = analysis.linked.values().find(|l| l.path == link.target)?;
-                target.find(name).filter(|s| s.kind == SymKind::Def).map(|s| (target, s))
+                target.find(name).filter(|s| matches!(s.kind, SymKind::Def | SymKind::Interface)).map(|s| (target, s))
             }
-            None => ctx.find(base).filter(|s| s.kind == SymKind::Def).map(|s| (ctx, s)),
+            None => ctx.find(base).filter(|s| matches!(s.kind, SymKind::Def | SymKind::Interface)).map(|s| (ctx, s)),
         }
     };
-    lookup(ctx).or_else(|| lookup(main))
+    let alias = |ctx: &'a FileIndex| -> Option<(&'a FileIndex, &'a Sym)> {
+        if depth >= 8 {
+            return None;
+        }
+        let (owner, sym) = match base.split_once('.') {
+            Some((link_alias, name)) => {
+                let link = ctx.links.iter().find(|l| l.alias == link_alias)?;
+                let target = analysis.linked.values().find(|l| l.path == link.target)?;
+                (target, target.find(name)?)
+            }
+            None => (ctx, ctx.find(base)?),
+        };
+        if sym.kind != SymKind::TypeAlias {
+            return None;
+        }
+        def_through_aliases(analysis, sym.ty.as_deref()?, &owner.path, depth + 1)
+    };
+    lookup(ctx).or_else(|| lookup(main)).or_else(|| alias(ctx)).or_else(|| alias(main))
 }
 
 /// Does running `stmts` always leave the enclosing block (for `guard`)?
@@ -552,12 +645,49 @@ fn ends(stmts: &[Stmt], program: &Program, jumps: bool, depth: usize) -> bool {
         Some(StmtKind::Expr(Expr { kind: ExprKind::Call(callee, _), .. })) => never_returns(callee, program, depth),
         Some(StmtKind::Block(b)) => ends(b, program, jumps, depth),
         Some(StmtKind::If(_, a, Some(b))) => ends(a, program, jumps, depth) && ends(b, program, jumps, depth),
-        Some(StmtKind::Try { body, handler, .. }) => ends(body, program, jumps, depth) && ends(handler, program, jumps, depth),
+        Some(StmtKind::Try { body, catches }) => ends(body, program, jumps, depth) && catches.iter().all(|c| ends(&c.body, program, jumps, depth)),
         Some(StmtKind::Match(_, arms)) => {
             arms.iter().any(|a| a.patterns.iter().any(|p| p.is_none())) && arms.iter().all(|a| ends(&a.body, program, jumps, depth))
         }
         _ => false,
     }
+}
+
+/// Does every path through `stmts` end in `return` (or an error)? Loops
+/// like `while (true)` without a `break` never fall through either.
+fn always_returns(stmts: &[Stmt], program: &Program) -> bool {
+    // Any statement of the block that always returns ends it (what follows
+    // is unreachable, which is a separate warning).
+    stmts.iter().any(|s| returns(s, program))
+}
+
+fn returns(stmt: &Stmt, program: &Program) -> bool {
+    match Some(&stmt.kind) {
+        Some(StmtKind::Return(_)) => true,
+        Some(StmtKind::Expr(Expr { kind: ExprKind::Call(callee, _), .. })) => never_returns(callee, program, 0),
+        Some(StmtKind::Block(b)) => always_returns(b, program),
+        Some(StmtKind::If(_, a, Some(b))) => always_returns(a, program) && always_returns(b, program),
+        Some(StmtKind::Try { body, catches }) => always_returns(body, program) && catches.iter().all(|c| always_returns(&c.body, program)),
+        Some(StmtKind::Match(_, arms)) => {
+            arms.iter().any(|a| a.patterns.iter().any(|p| p.is_none())) && arms.iter().all(|a| always_returns(&a.body, program))
+        }
+        Some(StmtKind::While(Expr { kind: ExprKind::Bool(true), .. }, body)) => !breaks(body),
+        Some(StmtKind::Guard(..)) | None => false,
+        _ => false,
+    }
+}
+
+/// A `break` that leaves this loop (not one of an inner loop).
+fn breaks(stmts: &[Stmt]) -> bool {
+    stmts.iter().any(|s| match &s.kind {
+        StmtKind::Break => true,
+        StmtKind::Block(b) => breaks(b),
+        StmtKind::If(_, a, b) => breaks(a) || b.as_ref().map(|b| breaks(b)).unwrap_or(false),
+        StmtKind::Try { body, catches } => breaks(body) || catches.iter().any(|c| breaks(&c.body)),
+        StmtKind::Match(_, arms) => arms.iter().any(|a| breaks(&a.body)),
+        StmtKind::Guard(_, b) => breaks(b),
+        _ => false,
+    })
 }
 
 fn never_returns(callee: &Expr, program: &Program, depth: usize) -> bool {
@@ -568,9 +698,24 @@ fn never_returns(callee: &Expr, program: &Program, depth: usize) -> bool {
         _ => return false,
     };
     let method = matches!(callee.kind, ExprKind::Member(..));
+    // It never comes back only when it ends in an error and has no `return`
+    // anywhere (a `return` inside a loop is a way out).
+    let never = |f: &FnDecl| !has_return(&f.body) && ends(&f.body, program, false, depth + 1);
     program.items.iter().any(|item| match item {
-        Item::Function { decl, .. } if !method && &decl.name == name => ends(&decl.body, program, false, depth + 1),
-        Item::Def { decl, .. } if method => decl.methods.iter().any(|m| &m.name == name && ends(&m.body, program, false, depth + 1)),
+        Item::Function { decl, .. } if !method && &decl.name == name => never(decl),
+        Item::Def { decl, .. } if method => decl.methods.iter().any(|m| &m.name == name && never(m)),
+        _ => false,
+    })
+}
+
+fn has_return(stmts: &[Stmt]) -> bool {
+    stmts.iter().any(|s| match &s.kind {
+        StmtKind::Return(_) => true,
+        StmtKind::Block(b) | StmtKind::While(_, b) | StmtKind::DoWhile(b, _) | StmtKind::Guard(_, b) => has_return(b),
+        StmtKind::ForIn { body, .. } => has_return(body),
+        StmtKind::If(_, a, b) => has_return(a) || b.as_ref().map(|b| has_return(b)).unwrap_or(false),
+        StmtKind::Try { body, catches } => has_return(body) || catches.iter().any(|c| has_return(&c.body)),
+        StmtKind::Match(_, arms) => arms.iter().any(|a| has_return(&a.body)),
         _ => false,
     })
 }
@@ -840,23 +985,31 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                 sym.params = decl.type_params.clone();
                 let generic = if decl.type_params.is_empty() { String::new() } else { format!("<{}>", decl.type_params.join(", ")) };
                 let base = decl.base.as_ref().map(|b| format!(":{}", b.render())).unwrap_or_default();
-                let mut lines = vec![format!("def {}{}{} {{", decl.name, generic, base)];
+                let abstract_word = if decl.is_abstract { "abstract " } else if decl.is_final { "final " } else { "" };
+                let mut lines = vec![format!("{}def {}{}{} {{", abstract_word, decl.name, generic, base)];
                 for f in &decl.fields {
                     match &f.default {
                         Some(d) => lines.push(format!("    {} {} = {}", f.ty.render(), f.name, render_expr(d))),
                         None => lines.push(format!("    {} {}", f.ty.render(), f.name)),
                     }
-                    sym.children.push(leaf(
+                    let mut field = leaf(
                         f.pos,
                         &f.name,
                         SymKind::Field,
                         match &f.default { Some(d) => format!("{} {}.{} = {}", f.ty.render(), decl.name, f.name, render_expr(d)), None => format!("{} {}.{}", f.ty.render(), decl.name, f.name) },
                         true,
                         Some(f.ty.render()),
-                    ));
+                    );
+                    if f.visibility == Visibility::Private {
+                        field.signature = format!("!private {}", field.signature);
+                    }
+                    sym.children.push(field);
                 }
                 for m in &decl.methods {
-                    let method = function_sym(m, Some(&decl.name), text, path, true, SymKind::Method);
+                    let mut method = function_sym(m, Some(&decl.name), text, path, true, SymKind::Method);
+                    if m.visibility == Visibility::Private {
+                        method.signature = format!("!private {}", method.signature);
+                    }
                     lines.push(format!("    {}", method.signature.replacen(&format!("{}.", decl.name), "", 1)));
                     sym.children.push(method);
                 }
@@ -865,27 +1018,90 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                 symbols.push(sym);
             }
             Item::Enum { decl, exported } => {
+                let variant_names: Vec<&str> = decl.variants.iter().map(|v| v.name.as_str()).collect();
                 let mut sym = leaf(
                     decl.pos,
                     &decl.name,
                     SymKind::Enum,
-                    format!("enum class {} {{ {} }}", decl.name, decl.variants.join(", ")),
+                    format!("enum class {} {{ {} }}", decl.name, variant_names.join(", ")),
                     *exported,
                     None,
                 );
-                for (v, p) in decl.variants.iter().zip(&decl.variant_pos) {
-                    sym.children.push(leaf(*p, v, SymKind::Variant, format!("{}::{}", decl.name, v), true, None));
+                for v in &decl.variants {
+                    sym.children.push(leaf(v.pos, &v.name, SymKind::Variant, format!("{}::{}", decl.name, v.name), true, None));
                 }
                 symbols.push(sym);
             }
-            Item::TypeAlias { name, exported, pos } => {
-                symbols.push(leaf(*pos, name, SymKind::TypeAlias, format!("def {} = ...", name), *exported, None));
+            Item::TypeAlias { name, exported, pos, shape } => {
+                let builtin = |t: &TypeName| {
+                    matches!(t.base.as_str(), "number" | "float" | "string" | "bool" | "array" | "dictionary" | "optional" | "void")
+                        || crate::stdlib::is_numeric_type(&t.base)
+                };
+                match shape {
+                    // `def Named = Base & { string Describe() }`
+                    Some(sh) if !sh.members.is_empty() || (sh.parts.len() > 1 && sh.parts.iter().any(|p| !builtin(p))) => {
+                        let parts: Vec<String> = sh.parts.iter().map(TypeName::render).collect();
+                        let mut sym = leaf(*pos, name, SymKind::Interface, String::new(), *exported, (!parts.is_empty()).then(|| parts.join(" & ")));
+                        let head = if parts.is_empty() { format!("def {} = {{", name) } else { format!("def {} = {} & {{", name, parts.join(" & ")) };
+                        let mut lines = vec![head];
+                        for m in &sh.members {
+                            let member = match &m.params {
+                                Some(params) => {
+                                    let list: Vec<String> = params.iter().map(|(t, n)| format!("{} {}", t.render(), n)).collect();
+                                    let mut f = leaf(m.pos, &m.name, SymKind::Method, format!("{} {}.{}({})", m.ty.render(), name, m.name, list.join(", ")), true, Some(m.ty.render()));
+                                    f.arity = Some(params.len());
+                                    f.params = params.iter().map(|(t, _)| t.render()).collect();
+                                    f
+                                }
+                                None => leaf(m.pos, &m.name, SymKind::Field, format!("{} {}.{}", m.ty.render(), name, m.name), true, Some(m.ty.render())),
+                            };
+                            lines.push(format!("    {}", member.signature.replacen(&format!("{}.", name), "", 1)));
+                            sym.children.push(member);
+                        }
+                        lines.push("}".into());
+                        sym.signature = lines.join("\n");
+                        symbols.push(sym);
+                    }
+                    // `def Id = number`: another name for a type.
+                    Some(sh) if sh.parts.len() == 1 => {
+                        let target = sh.parts[0].render();
+                        symbols.push(leaf(*pos, name, SymKind::TypeAlias, format!("def {} = {}", name, target), *exported, Some(target)));
+                    }
+                    _ => symbols.push(leaf(*pos, name, SymKind::TypeAlias, format!("def {} = ...", name), *exported, None)),
+                }
             }
             Item::Global { stmt, exported } => {
                 if let StmtKind::Var { name, ty, pos, init, .. } = &stmt.kind {
                     let ty_text = ty.as_ref().map(TypeName::render).unwrap_or_else(|| "auto".into());
                     let signature = var_signature(&ty_text, name, init.as_ref());
                     symbols.push(leaf(*pos, name, SymKind::Variable, signature, *exported, ty.as_ref().map(TypeName::render)));
+                }
+            }
+            // `return { Teste = func() -> void { ... }, Version = 2 }` at the
+            // top level: the table's keys are members of the module.
+            Item::Stmt(Stmt { kind: StmtKind::Return(Some(Expr { kind: ExprKind::DictLit(entries), line })), .. }) => {
+                for (key, value) in entries {
+                    let name = match key {
+                        DictKey::Name(n) => n.clone(),
+                        DictKey::Expr(Expr { kind: ExprKind::Str(s), .. }) => s.to_string(),
+                        _ => continue,
+                    };
+                    if symbols.iter().any(|s| s.name == name) {
+                        continue;
+                    }
+                    let sym = match &value.kind {
+                        ExprKind::Lambda(decl) => {
+                            let mut f = function_sym(decl, None, text, path, true, SymKind::Function);
+                            f.signature = f.signature.replacen(&decl.name, &name, 1);
+                            f.name = name;
+                            f
+                        }
+                        _ => {
+                            let pos = Pos { line: value.line.max(*line), col: 1 };
+                            leaf(pos, &name, SymKind::Variable, format!("{} = {}", name, render_expr(value)), true, literal_type(value))
+                        }
+                    };
+                    symbols.push(sym);
                 }
             }
             Item::Stmt(_) => {}
@@ -925,6 +1141,13 @@ struct Checker<'a> {
     /// Loops around the statement being checked (for `break`/`continue`).
     loops: usize,
     program: Option<&'a Program>,
+    /// Type parameters in scope: `def Box<T>`, `template<typename T>`.
+    generics: Vec<String>,
+    /// Parameters of the function being checked (a local must not hide them).
+    params: Vec<String>,
+    /// Line of the top-level statement being checked; None inside functions
+    /// and lambdas, whose code runs later.
+    top_line: Option<usize>,
 }
 
 impl<'a> Checker<'a> {
@@ -951,7 +1174,7 @@ impl<'a> Checker<'a> {
         let mut names: Vec<String> = self.scopes.iter().flat_map(|s| s.keys().cloned()).collect();
         names.extend(self.index.symbols.iter().map(|s| s.name.clone()));
         names.extend(BUILTINS.iter().map(|(b, _, _)| b.to_string()));
-        names.extend(self.a.linked.keys().cloned());
+        names.extend(self.a.linked.keys().filter(|k| !k.starts_with('\0')).cloned());
         names
     }
 
@@ -980,6 +1203,24 @@ impl<'a> Checker<'a> {
                 self.diags.push(Diag { line: s.pos.line, col: s.pos.col, len: s.name.len(), severity: Severity::Error, message: msg, help: None });
             }
         }
+        // `<<{ !name X }>>` must name what it documents (the compiler refuses
+        // it otherwise, so say it here too).
+        let mut documented: Vec<&Sym> = self.index.symbols.iter().collect();
+        documented.extend(self.index.symbols.iter().flat_map(|s| s.children.iter()));
+        for s in documented {
+            if let Some((_, named)) = s.docs.iter().find(|(tag, _)| tag == "name") {
+                if named != &s.name {
+                    self.diags.push(Diag {
+                        line: s.pos.line,
+                        col: s.pos.col,
+                        len: s.name.chars().count(),
+                        severity: Severity::Error,
+                        message: format!("doc comment names '{}' but documents '{}'", named, s.name),
+                        help: Some(format!("write !name {} (a longer title goes in !desc)", s.name)),
+                    });
+                }
+            }
+        }
         self.scopes.push(HashMap::new());
         for item in &program.items {
             match item {
@@ -1000,6 +1241,16 @@ impl<'a> Checker<'a> {
                                 severity: Severity::Error,
                                 message: format!("'{}' is not a def, so {} cannot inherit from it", other.name, decl.name),
                                 help: Some("a def can only inherit from another def".into()),
+                            });
+                        } else if let Some((_, base)) = base_of(d, self.index, &self.a.linked).filter(|(_, b)| b.signature.starts_with("final ")) {
+                            let col = self.column_of(decl.pos.line, base_name);
+                            self.diags.push(Diag {
+                                line: decl.pos.line,
+                                col,
+                                len: base_name.chars().count(),
+                                severity: Severity::Error,
+                                message: format!("{} is final, so {} cannot inherit from it", base.name, decl.name),
+                                help: Some(format!("remove 'final' from def {}, or make {} a separate def", base.name, decl.name)),
                             });
                         } else if let Some(cycle) = inheritance_loop(d, self.index, &self.a.linked) {
                             let col = self.column_of(decl.pos.line, base_name);
@@ -1043,7 +1294,9 @@ impl<'a> Checker<'a> {
                             }
                         }
                     }
+                    let saved_generics = std::mem::replace(&mut self.generics, decl.type_params.clone());
                     for f in &decl.fields {
+                        self.check_type(&f.ty, f.pos.line);
                         if let Some(d) = &f.default {
                             self.expr(d);
                         }
@@ -1051,21 +1304,31 @@ impl<'a> Checker<'a> {
                     for m in &decl.methods {
                         self.check_function(m, def_sym);
                     }
+                    self.generics = saved_generics;
                 }
                 Item::Global { stmt, .. } => {
                     if let StmtKind::Var { init, ty, pos, .. } = &stmt.kind {
                         if let Some(e) = init {
+                            self.top_line = Some(stmt.line);
                             self.expr(e);
+                            self.top_line = None;
                         }
                         if let Some(t) = ty {
                             self.check_type(t, pos.line);
                             if let (Some(e), true) = (init, crate::stdlib::is_numeric_type(&t.base)) {
                                 self.check_typed(t, e, pos.line);
                             }
+                            if let Some(e) = init {
+                                self.check_abstract_literal(t, e, pos.line);
+                            }
                         }
                     }
                 }
-                Item::Stmt(stmt) => self.stmt(stmt),
+                Item::Stmt(stmt) => {
+                    self.top_line = Some(stmt.line);
+                    self.stmt(stmt);
+                    self.top_line = None;
+                }
                 _ => {}
             }
         }
@@ -1075,21 +1338,67 @@ impl<'a> Checker<'a> {
     fn check_function(&mut self, f: &'a FnDecl, def: Option<&'a Sym>) {
         let saved = self.def;
         let saved_loops = std::mem::take(&mut self.loops);
+        let saved_generics = self.generics.clone();
+        self.generics.extend(f.type_params.iter().cloned());
         self.def = def;
+        let saved_params = std::mem::replace(&mut self.params, f.params.clone());
+        let saved_top = self.top_line.take();
+        self.check_type(&f.ret, f.pos.line);
         let mut scope = HashMap::new();
         for (name, ty) in f.params.iter().zip(&f.param_types) {
+            self.check_type(ty, f.pos.line);
             scope.insert(name.clone(), Some(ty.render()));
         }
         self.scopes.push(scope);
         self.block(&f.body);
         self.scopes.pop();
+        // `number Half(number x) { if (x > 0) { return x / 2 } }`: some path
+        // reaches the end without a value.
+        let returns_value = !matches!(f.ret.base.as_str(), "void" | "auto");
+        if returns_value {
+            if let Some(program) = self.program {
+                if !always_returns(&f.body, program) {
+                    let col = self.column_of(f.pos.line, &f.name);
+                    self.diags.push(Diag {
+                        line: f.pos.line,
+                        col,
+                        len: f.name.chars().count(),
+                        severity: Severity::Error,
+                        message: format!("{} can reach its end without returning a {}", f.name, f.ret.render()),
+                        help: Some("end every path with return (add a return after the last if, or an else), or report(...) an error".into()),
+                    });
+                }
+            }
+        }
         self.def = saved;
         self.loops = saved_loops;
+        self.generics = saved_generics;
+        self.params = saved_params;
+        self.top_line = saved_top;
     }
 
     fn block(&mut self, stmts: &'a [Stmt]) {
         self.scopes.push(HashMap::new());
-        for s in stmts {
+        let mut warned = false;
+        for (i, s) in stmts.iter().enumerate() {
+            // A `return` after `report(...)` is a harmless habit; only code
+            // that does something is worth a warning.
+            let jump = matches!(s.kind, StmtKind::Return(_) | StmtKind::Break | StmtKind::Continue);
+            if !warned && i > 0 && !jump {
+                if let Some(program) = self.program {
+                    if ends(std::slice::from_ref(&stmts[i - 1]), program, true, 0) {
+                        warned = true;
+                        self.diags.push(Diag {
+                            line: s.line,
+                            col: 1,
+                            len: 0,
+                            severity: Severity::Warning,
+                            message: "this code never runs: the statement before it always leaves".into(),
+                            help: Some("remove it, or move it before the return/break/continue/report".into()),
+                        });
+                    }
+                }
+            }
             self.stmt(s);
         }
         self.scopes.pop();
@@ -1098,6 +1407,17 @@ impl<'a> Checker<'a> {
     fn stmt(&mut self, s: &'a Stmt) {
         match &s.kind {
             StmtKind::Var { name, ty, init, pos, .. } => {
+                if self.params.contains(name) && self.scopes.len() >= 2 {
+                    let col = self.column_of(pos.line, name);
+                    self.diags.push(Diag {
+                        line: pos.line,
+                        col,
+                        len: name.chars().count(),
+                        severity: Severity::Warning,
+                        message: format!("'{}' hides the parameter '{}'", name, name),
+                        help: Some(format!("give it another name, or assign the parameter: {} = ...", name)),
+                    });
+                }
                 if let Some(e) = init {
                     self.expr(e);
                 }
@@ -1105,6 +1425,9 @@ impl<'a> Checker<'a> {
                     self.check_type(t, pos.line);
                     if let (Some(e), true) = (init, crate::stdlib::is_numeric_type(&t.base)) {
                         self.check_typed(t, e, pos.line);
+                    }
+                    if let Some(e) = init {
+                        self.check_abstract_literal(t, e, pos.line);
                     }
                 }
                 self.declare(name, ty.as_ref().map(TypeName::render), pos.line);
@@ -1161,15 +1484,20 @@ impl<'a> Checker<'a> {
                     );
                 }
             }
-            StmtKind::Try { body, binding, handler } => {
+            StmtKind::Try { body, catches } => {
                 self.block(body);
-                let mut scope = HashMap::new();
-                if let Some(b) = binding {
-                    scope.insert(b.clone(), Some("string".into()));
+                for c in catches {
+                    let mut scope = HashMap::new();
+                    if let Some(b) = &c.binding {
+                        scope.insert(b.clone(), Some(c.ty.as_ref().map(TypeName::render).unwrap_or_else(|| "string".into())));
+                    }
+                    if let Some(t) = &c.ty {
+                        self.check_catch_type(t, c.line);
+                    }
+                    self.scopes.push(scope);
+                    self.block(&c.body);
+                    self.scopes.pop();
                 }
-                self.scopes.push(scope);
-                self.block(handler);
-                self.scopes.pop();
             }
             StmtKind::Return(Some(e)) => self.expr(e),
             StmtKind::Break | StmtKind::Continue if self.loops == 0 => {
@@ -1187,7 +1515,7 @@ impl<'a> Checker<'a> {
         let builtin = matches!(name, "string" | "bool" | "array" | "dictionary") || crate::stdlib::is_numeric_type(name);
         if !builtin && !name.contains('.') && !self.is_local(name) {
             match self.global(name) {
-                Some(s) if matches!(s.kind, SymKind::Def | SymKind::Enum | SymKind::TypeAlias) => {}
+                Some(s) if matches!(s.kind, SymKind::Def | SymKind::Enum | SymKind::TypeAlias | SymKind::Interface) => {}
                 Some(s) => {
                     let msg = format!("'{}' is not a type", s.name);
                     self.error(line, name, msg);
@@ -1229,17 +1557,65 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// Checks that a qualified type like `Ast.Node` refers to something real.
+    /// Checks that a written type refers to something real: a built-in type,
+    /// a type parameter, a def/enum/alias/interface here, or `Module.Type`.
     fn check_type(&mut self, t: &TypeName, line: usize) {
+        let name = t.base.as_str();
+        let builtin = matches!(
+            name,
+            "number" | "float" | "string" | "bool" | "void" | "auto" | "array" | "dictionary" | "optional" | "func" | "any" | "null"
+        ) || crate::stdlib::is_numeric_type(name);
+        if !name.contains('.') && !builtin && !self.generics.iter().any(|g| g == name) {
+            match self.global(name) {
+                Some(s) if matches!(s.kind, SymKind::Def | SymKind::Enum | SymKind::TypeAlias | SymKind::Interface) => {}
+                Some(s) => {
+                    let msg = format!("'{}' is not a type", s.name);
+                    self.error_help(line, name, msg, Some("a type is a def, an enum class, an alias (def X = ...) or a built-in type".into()));
+                }
+                None => {
+                    let mut types: Vec<String> = crate::stdlib::NUMERIC_TYPES.iter().map(|t| t.to_string()).collect();
+                    types.extend(["number", "float", "string", "bool", "void", "array", "dictionary", "optional", "func"].iter().map(|t| t.to_string()));
+                    types.extend(self.generics.iter().cloned());
+                    types.extend(
+                        self.index
+                            .symbols
+                            .iter()
+                            .filter(|s| matches!(s.kind, SymKind::Def | SymKind::Enum | SymKind::TypeAlias | SymKind::Interface))
+                            .map(|s| s.name.clone()),
+                    );
+                    let habit = match name {
+                        "let" | "var" | "val" => Some("CL++ declares with a type or auto: auto x = 5, number x = 5".to_string()),
+                        "function" | "fn" | "fun" | "def" => Some("write the return type first: number Add(number a, number b) { ... } (void when it returns nothing)".to_string()),
+                        "int" | "integer" | "long" => Some("whole numbers are 'number' (or i32, i64, u8, ...)".to_string()),
+                        "double" | "real" => Some("fractions are 'float' (or f32, f64)".to_string()),
+                        "str" | "String" => Some("text is 'string'".to_string()),
+                        "boolean" | "Bool" => Some("true/false is 'bool'".to_string()),
+                        _ => None,
+                    };
+                    let help = habit.or_else(|| {
+                        crate::diag::closest(name, types.iter().map(String::as_str))
+                            .map(|c| format!("did you mean '{}'?", c))
+                            .or_else(|| Some(format!("declare it first: def {} {{ ... }}, or link the file that exports it", name)))
+                    });
+                    self.error_help(line, name, format!("unknown type '{}'", name), help);
+                }
+            }
+        }
         if let Some((alias, member)) = t.base.split_once('.') {
             if self.is_local(alias) {
                 return;
+            }
+            if !self.a.linked.contains_key(alias) {
+                let help = crate::diag::closest(alias, self.a.linked.keys().filter(|k| !k.starts_with('\0')).map(String::as_str)).map(|c| format!("did you mean '{}.{}'?", c, member));
+                self.error_help(line, alias, format!("unknown module '{}' in type '{}'", alias, t.base), help.or_else(|| Some(format!("link it first: link \"./file.clp\" as {}", alias))));
             }
             if let Some(linked) = self.a.linked.get(alias) {
                 match linked.find(member) {
                     None => {
                         let msg = format!("module {} has no type '{}'", alias, member);
-                        self.error(line, member, msg);
+                        let help = crate::diag::closest(member, linked.symbols.iter().filter(|s| s.exported && matches!(s.kind, SymKind::Def | SymKind::Enum | SymKind::TypeAlias | SymKind::Interface)).map(|s| s.name.as_str()))
+                            .map(|c| format!("did you mean '{}.{}'?", alias, c));
+                        self.error_help(line, member, msg, help);
                     }
                     Some(s) if !s.exported => {
                         let msg = format!("'{}' is not exported by {}", member, alias);
@@ -1277,6 +1653,22 @@ impl<'a> Checker<'a> {
         }
     }
 
+    /// `Shape s = { ... }` where Shape is abstract: the literal would create it.
+    fn check_abstract_literal(&mut self, ty: &TypeName, init: &Expr, line: usize) {
+        if crate::types::TypeChecker::literal_fields(init).is_none() {
+            return;
+        }
+        let base = if ty.base == "optional" { ty.args.first().map(|a| a.base.as_str()).unwrap_or("") } else { ty.base.as_str() };
+        let sym = match base.split_once('.') {
+            Some((alias, n)) => self.a.linked.get(alias).and_then(|l| l.find(n)),
+            None => self.index.find(base),
+        };
+        if let Some(def) = sym.filter(|s| s.kind == SymKind::Def && s.signature.starts_with("abstract ")) {
+            let msg = format!("{} is abstract: it is only a base, it cannot be created", def.name);
+            self.error_help(line, &def.name.clone(), msg, Some("declare the variable with a def that inherits from it, or give it an existing object".into()));
+        }
+    }
+
     fn is_module_alias(&self, name: &str) -> bool {
         !self.is_local(name) && self.a.linked.contains_key(name)
     }
@@ -1299,6 +1691,52 @@ impl<'a> Checker<'a> {
                     None
                 }
             },
+        }
+    }
+
+    /// `catch (NotFound e)`: the type must be a def.
+    fn check_catch_type(&mut self, t: &TypeName, line: usize) {
+        let name = t.base.rsplit('.').next().unwrap_or(&t.base).to_string();
+        let found = match t.base.split_once('.') {
+            Some((alias, n)) => self.a.linked.get(alias).and_then(|l| l.find(n)).map(|s| s.kind),
+            None => self.index.find(&t.base).map(|s| s.kind),
+        };
+        // `def Lost = NotFound`: an alias of a def is fine too.
+        let alias_of_def = found == Some(SymKind::TypeAlias) && {
+            // Follow the alias (here or in a linked file) until it names a def.
+            let mut written = t.base.clone();
+            let mut ok = false;
+            for _ in 0..8 {
+                let sym = match written.split_once('.') {
+                    Some((alias, n)) => self.a.linked.get(alias).and_then(|l| l.find(n)),
+                    None => self.index.find(&written),
+                };
+                match sym {
+                    Some(s) if s.kind == SymKind::Def => {
+                        ok = true;
+                        break;
+                    }
+                    Some(s) if s.kind == SymKind::TypeAlias && s.ty.is_some() => written = s.ty.clone().unwrap_or_default(),
+                    _ => break,
+                }
+            }
+            ok
+        };
+        match found {
+            Some(SymKind::Def) => {}
+            _ if alias_of_def => {}
+            Some(_) => self.error_help(
+                line,
+                &name,
+                format!("catch needs a def, but '{}' is not one", t.base),
+                Some("report an object, for example: report(NotFound { Path = path }), and catch (NotFound e)".into()),
+            ),
+            None if t.base.contains('.') => {}
+            None => {
+                let defs = self.index.symbols.iter().filter(|s| s.kind == SymKind::Def).map(|s| s.name.as_str());
+                let help = crate::diag::closest(&name, defs).map(|c| format!("did you mean '{}'?", c));
+                self.error_help(line, &name, format!("unknown error type '{}'", t.base), help);
+            }
         }
     }
 
@@ -1353,10 +1791,32 @@ impl<'a> Checker<'a> {
                 {
                     let msg = format!("'{}' is not defined", name);
                     let names = self.visible_names();
-                    let help = crate::diag::closest(name, names.iter().map(String::as_str))
-                        .map(|c| format!("did you mean '{}'?", c))
-                        .or_else(|| Some(format!("declare it before using it, for example: auto {} = ...", name)));
+                    let standard = ["@clpp.math", "@clpp.text", "@clpp.table", "@clpp.fs", "@clpp.time", "@clpp.json"]
+                        .into_iter()
+                        .find(|l| crate::stdlib::module_alias(l).map(|(_, a)| a == name.as_str()).unwrap_or(false));
+                    let habit = match name.as_str() {
+                        "print" | "println" | "printf" | "puts" | "echo" | "console" => Some("CL++ prints with post(value)".to_string()),
+                        "len" | "size" | "length" | "count" => None,
+                        "self" | "this" => Some("inside a method write @Name (or @this)".to_string()),
+                        "nil" | "None" | "undefined" | "NULL" | "nullptr" => Some("CL++ writes null".to_string()),
+                        "True" | "False" => Some("CL++ writes true and false".to_string()),
+                        _ => None,
+                    };
+                    let help = match standard {
+                        _ if habit.is_some() => habit,
+                        Some(link) => Some(format!("{} is a standard module: add  link {} as {}  at the top", name, link, name)),
+                        None => crate::diag::closest(name, names.iter().map(String::as_str))
+                            .map(|c| format!("did you mean '{}'?", c))
+                            .or_else(|| Some(format!("declare it before using it, for example: auto {} = ...", name))),
+                    };
                     self.error_help(e.line, name, msg, help);
+                } else if let (Some(line), false) = (self.top_line, self.is_local(name)) {
+                    // Top-level code runs in order: a global is not there yet
+                    // before the line that declares it.
+                    if let Some(g) = self.global(name).filter(|g| g.kind == SymKind::Variable && g.pos.line > line) {
+                        let msg = format!("'{}' is used before it is declared (line {})", name, g.pos.line);
+                        self.error_help(e.line, name, msg, Some(format!("move the declaration of '{}' above this line", name)));
+                    }
                 }
             }
             ExprKind::This => {
@@ -1441,8 +1901,31 @@ impl<'a> Checker<'a> {
             ExprKind::New(type_path, fields) => {
                 match self.def_of(type_path) {
                     Some(def) => {
+                        if def.signature.starts_with("abstract ") {
+                            let heirs: Vec<String> = self
+                                .index
+                                .symbols
+                                .iter()
+                                .filter(|s| s.kind == SymKind::Def && s.ty.as_deref().map(|b| b.split('<').next() == Some(def.name.as_str())).unwrap_or(false))
+                                .map(|s| s.name.clone())
+                                .collect();
+                            let help = if heirs.is_empty() {
+                                format!("declare a def that inherits from it, for example: def My{}:{} {{ }}", def.name, def.name)
+                            } else {
+                                format!("create one of the defs that inherit from it: {}", heirs.join(", "))
+                            };
+                            self.error_help(e.line, &def.name.clone(), format!("{} is abstract: it is only a base, it cannot be created", def.name), Some(help));
+                        }
+                        // Bases are resolved from the file that declares the def.
+                        let ctx = match &type_path.kind {
+                            ExprKind::Member(base, _) => match &base.kind {
+                                ExprKind::Ident(alias) => self.a.linked.get(alias.as_str()).unwrap_or(self.index),
+                                _ => self.index,
+                            },
+                            _ => self.index,
+                        };
                         for (name, _) in fields {
-                            let members = all_members(def, self.index, &self.a.linked);
+                            let members = all_members(def, ctx, &self.a.linked);
                             if !members.iter().any(|c| c.kind == SymKind::Field && &c.name == name) {
                                 let msg = format!("def {} has no field '{}'", def.name, name);
                                 let help = crate::diag::closest(name, members.iter().filter(|c| c.kind == SymKind::Field).map(|c| c.name.as_str()))
@@ -1474,7 +1957,11 @@ impl<'a> Checker<'a> {
                 }
                 self.scopes.push(scope);
                 let saved_loops = std::mem::take(&mut self.loops);
+                let saved_top = self.top_line.take();
+                let saved_params = std::mem::replace(&mut self.params, decl.params.clone());
                 self.block(&decl.body);
+                self.top_line = saved_top;
+                self.params = saved_params;
                 self.loops = saved_loops;
                 self.scopes.pop();
             }
@@ -1552,10 +2039,61 @@ pub fn locals_at(program: &Program, index: &FileIndex, line: usize) -> Vec<Sym> 
         }
         None => &[],
     };
+    /// Lambdas written in an expression whose body spans `line`.
+    fn lambdas_at(e: &Expr, line: usize, found: &mut Vec<Rc<FnDecl>>) {
+        let mut each = |x: &Expr| lambdas_at(x, line, found);
+        match &e.kind {
+            ExprKind::Lambda(decl) => {
+                if decl.line <= line && line <= decl.end_line {
+                    found.push(decl.clone());
+                }
+            }
+            ExprKind::Member(a, _) | ExprKind::Scope(a, _) | ExprKind::Unary(_, a) | ExprKind::Postfix(_, a) | ExprKind::Typed(_, a) => each(a),
+            ExprKind::Index(a, b) | ExprKind::Binary(_, a, b) | ExprKind::Assign(_, a, b) => {
+                each(a);
+                each(b);
+            }
+            ExprKind::Ternary(a, b, c) => {
+                each(a);
+                each(b);
+                each(c);
+            }
+            ExprKind::Call(callee, args) => {
+                each(callee);
+                args.iter().for_each(each);
+            }
+            ExprKind::New(path, fields) => {
+                each(path);
+                fields.iter().for_each(|(_, v)| each(v));
+            }
+            ExprKind::ArrayLit(items) | ExprKind::TypedCollection(_, items) => items.iter().for_each(each),
+            ExprKind::DictLit(entries) => entries.iter().for_each(|(_, v)| each(v)),
+            _ => {}
+        }
+    }
+    fn exprs_of(s: &Stmt) -> Vec<&Expr> {
+        match &s.kind {
+            StmtKind::Var { init: Some(e), .. } | StmtKind::Expr(e) | StmtKind::Return(Some(e)) => vec![e],
+            StmtKind::If(c, ..) | StmtKind::While(c, _) | StmtKind::DoWhile(_, c) | StmtKind::Guard(c, _) | StmtKind::Match(c, _) => vec![c],
+            StmtKind::ForIn { iterable, .. } => vec![iterable],
+            _ => Vec::new(),
+        }
+    }
     fn walk(stmts: &[Stmt], line: usize, out: &mut Vec<Sym>, make: &dyn Fn(&str, SymKind, Pos, Option<String>, Option<&Expr>) -> Sym) {
         for s in stmts {
             if s.line > line {
                 break;
+            }
+            // Inside `func (Type a) -> T { ... }`: its parameters and locals.
+            let mut found = Vec::new();
+            for e in exprs_of(s) {
+                lambdas_at(e, line, &mut found);
+            }
+            for decl in found {
+                for (n, t) in decl.params.iter().zip(&decl.param_types) {
+                    out.push(make(n, SymKind::Param, decl.pos, Some(t.render()), None));
+                }
+                walk(&decl.body, line, out, make);
             }
             match &s.kind {
                 StmtKind::Var { name, ty, pos, init, .. } => out.push(make(name, SymKind::Local, *pos, ty.as_ref().map(TypeName::render), init.as_ref())),
@@ -1575,12 +2113,18 @@ pub fn locals_at(program: &Program, index: &FileIndex, line: usize) -> Vec<Sym> 
                         walk(b, line, out, make);
                     }
                 }
-                StmtKind::Try { body, handler, binding } => {
+                StmtKind::Try { body, catches } => {
                     walk(body, line, out, make);
-                    if let Some(b) = binding {
-                        out.push(make(b, SymKind::Local, Pos { line: s.line, col: 1 }, Some("string".into()), None));
+                    for c in catches {
+                        // The binding is visible only inside its own clause.
+                        if c.line <= line && line <= c.end_line {
+                            if let Some(b) = &c.binding {
+                                let ty = c.ty.as_ref().map(TypeName::render).unwrap_or_else(|| "string".into());
+                                out.push(make(b, SymKind::Local, Pos { line: c.line, col: 1 }, Some(ty), None));
+                            }
+                            walk(&c.body, line, out, make);
+                        }
                     }
-                    walk(handler, line, out, make);
                 }
                 _ => {}
             }
@@ -1595,6 +2139,21 @@ pub fn locals_at(program: &Program, index: &FileIndex, line: usize) -> Vec<Sym> 
             .filter_map(|i| if let Item::Stmt(s) = i { Some(s.clone()) } else { None })
             .collect();
         walk(&top, line, &mut out, &make);
+        // `auto f = func (Type a) -> T { ... }` at the top level.
+        for item in &program.items {
+            if let Item::Global { stmt, .. } = item {
+                let mut found = Vec::new();
+                for e in exprs_of(stmt) {
+                    lambdas_at(e, line, &mut found);
+                }
+                for decl in found {
+                    for (n, t) in decl.params.iter().zip(&decl.param_types) {
+                        out.push(make(n, SymKind::Param, decl.pos, Some(t.render()), None));
+                    }
+                    walk(&decl.body, line, &mut out, &make);
+                }
+            }
+        }
     }
     out
 }
@@ -1756,9 +2315,11 @@ pub fn each_expr<'p>(program: &'p Program, f: &mut dyn FnMut(&'p Expr)) {
                 expr(iterable, f);
                 stmts(body, f);
             }
-            StmtKind::Try { body, handler, .. } => {
+            StmtKind::Try { body, catches } => {
                 stmts(body, f);
-                stmts(handler, f);
+                for c in catches {
+                    stmts(&c.body, f);
+                }
             }
             StmtKind::Block(b) => stmts(b, f),
             StmtKind::Match(subject, arms) => {
@@ -2118,9 +2679,9 @@ mod tests {
 
     <<{
         !name GetValue
-        !desc Aki cria uma breve descrição
+        !desc Aki cria uma breve descriÃ§Ã£o
         !params Aki insere os parametros
-        !return Insere o return da função
+        !return Insere o return da funÃ§Ã£o
         !example Aki insere exemplo
     }>>
     number GetValue() {
@@ -2216,8 +2777,8 @@ void Run() {
         let s = resolve(&a, token(&a, "post(d.GetValue())", "GetValue", 0)).expect("d.GetValue");
         assert_eq!(s.pos.line, line_of("def Derived") + 1);
         let tag = |n: &str| s.docs.iter().find(|(k, _)| k == n).map(|(_, v)| v.clone());
-        assert_eq!(tag("desc").as_deref(), Some("Aki cria uma breve descrição"));
-        assert_eq!(tag("return").as_deref(), Some("Insere o return da função"));
+        assert_eq!(tag("desc").as_deref(), Some("Aki cria uma breve descriÃ§Ã£o"));
+        assert_eq!(tag("return").as_deref(), Some("Insere o return da funÃ§Ã£o"));
         assert_eq!(tag("example").as_deref(), Some("Aki insere exemplo"));
         assert_eq!(tag("inherited").as_deref(), Some("Base.GetValue"));
         // Hover on the overriding declaration itself.
@@ -2472,4 +3033,79 @@ mod const_tests {
         // A local that hides the global const (line 8) can change.
         assert_eq!(lines, vec![2, 3, 6, 7], "{:?}", lines);
     }
+}
+
+#[cfg(test)]
+mod interface_tests {
+    use super::*;
+
+    const IFACES: &str = "def Named = {\n    string Name\n    string Describe()\n}\ndef Movable = Named & {\n    void Move(number steps)\n}\ndef Rock {\n    string Name\n    string Describe() {\n        return \"rock\"\n    }\n}\ndef Wrong {\n    number Name\n    string Describe(number x) {\n        return \"w\"\n    }\n}\n";
+
+    fn errors(src: &str) -> Vec<(String, Option<String>)> {
+        analyze(Path::new("C:/x/i.clp"), src, &|_: &Path| None)
+            .diags
+            .into_iter()
+            .filter(|d| d.severity == Severity::Error)
+            .map(|d| (d.message, d.help))
+            .collect()
+    }
+
+    #[test]
+    fn a_def_with_the_members_satisfies_the_interface() {
+        let src = format!("{}Rock rock = {{ Name = \"Stone\" }}\nNamed n = rock\npost(n.Describe())\narray<Named> all = {{ rock }}\n", IFACES);
+        assert!(errors(&src).is_empty(), "{:?}", errors(&src));
+    }
+
+    #[test]
+    fn missing_or_different_members_are_reported() {
+        let src = format!("{}Rock rock = {{}}\nMovable m = rock\nNamed w = Wrong {{}}\nNamed made = Named {{}}\nNamed n = rock\nn.Fly()\n", IFACES);
+        let e = errors(&src);
+        let has = |m: &str, h: Option<&str>| e.iter().any(|(msg, help)| msg == m && (h.is_none() || help.as_deref() == h));
+        assert!(has("'m': Rock does not satisfy Movable", Some("missing: Move(number)")), "{:?}", e);
+        assert!(has("'w': Wrong does not satisfy Named", Some("missing: Name (with other types), Describe() (with other types)")), "{:?}", e);
+        assert!(has("'Named' is an interface: it cannot be created", None), "{:?}", e);
+        assert!(has("Named has no member 'Fly'", None), "{:?}", e);
+    }
+
+    #[test]
+    fn interface_members_resolve_in_the_editor() {
+        let src = format!("{}string Show(Movable thing) {{\n    thing.Move(1)\n    return thing.Name\n}}\n", IFACES);
+        let a = analyze(Path::new("C:/x/i.clp"), &src, &|_: &Path| None);
+        let line = src.lines().position(|l| l.contains("return thing.Name")).unwrap() + 1;
+        let i = a.tokens.iter().position(|t| t.line == line && t.text == "Name").unwrap();
+        let s = resolve(&a, i).expect("thing.Name");
+        assert_eq!((s.signature.as_str(), s.pos.line), ("string Named.Name", 2));
+        let named = a.index.as_ref().unwrap().find("Named").unwrap();
+        assert_eq!(named.kind, SymKind::Interface);
+        assert!(named.signature.contains("string Describe()"), "{}", named.signature);
+        // `def Id = number` is just another name for number.
+        let alias = errors("def Id = number\nId count = 5\nstring s = count\n");
+        assert!(alias.iter().any(|(m, _)| m == "'s': expected string, got number"), "{:?}", alias);
+    }
+}
+
+/// Type of a literal value, for members of a table a module returns.
+fn literal_type(e: &Expr) -> Option<String> {
+    Some(match &e.kind {
+        ExprKind::Int(_) => "number".into(),
+        ExprKind::Float(_) => "float".into(),
+        ExprKind::Str(_) => "string".into(),
+        ExprKind::Bool(_) => "bool".into(),
+        _ => return None,
+    })
+}
+
+/// Members marked `!private` are reached only from methods of the def that
+/// declares them and of the defs that inherit from it.
+pub fn is_private(member: &Sym) -> bool {
+    member.signature.starts_with("!private ")
+}
+
+/// The def that declares a member, read from its signature (`number Bank.Pin`).
+pub fn member_owner(member: &Sym) -> Option<String> {
+    let sig = member.signature.strip_prefix("!private ").unwrap_or(&member.signature);
+    let head = sig.split(['(', '=']).next()?.trim();
+    let qualified = head.rsplit(' ').next()?;
+    let (owner, _) = qualified.rsplit_once('.')?;
+    Some(owner.to_string())
 }

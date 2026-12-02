@@ -80,21 +80,62 @@ pub fn split_type(t: &str) -> (String, Vec<String>) {
     (t[..open].to_string(), args)
 }
 
+thread_local! {
+    /// Indexes of the linked files of the file being checked, by path key,
+    /// so `Alias.Name` can follow an alias declared in the linked file.
+    static LINKED: std::cell::RefCell<HashMap<String, FileIndex>> = std::cell::RefCell::new(HashMap::new());
+    static ALIAS_DEPTH: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
+}
+
+/// `def Unit = Hero` in a linked file: the target type and that file's index.
+fn linked_alias(path: &str, name: &str) -> Option<(String, FileIndex)> {
+    LINKED.with(|l| {
+        let l = l.borrow();
+        let index = l.get(path)?;
+        let s = index.find(name)?;
+        if s.kind == SymKind::TypeAlias {
+            Some((s.ty.clone()?, index.clone()))
+        } else {
+            None
+        }
+    })
+}
+
 /// Canonical type of a type written in the file `ctx`.
 fn canon(written: &str, ctx: &FileIndex) -> String {
     let (base, args) = split_type(written.trim());
     let args: Vec<String> = args.iter().map(|a| canon(a, ctx)).collect();
     let base = match base.as_str() {
         _ if base.contains('@') => base, // already canonical (substituted type argument)
-        "number" | "float" | "string" | "bool" | "void" | "auto" | "array" | "dictionary" | "optional" | "i8" | "i16" | "i32" | "i64"
+        "number" | "float" | "string" | "bool" | "void" | "auto" | "array" | "dictionary" | "optional" | "func" | "i8" | "i16" | "i32" | "i64"
         | "u8" | "u16" | "u32" | "u64" | "f16" | "f32" | "f64" => base,
         _ => match base.split_once('.') {
             Some((alias, name)) => match ctx.links.iter().find(|l| l.alias == alias && !l.native) {
-                Some(link) => format!("{}@{}", name, path_key(&link.target)),
+                Some(link) => {
+                    let key = path_key(&link.target);
+                    if args.is_empty() && ALIAS_DEPTH.with(|d| d.get()) < 8 {
+                        if let Some((target, index)) = linked_alias(&key, name) {
+                            ALIAS_DEPTH.with(|d| d.set(d.get() + 1));
+                            let resolved = canon(&target, &index);
+                            ALIAS_DEPTH.with(|d| d.set(d.get() - 1));
+                            return resolved;
+                        }
+                    }
+                    // A type the linked file does not have, or a file that did
+                    // not load, is already an error: no second error as a mismatch.
+                    let missing = LINKED.with(|l| l.borrow().get(&key).map(|index| index.find(name).is_none()).unwrap_or(true));
+                    if missing {
+                        return UNKNOWN.into();
+                    }
+                    format!("{}@{}", name, key)
+                }
                 None => return UNKNOWN.into(),
             },
             None => match ctx.find(&base) {
-                Some(s) if matches!(s.kind, SymKind::Def | SymKind::Enum) => format!("{}@{}", base, path_key(&ctx.path)),
+                Some(s) if matches!(s.kind, SymKind::Def | SymKind::Enum | SymKind::Interface) => format!("{}@{}", base, path_key(&ctx.path)),
+                Some(s) if s.kind == SymKind::TypeAlias && s.ty.is_some() && args.is_empty() => {
+                    return canon(s.ty.as_deref().unwrap_or("?"), ctx);
+                }
                 _ => return UNKNOWN.into(),
             },
         },
@@ -157,6 +198,9 @@ pub fn assignable(target: &str, actual: &str) -> bool {
 }
 
 fn conversion_help(target: &str, actual: &str) -> Option<String> {
+    if target == "func" {
+        return Some("pass a function: a name like MyFunction, or a lambda: func (number x) -> number { return x }".into());
+    }
     if optional_inner(actual).is_some() {
         return Some("the value may be null: check it first, for example: if (value != null) { ... }".into());
     }
@@ -215,6 +259,13 @@ pub struct TypeChecker<'a> {
 
 impl<'a> TypeChecker<'a> {
     pub fn new(a: &'a Analysis, index: &'a FileIndex) -> Self {
+        LINKED.with(|l| {
+            let mut l = l.borrow_mut();
+            l.clear();
+            for linked in a.linked.values() {
+                l.insert(path_key(&linked.path), linked.clone());
+            }
+        });
         TypeChecker { a, index, globals: HashMap::new(), scopes: Vec::new(), this_type: None, return_type: None, diags: Vec::new(), inferred: HashMap::new() }
     }
 
@@ -229,6 +280,46 @@ impl<'a> TypeChecker<'a> {
             return;
         }
         self.diags.push(Diag { line, col, len, severity: Severity::Error, message, help });
+    }
+
+    fn warning(&mut self, line: usize, anchor: &str, message: String, help: Option<String>) {
+        let col = if anchor.is_empty() { 0 } else { self.column_of(line, anchor) };
+        let len = if col == 0 { 0 } else { anchor.chars().count() };
+        if self.diags.iter().any(|d| d.line == line && d.message == message) {
+            return;
+        }
+        self.diags.push(Diag { line, col, len, severity: Severity::Warning, message, help });
+    }
+
+    /// `float half = count / 2`: whole numbers divide as whole numbers (7 / 2
+    /// is 3) before the result becomes a float, which is rarely meant.
+    fn whole_division_into_float(&mut self, target: &str, value: &Expr) {
+        if !is_float(target) {
+            return;
+        }
+        if let ExprKind::Binary(op, l, r) = &value.kind {
+            if op == "/" {
+                let (lt, rt) = (self.quiet_type(l), self.quiet_type(r));
+                if is_int(&lt) && is_int(&rt) {
+                    self.warning(
+                        value.line,
+                        "/",
+                        format!("this divides two whole numbers, so the fraction is lost before it becomes {}", show(target)),
+                        Some("write one side as a float: count / 2.0, or (float count) / 2".into()),
+                    );
+                }
+            }
+        }
+    }
+
+    /// The type of an expression without reporting anything (literals and paths).
+    fn quiet_type(&self, e: &Expr) -> String {
+        match &e.kind {
+            ExprKind::Int(_) => "number".into(),
+            ExprKind::Float(_) => "float".into(),
+            ExprKind::Typed(t, _) => canon(&t.render(), self.index),
+            _ => self.path_type(e).unwrap_or_else(|| UNKNOWN.into()),
+        }
     }
 
     /// `Mage@p` is an `Entity@q` when Mage inherits from Entity.
@@ -248,6 +339,17 @@ impl<'a> TypeChecker<'a> {
 
     fn mismatch(&mut self, line: usize, anchor: &str, what: &str, target: &str, actual: &str) {
         let inner_target = optional_inner(target).unwrap_or_else(|| target.to_string());
+        if self.is_interface(&inner_target) && actual != UNKNOWN && actual != "null" {
+            let actual_inner = optional_inner(actual).unwrap_or_else(|| actual.to_string());
+            if self.shape_sym(&actual_inner).is_some() && optional_inner(actual).is_none() {
+                let missing = self.missing_for(&actual_inner, &inner_target);
+                if !missing.is_empty() {
+                    let message = format!("{}: {} does not satisfy {}", what, show(actual), show(&inner_target));
+                    self.error(line, anchor, message, Some(format!("missing: {}", missing.join(", "))));
+                }
+                return;
+            }
+        }
         if !assignable(target, actual) && !self.is_subclass(actual, &inner_target) {
             let message = format!("{}: expected {}, got {}", what, show(target), show(actual));
             self.error(line, anchor, message, conversion_help(target, actual));
@@ -264,6 +366,53 @@ impl<'a> TypeChecker<'a> {
             return Some(self.index);
         }
         self.a.linked.values().find(|l| path_key(&l.path) == path)
+    }
+
+    /// The def or interface a canonical `Name@path` type names.
+    fn shape_sym(&self, canonical: &str) -> Option<(&'a Sym, &'a FileIndex)> {
+        let name = canonical.split_once('@')?.0;
+        let index = self.index_for(canonical)?;
+        index.find(name).filter(|s| matches!(s.kind, SymKind::Def | SymKind::Interface)).map(|s| (s, index))
+    }
+
+    fn is_interface(&self, canonical: &str) -> bool {
+        self.shape_sym(canonical).map(|(s, _)| s.kind == SymKind::Interface).unwrap_or(false)
+    }
+
+    /// What `actual` lacks to satisfy the interface `target` (empty: it does).
+    fn missing_for(&self, actual: &str, target: &str) -> Vec<String> {
+        let Some((iface, ictx)) = self.shape_sym(target) else { return Vec::new() };
+        let required = crate::analysis::typed_members(iface, ictx, &self.a.linked, &[], &|t, c| canon(t, c));
+        let have = match self.shape_sym(actual) {
+            Some((d, dctx)) => crate::analysis::typed_members(d, dctx, &self.a.linked, &split_type(actual).1, &|t, c| canon(t, c)),
+            None => Vec::new(),
+        };
+        let mut missing = Vec::new();
+        for (req, rctx) in required {
+            let label = match req.kind {
+                SymKind::Method => format!("{}({})", req.name, req.params.join(", ")),
+                _ => req.name.clone(),
+            };
+            let Some((found, fctx)) = have.iter().find(|(m, _)| m.name == req.name) else {
+                missing.push(label);
+                continue;
+            };
+            let want = canon(req.ty.as_deref().unwrap_or("?"), rctx);
+            let got = canon(found.ty.as_deref().unwrap_or("?"), fctx);
+            let found_params: Vec<String> = found.params.iter().map(|p| canon(p, fctx)).collect();
+            let same_kind = (req.kind == SymKind::Method) == (found.kind == SymKind::Method);
+            let fits = assignable(&want, &got) || self.is_subclass(&got, &want);
+            let params_fit = req.kind != SymKind::Method
+                || (found.arity == req.arity
+                    && req.params.iter().zip(&found_params).all(|(w, g)| {
+                        let w = canon(w, rctx);
+                        assignable(&w, g) || assignable(g, &w)
+                    }));
+            if !same_kind || !fits || !params_fit {
+                missing.push(format!("{} (with other types)", label));
+            }
+        }
+        missing
     }
 
     fn def_sym(&self, canonical: &str) -> Option<(&'a Sym, &'a FileIndex)> {
@@ -322,6 +471,9 @@ impl<'a> TypeChecker<'a> {
                     if let StmtKind::Var { name, ty, init, pos, .. } = &stmt.kind {
                         let declared = ty.as_ref().map(|t| canon(&t.render(), self.index));
                         if let Some(e) = init {
+                            if let Some(d) = &declared {
+                                self.whole_division_into_float(&d.clone(), e);
+                            }
                             let actual = self.typed_value(e, declared.as_deref());
                             match &declared {
                                 Some(d) => self.mismatch(stmt.line, name, &format!("'{}'", name), d, &actual),
@@ -376,7 +528,8 @@ impl<'a> TypeChecker<'a> {
         self.scopes.pop();
     }
 
-    /// Variables that `x != null` (possibly joined by `and`) proves are not null.
+    /// Variables that are not null when `cond` is true: `x != null`, joined
+    /// by `and`, or `not (x == null or ...)`.
     fn narrowed(&self, cond: &Expr) -> Vec<(String, String)> {
         match &cond.kind {
             ExprKind::Binary(op, a, b) if op == "and" => {
@@ -384,25 +537,76 @@ impl<'a> TypeChecker<'a> {
                 v.extend(self.narrowed(b));
                 v
             }
-            ExprKind::Binary(op, a, b) if op == "!=" => {
-                let name = match (&a.kind, &b.kind) {
-                    (ExprKind::Ident(n), ExprKind::Null) | (ExprKind::Null, ExprKind::Ident(n)) => n,
-                    _ => return Vec::new(),
-                };
-                let current = self.local(name).or_else(|| self.globals.get(name).cloned());
-                match current.as_deref().and_then(optional_inner) {
-                    Some(inner) => vec![(name.clone(), inner)],
-                    None => Vec::new(),
-                }
-            }
+            ExprKind::Binary(op, a, b) if op == "!=" => self.null_compared(a, b),
+            ExprKind::Unary(op, inner) if op == "not" => self.narrowed_when_false(inner),
+            // `if (ctx)` is `if (ctx != null)`; `if (box.Item)` too.
+            ExprKind::Ident(_) | ExprKind::Member(..) => self.null_compared(cond, &Expr { kind: ExprKind::Null, line: cond.line }),
             _ => Vec::new(),
+        }
+    }
+
+    /// `box.Item`, `@Context`, `a.b.c`: a path that narrowing can remember
+    /// (it never collides with a variable name).
+    fn path_key(e: &Expr) -> Option<String> {
+        match &e.kind {
+            ExprKind::Ident(n) => Some(n.clone()),
+            ExprKind::This => Some("@this".into()),
+            ExprKind::Member(base, field) => Some(format!("{}.{}", Self::path_key(base)?, field)),
+            _ => None,
+        }
+    }
+
+    /// The type of a path, without reporting anything.
+    fn path_type(&self, e: &Expr) -> Option<String> {
+        if let Some(t) = Self::path_key(e).and_then(|k| self.local(&k)) {
+            return Some(t);
+        }
+        match &e.kind {
+            ExprKind::Ident(n) => self.globals.get(n).cloned(),
+            ExprKind::This => self.this_type.clone(),
+            ExprKind::Member(base, field) => {
+                let bt = self.path_type(base)?;
+                self.member_of_quiet(&bt, field).filter(|m| m.kind == SymKind::Field).and_then(|m| m.ty)
+            }
+            _ => None,
+        }
+    }
+
+    /// Variables that are not null when `cond` is false: `x == null`, joined
+    /// by `or` (`if (x == null or done) { return }` leaves x not null).
+    fn narrowed_when_false(&self, cond: &Expr) -> Vec<(String, String)> {
+        match &cond.kind {
+            ExprKind::Binary(op, a, b) if op == "or" => {
+                let mut v = self.narrowed_when_false(a);
+                v.extend(self.narrowed_when_false(b));
+                v
+            }
+            ExprKind::Binary(op, a, b) if op == "==" => self.null_compared(a, b),
+            ExprKind::Unary(op, inner) if op == "not" => self.narrowed(inner),
+            _ => Vec::new(),
+        }
+    }
+
+    /// `x` and its type without `optional` when one side of a comparison is
+    /// an optional variable and the other is `null`.
+    fn null_compared(&self, a: &Expr, b: &Expr) -> Vec<(String, String)> {
+        let value = match (&a.kind, &b.kind) {
+            (_, ExprKind::Null) => a,
+            (ExprKind::Null, _) => b,
+            _ => return Vec::new(),
+        };
+        let Some(key) = Self::path_key(value) else { return Vec::new() };
+        match self.path_type(value).as_deref().and_then(optional_inner) {
+            Some(inner) => vec![(key, inner)],
+            None => Vec::new(),
         }
     }
 
     fn condition(&mut self, e: &Expr, what: &str) {
         let t = self.expr(e, None);
-        if t != UNKNOWN && t != "bool" {
-            self.error(e.line, "", format!("{} needs a bool, got {}", what, show(&t)), conversion_help("bool", &t));
+        if !usable_as_condition(&t) {
+            let help = condition_help(&t).or_else(|| conversion_help("bool", &t));
+            self.error(e.line, "", format!("{} needs a bool, got {}", what, show(&t)), help);
         }
     }
 
@@ -410,6 +614,9 @@ impl<'a> TypeChecker<'a> {
         match &s.kind {
             StmtKind::Var { name, ty, init, pos, is_const } => {
                 let declared = ty.as_ref().map(|t| canon(&t.render(), self.index));
+                if let (Some(d), Some(e)) = (&declared, init) {
+                    self.whole_division_into_float(&d.clone(), e);
+                }
                 let actual = match init {
                     Some(e) => self.typed_value(e, declared.as_deref()),
                     None => UNKNOWN.into(),
@@ -438,8 +645,17 @@ impl<'a> TypeChecker<'a> {
                 self.scopes.push(narrowed.into_iter().collect());
                 self.block(then);
                 self.scopes.pop();
+                let when_false = self.narrowed_when_false(c);
                 if let Some(o) = otherwise {
+                    self.scopes.push(when_false.iter().cloned().collect());
                     self.block(o);
+                    self.scopes.pop();
+                }
+                // `if (x == null) { return }`: after it, x is not null.
+                if otherwise.is_none() && always_leaves(then) {
+                    for (name, t) in when_false {
+                        self.declare(&name, t);
+                    }
                 }
             }
             StmtKind::While(c, b) => {
@@ -526,15 +742,21 @@ impl<'a> TypeChecker<'a> {
                 self.block(body);
                 self.scopes.pop();
             }
-            StmtKind::Try { body, binding, handler } => {
+            StmtKind::Try { body, catches } => {
                 self.block(body);
-                let mut scope = HashMap::new();
-                if let Some(b) = binding {
-                    scope.insert(b.clone(), "string".to_string());
+                for c in catches {
+                    let mut scope = HashMap::new();
+                    if let Some(b) = &c.binding {
+                        let ty = match &c.ty {
+                            Some(t) => canon(&t.render(), self.index),
+                            None => "string".to_string(),
+                        };
+                        scope.insert(b.clone(), ty);
+                    }
+                    self.scopes.push(scope);
+                    self.block(&c.body);
+                    self.scopes.pop();
                 }
-                self.scopes.push(scope);
-                self.block(handler);
-                self.scopes.pop();
             }
             StmtKind::Return(value) => {
                 let expected = self.return_type.clone();
@@ -631,12 +853,21 @@ impl<'a> TypeChecker<'a> {
     /// A member of a def type, without reporting anything.
     fn member_of_quiet(&self, base_type: &str, member: &str) -> Option<Sym> {
         let t = optional_inner(base_type).unwrap_or_else(|| base_type.to_string());
-        let (def, index) = self.def_sym(&t)?;
+        let (def, index) = self.shape_sym(&t)?;
         let args = split_type(&t).1;
         crate::analysis::typed_members(def, index, &self.a.linked, &args, &|t, ctx| canon(t, ctx))
             .into_iter()
             .find(|(m, _)| m.name == member)
             .map(|(m, _)| m)
+    }
+
+    /// Inside a method of the def that declares a private member (or of a
+    /// def that inherits from it).
+    fn can_see_private(&self, member: &Sym, ctx: &FileIndex) -> bool {
+        let Some(this) = self.this_type.clone() else { return false };
+        let Some(owner) = crate::analysis::member_owner(member) else { return true };
+        let owner = canon(&owner, ctx);
+        this == owner || self.is_subclass(&this, &owner)
     }
 
     fn member_of(&mut self, base_type: &str, member: &str, line: usize) -> Option<(Sym, &'a FileIndex)> {
@@ -649,7 +880,7 @@ impl<'a> TypeChecker<'a> {
             );
             return None;
         }
-        let (def, index) = self.def_sym(base_type)?;
+        let (def, index) = self.shape_sym(base_type)?;
         // Inherited members come from the base def's own file; Box<number>.Value
         // and `def Player:Pair<number, string>` replace type parameters.
         let args = split_type(base_type).1;
@@ -657,6 +888,17 @@ impl<'a> TypeChecker<'a> {
             .into_iter()
             .find(|(m, _)| m.name == member);
         match found {
+            Some((m, ctx)) if crate::analysis::is_private(&m) && !self.can_see_private(&m, ctx) => {
+                let owner = crate::analysis::member_owner(&m).unwrap_or_else(|| def.name.clone());
+                let what = if m.kind == SymKind::Method { "method" } else { "field" };
+                self.error(
+                    line,
+                    member,
+                    format!("{} '{}' is private in {}", what, member, owner),
+                    Some(format!("only methods of {} (and of defs that inherit from it) can use it; mark it !public, or add a public method that does what you need", owner)),
+                );
+                None
+            }
             Some(found) => Some(found),
             None => {
                 let help = crate::diag::closest(member, def.children.iter().map(|c| c.name.as_str())).map(|c| format!("did you mean '{}'?", c));
@@ -669,6 +911,19 @@ impl<'a> TypeChecker<'a> {
     /// `Type { Field = value }`: checks each value against its field (own or
     /// inherited, with type arguments applied) and returns `ty`.
     fn construct(&mut self, ty: &str, fields: &[(String, Expr)], line: usize) -> String {
+        if self.is_interface(ty) {
+            let name = show(ty);
+            self.error(
+                line,
+                &name,
+                format!("'{}' is an interface: it cannot be created", name),
+                Some(format!("create a def that has its members, and use it where {} is expected", name)),
+            );
+            for (_, v) in fields {
+                self.expr(v, None);
+            }
+            return ty.to_string();
+        }
         let def = self.def_sym(ty);
         let args = split_type(ty).1;
         let members = def
@@ -676,6 +931,17 @@ impl<'a> TypeChecker<'a> {
             .unwrap_or_default();
         for (name, value) in fields {
             let field = members.iter().find(|(c, _)| &c.name == name && c.kind == SymKind::Field).map(|(f, ctx)| (f.clone(), *ctx));
+            if let Some((f, ctx)) = &field {
+                if crate::analysis::is_private(f) && !self.can_see_private(f, ctx) {
+                    let owner = crate::analysis::member_owner(f).unwrap_or_default();
+                    self.error(
+                        line,
+                        name,
+                        format!("field '{}' is private in {}", name, owner),
+                        Some(format!("leave it out (it starts with its default) and set it from a method of {}", owner)),
+                    );
+                }
+            }
             if field.is_none() {
                 if let Some((d, _)) = def {
                     let help = crate::diag::closest(name, members.iter().filter(|(m, _)| m.kind == SymKind::Field).map(|(m, _)| m.name.as_str()))
@@ -729,12 +995,14 @@ impl<'a> TypeChecker<'a> {
             ExprKind::Ident(n) => self
                 .local(n)
                 .or_else(|| self.globals.get(n).cloned())
+                .or_else(|| self.index.find(n).filter(|s| s.kind == SymKind::Function).map(|_| "func".to_string()))
                 .unwrap_or_else(|| UNKNOWN.into()),
             ExprKind::This => self.this_type.clone().unwrap_or_else(|| UNKNOWN.into()),
             ExprKind::Member(base, name) => {
                 if let Some(linked) = self.linked_alias(base) {
                     return match linked.find(name) {
                         Some(s) if s.kind == SymKind::Variable => s.ty.as_deref().map(|t| canon(t, linked)).unwrap_or_else(|| UNKNOWN.into()),
+                        Some(s) if s.kind == SymKind::Function => "func".into(),
                         _ => UNKNOWN.into(),
                     };
                 }
@@ -743,6 +1011,11 @@ impl<'a> TypeChecker<'a> {
                         .find(|(_, n, ..)| n == name)
                         .map(|(_, _, sig, _)| Self::signature_return(sig))
                         .unwrap_or_else(|| UNKNOWN.into());
+                }
+                // `if (box.Item != null) { box.Item + 1 }`: the path was narrowed.
+                if let Some(t) = Self::path_key(e).filter(|k| k.contains('.')).and_then(|k| self.local(&k)) {
+                    self.expr(base, None);
+                    return t;
                 }
                 let bt = self.expr(base, None);
                 match self.member_of(&bt, name, e.line) {
@@ -811,8 +1084,8 @@ impl<'a> TypeChecker<'a> {
                 let t = self.expr(inner, None);
                 match op.as_str() {
                     "not" => {
-                        if t != UNKNOWN && t != "bool" {
-                            self.error(e.line, "", format!("'not' needs a bool, got {}", show(&t)), None);
+                        if !usable_as_condition(&t) {
+                            self.error(e.line, "", format!("'not' needs a bool (or an optional), got {}", show(&t)), condition_help(&t));
                         }
                         "bool".into()
                     }
@@ -835,7 +1108,21 @@ impl<'a> TypeChecker<'a> {
             }
             ExprKind::Binary(op, l, r) => {
                 let lt = self.expr(l, None);
+                // `x != null and x.Name`, `x == null or x.Name`: the right side
+                // only runs when x is not null.
+                let proven = match op.as_str() {
+                    "and" => self.narrowed(l),
+                    "or" => self.narrowed_when_false(l),
+                    _ => Vec::new(),
+                };
+                let pushed = !proven.is_empty();
+                if pushed {
+                    self.scopes.push(proven.into_iter().collect());
+                }
                 let rt = self.expr(r, None);
+                if pushed {
+                    self.scopes.pop();
+                }
                 if (op == "/" || op == "%") && matches!(r.kind, ExprKind::Int(0)) {
                     self.error(e.line, op, "division by zero".into(), None);
                 }
@@ -897,8 +1184,15 @@ impl<'a> TypeChecker<'a> {
             }
             ExprKind::Ternary(c, a, b) => {
                 self.condition(c, "'?'");
+                // `who ? who.Name : "none"`: each branch knows what the condition proved.
+                let when_true = self.narrowed(c);
+                self.scopes.push(when_true.into_iter().collect());
                 let at = self.expr(a, expected);
+                self.scopes.pop();
+                let when_false = self.narrowed_when_false(c);
+                self.scopes.push(when_false.into_iter().collect());
                 let bt = self.expr(b, expected);
+                self.scopes.pop();
                 if at == bt {
                     at
                 } else {
@@ -977,7 +1271,7 @@ impl<'a> TypeChecker<'a> {
                 self.block(&decl.body);
                 self.scopes.pop();
                 self.return_type = saved;
-                "function".into()
+                "func".into()
             }
             ExprKind::Typed(ty, inner) => {
                 self.expr(inner, None);
@@ -990,11 +1284,24 @@ impl<'a> TypeChecker<'a> {
         let known = lt != UNKNOWN && rt != UNKNOWN;
         match op {
             ".:" => "string".into(),
-            "==" | "!=" => "bool".into(),
+            "==" | "!=" => {
+                // `name == 3`: values of unrelated types are never equal.
+                let plain = |t: &str| t != UNKNOWN && t != "null" && optional_inner(t).is_none() && t != "func";
+                if plain(lt) && plain(rt) && !assignable(lt, rt) && !assignable(rt, lt) {
+                    let outcome = if op == "==" { "false" } else { "true" };
+                    self.error(
+                        e.line,
+                        op,
+                        format!("comparing {} with {} is always {}", show(lt), show(rt), outcome),
+                        Some("compare values of the same type; convert one side first (Text.toNumber(...) or .: \"\")".into()),
+                    );
+                }
+                "bool".into()
+            }
             "and" | "or" => {
                 for t in [lt, rt] {
-                    if t != UNKNOWN && t != "bool" {
-                        self.error(e.line, op, format!("'{}' needs bool values, got {}", op, show(t)), None);
+                    if !usable_as_condition(t) {
+                        self.error(e.line, op, format!("'{}' needs bool values (or optionals), got {}", op, show(t)), condition_help(t));
                     }
                 }
                 "bool".into()
@@ -1038,7 +1345,7 @@ impl<'a> TypeChecker<'a> {
     fn check_builtin(&mut self, line: usize, name: &str, types: &[String]) {
         let (min, max, signature) = match name {
             "post" | "warn" => (1, 1, "post(value)"),
-            "report" => (1, 1, "report(message)"),
+            "report" => (1, 1, "report(message) or report(ErrorDef { ... })"),
             "len" => (1, 1, "len(text or collection)"),
             "push" => (2, usize::MAX, "push(array, value, ...)"),
             "pop" => (1, 1, "pop(array)"),
@@ -1047,6 +1354,7 @@ impl<'a> TypeChecker<'a> {
             "find" => (2, 2, "find(collection, value)"),
             "sort" => (1, 1, "sort(array)"),
             "args" => (0, 0, "args()"),
+            "freeze" | "unfreeze" | "isfreeze" => (1, 1, "freeze(table)"),
             _ => return,
         };
         if types.len() < min || types.len() > max {
@@ -1057,15 +1365,19 @@ impl<'a> TypeChecker<'a> {
         let Some(first) = types.first().filter(|t| t.as_str() != UNKNOWN) else { return };
         let base = split_type(first).0;
         let ok = match name {
+            "report" => base == "string" || self.def_sym(first).is_some(),
             "len" | "find" => matches!(base.as_str(), "string" | "array" | "dictionary"),
             "push" | "pop" | "insert" | "sort" => base == "array",
             "remove" => matches!(base.as_str(), "array" | "dictionary"),
+            "freeze" | "unfreeze" | "isfreeze" => matches!(base.as_str(), "array" | "dictionary") || first.contains('@'),
             _ => true,
         };
         if !ok {
             let needs = match name {
+                "report" => "text or an object of a def",
                 "len" | "find" => "text, an array or a dictionary",
                 "remove" => "an array or a dictionary",
+                "freeze" | "unfreeze" | "isfreeze" => "an array, a dictionary or an object",
                 _ => "an array",
             };
             self.error(line, name, format!("{}() needs {}, got {}", name, needs, show(first)), Some(format!("call it as {}", signature)));
@@ -1101,6 +1413,17 @@ impl<'a> TypeChecker<'a> {
                     let ctx = self.index;
                     return self.call_sym(e, &s, ctx, args);
                 }
+                // `score(3)` where score is a global number.
+                if let Some(t) = self.globals.get(n).cloned() {
+                    let base = split_type(&t).0;
+                    if is_numeric(&base) || matches!(base.as_str(), "string" | "bool" | "array" | "dictionary") || self.def_sym(&t).is_some() {
+                        self.error(e.line, n, format!("'{}' has type {}: it is not a function", n, show(&t)), None);
+                        for a in args {
+                            self.expr(a, None);
+                        }
+                        return UNKNOWN.into();
+                    }
+                }
                 let arg_types: Vec<String> = args.iter().map(|a| self.expr(a, None)).collect();
                 self.check_builtin(e.line, n, &arg_types);
                 match n.as_str() {
@@ -1122,6 +1445,9 @@ impl<'a> TypeChecker<'a> {
                         "void".into()
                     }
                     "post" | "warn" | "report" | "insert" | "sort" => "void".into(),
+                    // freeze(t) gives t back, with its type.
+                    "freeze" | "unfreeze" => arg_types.first().cloned().unwrap_or_else(|| UNKNOWN.into()),
+                    "isfreeze" => "bool".into(),
                     _ => UNKNOWN.into(),
                 }
             }
@@ -1189,5 +1515,37 @@ impl<'a> TypeChecker<'a> {
                 UNKNOWN.into()
             }
         }
+    }
+}
+
+/// Does the block always leave (return, break, continue or report) at its end?
+fn always_leaves(block: &[Stmt]) -> bool {
+    match block.last().map(|s| &s.kind) {
+        Some(StmtKind::Return(_) | StmtKind::Break | StmtKind::Continue) => true,
+        Some(StmtKind::Expr(Expr { kind: ExprKind::Call(callee, _), .. })) => matches!(&callee.kind, ExprKind::Ident(n) if n == "report"),
+        Some(StmtKind::Block(inner)) => always_leaves(inner),
+        Some(StmtKind::If(_, then, Some(otherwise))) => always_leaves(then) && always_leaves(otherwise),
+        _ => false,
+    }
+}
+
+/// A condition takes a bool, or an optional (`if (ctx)` means ctx != null).
+fn usable_as_condition(t: &str) -> bool {
+    // Objects too: after `if (not player) { return }` the variable is a
+    // Player, and testing it again is allowed (it is always true).
+    t == UNKNOWN || t == "bool" || optional_inner(t).is_some() || t.contains('@')
+}
+
+/// What to write instead of a value that is not a bool.
+fn condition_help(t: &str) -> Option<String> {
+    let (base, _) = split_type(t);
+    if is_numeric(t) {
+        Some("compare it: (count != 0)".into())
+    } else if t == "string" {
+        Some("compare it: (text != \"\")".into())
+    } else if base == "array" || base == "dictionary" {
+        Some("check the size: (len(items) > 0)".into())
+    } else {
+        None
     }
 }

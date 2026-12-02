@@ -12,9 +12,11 @@
 //!   clpp-boot golden [dir]           interpreter vs compiled bytecode (default: tests/golden)
 
 mod analysis;
+mod cycles;
 mod ast;
 mod diag;
 mod fmt;
+mod frozen;
 mod interp;
 mod json;
 mod lex;
@@ -98,8 +100,8 @@ fn golden(dir: &Path) -> bool {
     for file in &files {
         println!("== {}", file.display());
         let bytecode = tmp.join(file.file_stem().unwrap()).with_extension("clpb");
-        let (interp_ok, interp_out, interp_err) = run(Command::new(&exe).arg(file));
-        let (compiled, _, compile_err) = run(Command::new(&exe).arg("src/clpp.clp").arg(file).arg(&bytecode));
+        let (interp_ok, interp_out, interp_err) = run(Command::new(&exe).arg("--no-check").arg(file));
+        let (compiled, _, compile_err) = run(Command::new(&exe).arg("--no-check").arg("src/clpp.clp").arg(file).arg(&bytecode));
         let mut problems = Vec::new();
         if !compiled {
             problems.push(format!("compile failed: {}", compile_err.trim()));
@@ -163,7 +165,7 @@ fn bootstrap() -> bool {
     for n in 1..=3u32 {
         let started = std::time::Instant::now();
         let status = if n == 1 {
-            Command::new(&exe).args(["src/clpp.clp", "src/clpp.clp"]).arg(stage(1)).status()
+            Command::new(&exe).args(["--no-check", "src/clpp.clp", "src/clpp.clp"]).arg(stage(1)).status()
         } else {
             Command::new(&vm).arg(stage(n - 1)).arg("src/clpp.clp").arg(stage(n)).status()
         };
@@ -262,7 +264,7 @@ fn build(argv: &[String]) -> bool {
         eprintln!("compiler sources (src/clpp.clp) not found");
         return false;
     };
-    let compiled = Command::new(&exe).arg(&compiler).arg(input).arg(&output).status();
+    let compiled = Command::new(&exe).arg("--no-check").arg(&compiler).arg(input).arg(&output).status();
     if !matches!(compiled, Ok(s) if s.success()) {
         eprintln!("build failed while compiling {}", input);
         return false;
@@ -312,6 +314,32 @@ fn check_expected(files: &[String]) -> bool {
         }
     }
     ok
+}
+
+/// Errors only (warnings do not stop a run). Prints them like `check`.
+fn check_before_run(file: &str) -> bool {
+    let loader = |p: &Path| std::fs::read_to_string(p).ok();
+    let path = Path::new(file);
+    let Ok(text) = std::fs::read_to_string(path) else { return true };
+    let result = analysis::analyze(path, &text, &loader);
+    let errors: Vec<&analysis::Diag> = result.diags.iter().filter(|d| d.severity == analysis::Severity::Error).collect();
+    for d in &errors {
+        let report = diag::Report {
+            severity: "error",
+            message: d.message.clone(),
+            file: file.to_string(),
+            line: d.line,
+            col: d.col,
+            len: d.len,
+            help: d.help.clone(),
+            trace: Vec::new(),
+        };
+        eprintln!("{}", diag::render(&report, Some(&text)));
+    }
+    if !errors.is_empty() {
+        eprintln!("not run: {} error(s) (use 'clpp-boot --no-check {}' to run anyway)", errors.len(), file);
+    }
+    errors.is_empty()
 }
 
 fn check(files: &[String]) -> bool {
@@ -442,6 +470,17 @@ fn real_main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
+        Some("--no-check") if argv.len() > 1 => match run(Path::new(&argv[1]), argv[2..].to_vec()) {
+            Ok(()) => ExitCode::SUCCESS,
+            Err(message) => {
+                eprintln!("{}", message);
+                ExitCode::FAILURE
+            }
+        },
+        // Running a file checks it first: a mistake the checker can see (an
+        // unknown type, a wrong argument) stops here with its real cause
+        // instead of failing later with a confusing runtime error.
+        Some(file) if !check_before_run(file) => ExitCode::FAILURE,
         Some(file) => match run(Path::new(file), argv[1..].to_vec()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {

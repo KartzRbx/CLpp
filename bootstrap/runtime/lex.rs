@@ -43,6 +43,22 @@ const SYMBOLS: &[&str] = &[
     ":", "@", "(", ")", "[", "]", "{", "}", ",", ";",
 ];
 
+/// Types a number literal can carry: `255u8` means `(u8 255)`.
+pub const NUMBER_SUFFIXES: &[&str] = &["i16", "i32", "i64", "u16", "u32", "u64", "f16", "f32", "f64", "i8", "u8"];
+
+/// `255u8` -> ("255", Some("u8")); `0xFF` -> ("0xFF", None).
+pub fn split_suffix(text: &str) -> (&str, Option<&'static str>) {
+    for s in NUMBER_SUFFIXES {
+        if let Some(number) = text.strip_suffix(s) {
+            let hex = number.starts_with("0x") || number.starts_with("0X");
+            if !number.is_empty() && !(hex && s.starts_with('f')) && number.chars().last().map(|c| c.is_ascii_hexdigit() || c == '_').unwrap_or(false) {
+                return (number, Some(s));
+            }
+        }
+    }
+    (text, None)
+}
+
 pub fn lex(source: &str, file: &str) -> Result<Vec<Token>, String> {
     lex_full(source, file).map(|(tokens, _)| tokens)
 }
@@ -100,11 +116,41 @@ pub fn lex_full(source: &str, file: &str) -> Result<(Vec<Token>, Vec<Comment>), 
             let comment_start = pos;
             pos += 3;
             column += 3;
+            let mut quoted = false;
             loop {
                 if pos >= chars.len() {
                     err!(start_line, start_column, "unterminated doc comment");
                 }
-                if starts(pos, "}>>") {
+                // `!desc = "use }>> to close"`: quoted values may hold anything.
+                if chars[pos] == '"' && (pos == 0 || chars[pos - 1] != '\\') {
+                    quoted = !quoted;
+                }
+                if chars[pos] == '\n' {
+                    quoted = false;
+                }
+                if !quoted && starts(pos, "}>>") {
+                    // Every line is a `!tag` (or the rest of a quoted value).
+                    // Anything else usually means a missing `}>>` above, and
+                    // the code that follows would silently become a comment.
+                    let body: String = chars[comment_start + 3..pos].iter().collect();
+                    let mut in_quote = false;
+                    for (i, text) in body.split('\n').enumerate() {
+                        let t = text.trim();
+                        if !t.is_empty() && !in_quote && !t.starts_with('!') {
+                            let indent = text.chars().count() - text.trim_start().chars().count();
+                            let col = indent + if i == 0 { start_column + 3 } else { 1 };
+                            err!(
+                                start_line + i,
+                                col,
+                                "doc comment line is not a tag: '{}' (a doc comment holds only '!tag value' lines; is the '}}>>' that closes the doc comment on line {} missing?)",
+                                t.chars().take(40).collect::<String>(),
+                                start_line
+                            );
+                        }
+                        if t.matches('"').count() % 2 == 1 {
+                            in_quote = !in_quote;
+                        }
+                    }
                     pos += 3;
                     column += 3;
                     comments.push(Comment { start: comment_start, end: pos, line: start_line, end_line: line });
@@ -211,8 +257,22 @@ pub fn lex_full(source: &str, file: &str) -> Result<(Vec<Token>, Vec<Comment>), 
                     }
                 }
             }
-            if pos < chars.len() && (chars[pos].is_ascii_alphanumeric() || chars[pos] == '_') {
-                err!(line, column + (pos - start), "invalid character after numeric literal");
+            // `255u8`, `-5i32`, `0.5f32`: the type written on the literal.
+            // A hex literal takes only i/u (f is a hex digit).
+            let rest: String = chars[pos..chars.len().min(pos + 4)].iter().collect();
+            if let Some(suffix) = NUMBER_SUFFIXES.iter().find(|s| {
+                rest.starts_with(**s)
+                    && !(radix_prefix && s.starts_with('f'))
+                    && !chars.get(pos + s.len()).map(|c| c.is_ascii_alphanumeric() || *c == '_').unwrap_or(false)
+            }) {
+                pos += suffix.len();
+            } else if pos < chars.len() && (chars[pos].is_ascii_alphanumeric() || chars[pos] == '_') {
+                err!(
+                    line,
+                    column + (pos - start),
+                    "invalid character after numeric literal (a type suffix is one of {})",
+                    NUMBER_SUFFIXES.join(", ")
+                );
             }
             column += pos - start;
             tokens.push(Token {
@@ -313,6 +373,22 @@ pub fn lex_full(source: &str, file: &str) -> Result<(Vec<Token>, Vec<Comment>), 
             column += 1;
             tokens.push(Token { kind: Tk::Template, text: content, line: start_line, column: start_column, start, end: pos });
             continue;
+        }
+
+        // Habits from other languages: say what CL++ writes instead.
+        for (written, instead) in [
+            ("//", "comments start with '<<' in CL++: << a comment  (or <<[ ... ]>> for several lines)"),
+            ("/*", "comments start with '<<' in CL++: <<[ several lines ]>>"),
+            ("===", "CL++ compares with '==' (there is no '===')"),
+            ("!==", "CL++ compares with '!=' (there is no '!==')"),
+            ("&&", "CL++ writes 'and': if (a and b)"),
+            ("||", "CL++ writes 'or': if (a or b)"),
+            ("**", "CL++ has no '**': use Math.pow(base, exponent) from link @clpp.math as Math"),
+            ("#", "comments start with '<<' in CL++: << a comment"),
+        ] {
+            if starts(pos, written) {
+                err!(line, column, "'{}' is not CL++ syntax: {}", written, instead);
+            }
         }
 
         let mut matched = None;

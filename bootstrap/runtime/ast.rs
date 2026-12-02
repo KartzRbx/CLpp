@@ -78,7 +78,8 @@ pub enum StmtKind {
     DoWhile(Vec<Stmt>, Expr),
     ForIn { name: String, ty: Option<TypeName>, iterable: Expr, body: Vec<Stmt>, pos: Pos },
     Guard(Expr, Vec<Stmt>),
-    Try { body: Vec<Stmt>, binding: Option<String>, handler: Vec<Stmt> },
+    /// `try { } catch (NotFound e) { } catch (e) { }`: clauses in order.
+    Try { body: Vec<Stmt>, catches: Vec<Catch> },
     Break,
     Continue,
     Return(Option<Expr>),
@@ -86,6 +87,18 @@ pub enum StmtKind {
     /// `match (value) { pattern, pattern => body ... _ => body }`;
     /// a `None` pattern is `_`.
     Match(Expr, Vec<MatchArm>),
+}
+
+/// One `catch` clause. With a type it only catches errors reported with an
+/// object of that def (or a def that inherits from it); without one it
+/// catches every error and binds its message.
+#[derive(Debug, Clone)]
+pub struct Catch {
+    pub ty: Option<TypeName>,
+    pub binding: Option<String>,
+    pub body: Vec<Stmt>,
+    pub line: usize,
+    pub end_line: usize,
 }
 
 #[derive(Debug, Clone)]
@@ -111,6 +124,16 @@ pub struct FnDecl {
     pub line: usize,
     pub pos: Pos,
     pub end_line: usize,
+    pub visibility: Visibility,
+    /// `template<typename T>`: names usable as types inside the function.
+    pub type_params: Vec<String>,
+}
+
+/// Visibility of a field or method.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Visibility {
+    Public,
+    Private,
 }
 
 #[derive(Debug, Clone)]
@@ -119,6 +142,7 @@ pub struct FieldDecl {
     pub ty: TypeName,
     pub default: Option<Expr>,
     pub pos: Pos,
+    pub visibility: Visibility,
 }
 
 #[derive(Debug)]
@@ -132,14 +156,27 @@ pub struct DefDecl {
     pub end_line: usize,
     pub fields: Vec<FieldDecl>,
     pub methods: Vec<Rc<FnDecl>>,
+    /// `abstract def Shape { }`: only a base and a type, never created itself.
+    pub is_abstract: bool,
+    /// `final def Coin { }`: complete as it is, no def may inherit from it.
+    pub is_final: bool,
+}
+
+/// A single variant of an enum, optionally with payload fields.
+/// `Circle(radius: number)` → name="Circle", fields=[FieldDecl{...}].
+/// `Point` (no parens) → name="Point", fields=[].
+#[derive(Debug, Clone)]
+pub struct EnumVariant {
+    pub name: String,
+    pub fields: Vec<FieldDecl>,
+    pub pos: Pos,
 }
 
 #[derive(Debug)]
 pub struct EnumDecl {
     pub name: String,
-    pub variants: Vec<String>,
+    pub variants: Vec<EnumVariant>,
     pub pos: Pos,
-    pub variant_pos: Vec<Pos>,
 }
 
 #[derive(Debug, Clone)]
@@ -148,10 +185,30 @@ pub enum Item {
     Function { decl: Rc<FnDecl>, exported: bool },
     Def { decl: Rc<DefDecl>, exported: bool },
     /// `def X = <type expression>`; has no run-time effect.
-    TypeAlias { name: String, exported: bool, pos: Pos },
+    /// With `shape`: an interface, `def Named = Base & { string Describe() }`.
+    TypeAlias { name: String, exported: bool, pos: Pos, shape: Option<Shape> },
     Enum { decl: Rc<EnumDecl>, exported: bool },
     Global { stmt: Stmt, exported: bool },
     Stmt(Stmt),
+}
+
+/// A member of an interface: a field (`string Name`, `Name: string`) or a
+/// method (`string Describe(number width)`).
+#[derive(Debug, Clone)]
+pub struct ShapeMember {
+    pub name: String,
+    /// Field type, or the method's return type.
+    pub ty: TypeName,
+    /// Method parameters (type, name); None for a field.
+    pub params: Option<Vec<(TypeName, String)>>,
+    pub pos: Pos,
+}
+
+/// `A & B & { members }`: named parts (defs or interfaces) and own members.
+#[derive(Debug, Clone)]
+pub struct Shape {
+    pub parts: Vec<TypeName>,
+    pub members: Vec<ShapeMember>,
 }
 
 #[derive(Debug, Clone)]

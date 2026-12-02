@@ -80,6 +80,24 @@ pub fn closest<'a>(name: &str, candidates: impl IntoIterator<Item = &'a str>) ->
 pub fn advice(message: &str) -> Option<String> {
     let m = message;
     let tip = |s: &str| Some(s.to_string());
+    if m.starts_with("expected expression (found '*')") {
+        return tip("CL++ has no '**' operator: use Math.pow(base, exponent) from link @clpp.math as Math ('^' is bitwise xor)");
+    }
+    if m.starts_with("expected expression (found '[')") {
+        return tip("array literals use braces: array<number> values = { 1, 2, 3 }");
+    }
+    if m.starts_with("expected '}' (found ':')") || m.starts_with("expected '=' (found ':')") {
+        return tip("dictionary entries use '=': { Name = 1 } or { \"Green tea\" = 5 }");
+    }
+    if m.starts_with("expected '{' (found ':')") {
+        return tip("a def has one base: def Child:Base { ... }; to require members from several defs, use an interface: def Both = A & B");
+    }
+    if m.starts_with("expected '{' (found '=>')") {
+        return tip("a function needs a body: number Add(number a, number b) { return a + b }");
+    }
+    if m.starts_with("expected '{'") {
+        return tip("blocks always need braces: if (ready) { ... }");
+    }
     if m.contains("does not join text") {
         return tip("join text with '.:', for example: \"total: \" .: score");
     }
@@ -166,10 +184,38 @@ pub fn render(report: &Report, source: Option<&str>) -> String {
     if let Some(h) = help {
         out.push_str(&format!("{} {} {}\n", " ".repeat(gutter), p.wrap("1;34", "="), p.wrap("1;36", &format!("help: {}", h))));
     }
-    for frame in &report.trace {
-        out.push_str(&format!("{} {} in {}\n", " ".repeat(gutter), p.wrap("1;34", "="), frame));
+    for line in compact_trace(&report.trace) {
+        out.push_str(&format!("{} {} {}\n", " ".repeat(gutter), p.wrap("1;34", "="), line));
     }
     out
+}
+
+/// A call stack for people: the same call repeated (recursion) is shown
+/// once with a count, and a very long stack keeps its two ends.
+pub fn compact_trace(frames: &[String]) -> Vec<String> {
+    let mut lines: Vec<String> = Vec::new();
+    let mut i = 0;
+    while i < frames.len() {
+        let mut j = i + 1;
+        while j < frames.len() && frames[j] == frames[i] {
+            j += 1;
+        }
+        lines.push(format!("in {}", frames[i]));
+        if j - i > 1 {
+            lines.push(format!("(the same call repeated {} more times)", j - i - 1));
+        }
+        i = j;
+    }
+    const KEEP_START: usize = 12;
+    const KEEP_END: usize = 6;
+    if lines.len() > KEEP_START + KEEP_END + 1 {
+        let hidden = lines.len() - KEEP_START - KEEP_END;
+        let mut short: Vec<String> = lines[..KEEP_START].to_vec();
+        short.push(format!("... {} more lines of the call stack ...", hidden));
+        short.extend_from_slice(&lines[lines.len() - KEEP_END..]);
+        return short;
+    }
+    lines
 }
 
 /// Turns "file:line:col: message" (lexer and parser errors) into a report.

@@ -38,11 +38,97 @@ pub enum Value {
     Array(Rc<RefCell<Vec<Value>>>),
     Dict(Rc<RefCell<Vec<(Value, Value)>>>),
     Object(Rc<Object>),
-    Enum(u32, u32),
+    Enum(u32, u32, Vec<Value>),
     Range(i64, i64),
     /// Lambda: function index and the values it captured.
-    Closure(u32, Rc<Vec<Value>>),
+    /// Function and the values it captured. The captured values belong to the
+    /// closure: changes made during a call are kept for the next call.
+    Closure(u32, Rc<RefCell<Vec<Value>>>),
 }
+
+thread_local! {
+    /// Every array, dictionary, object and lambda environment, for the
+    /// cycle collector.
+    static HEAP: RefCell<crate::cycles::Collector> = RefCell::new(crate::cycles::Collector::default());
+}
+
+/// A new container, registered with the cycle collector. Collecting here is
+/// safe: whatever Rust code (or a register) holds counts as used.
+fn tracked<T: crate::cycles::Node + 'static>(value: T) -> Rc<T> {
+    if HEAP.with(|h| h.borrow().due()) {
+        HEAP.with(|h| h.borrow_mut().collect());
+    }
+    let rc = Rc::new(value);
+    let weak: std::rc::Weak<dyn crate::cycles::Node> = Rc::downgrade(&rc) as std::rc::Weak<dyn crate::cycles::Node>;
+    HEAP.with(|h| h.borrow_mut().track(weak));
+    rc
+}
+
+/// Collects now; returns how many containers were freed (for tests).
+#[allow(dead_code)]
+pub fn collect_cycles() -> usize {
+    HEAP.with(|h| h.borrow_mut().collect())
+}
+
+/// Containers still alive (for tests).
+#[allow(dead_code)]
+pub fn live_containers() -> usize {
+    HEAP.with(|h| h.borrow().len())
+}
+
+fn value_edges(v: &Value, out: &mut Vec<usize>) {
+    use crate::cycles::address;
+    match v {
+        Value::Array(rc) => out.push(address(rc)),
+        Value::Dict(rc) => out.push(address(rc)),
+        Value::Object(rc) => out.push(address(rc)),
+        Value::Closure(_, env) => out.push(address(env)),
+        _ => {}
+    }
+}
+
+impl crate::cycles::Node for RefCell<Vec<Value>> {
+    fn edges(&self, out: &mut Vec<usize>) -> bool {
+        let Ok(items) = self.try_borrow() else { return false };
+        items.iter().for_each(|v| value_edges(v, out));
+        true
+    }
+    fn clear(&self) {
+        let old = self.try_borrow_mut().map(|mut b| std::mem::take(&mut *b));
+        drop(old);
+    }
+}
+
+impl crate::cycles::Node for RefCell<Vec<(Value, Value)>> {
+    fn edges(&self, out: &mut Vec<usize>) -> bool {
+        let Ok(entries) = self.try_borrow() else { return false };
+        for (k, v) in entries.iter() {
+            value_edges(k, out);
+            value_edges(v, out);
+        }
+        true
+    }
+    fn clear(&self) {
+        let old = self.try_borrow_mut().map(|mut b| std::mem::take(&mut *b));
+        drop(old);
+    }
+}
+
+impl crate::cycles::Node for Object {
+    fn edges(&self, out: &mut Vec<usize>) -> bool {
+        let Ok(fields) = self.fields.try_borrow() else { return false };
+        fields.iter().for_each(|v| value_edges(v, out));
+        true
+    }
+    fn clear(&self) {
+        let old = self.fields.try_borrow_mut().map(|mut b| {
+            let n = b.len();
+            std::mem::replace(&mut *b, vec![Value::Null; n])
+        });
+        drop(old);
+    }
+}
+
 
 pub struct Object {
     def: u32,
@@ -64,7 +150,7 @@ impl Value {
             Value::Array(_) => "array".into(),
             Value::Dict(_) => "dictionary".into(),
             Value::Object(o) => plain(&p.defs[o.def as usize].name).to_string(),
-            Value::Enum(e, _) => plain(&p.enums[*e as usize].name).to_string(),
+            Value::Enum(e, _, _) => plain(&p.enums[*e as usize].name).to_string(),
             Value::Range(..) => "range".into(),
             Value::Closure(..) => "function".into(),
         }
@@ -94,13 +180,7 @@ fn display(p: &Program, v: &Value, out: &mut String, depth: usize) {
         Value::Int(i) => {
             let _ = write!(out, "{}", i);
         }
-        Value::Float(f) => {
-            if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e16 {
-                let _ = write!(out, "{:.1}", f);
-            } else {
-                let _ = write!(out, "{}", f);
-            }
-        }
+        Value::Float(f) => out.push_str(&crate::stdlib::float_text(*f)),
         Value::Str(s) => {
             if depth > 0 {
                 let _ = write!(out, "{:?}", &**s);
@@ -144,9 +224,21 @@ fn display(p: &Program, v: &Value, out: &mut String, depth: usize) {
             let _ = write!(out, "{} {{...}}", plain(&p.defs[o.def as usize].name));
         }
 
-        Value::Enum(e, i) => {
+        Value::Enum(e, i, fields) => {
             let info = &p.enums[*e as usize];
-            let _ = write!(out, "{}::{}", plain(&info.name), info.variants[*i as usize]);
+            let variant = &info.variants[*i as usize];
+            if fields.is_empty() {
+                let _ = write!(out, "{}::{}", plain(&info.name), plain(variant));
+            } else {
+                let _ = write!(out, "{}::{}(", plain(&info.name), plain(variant));
+                for (idx, f) in fields.iter().enumerate() {
+                    if idx > 0 {
+                        let _ = write!(out, ", ");
+                    }
+                    display(p, f, out, depth + 1);
+                }
+                let _ = write!(out, ")");
+            }
         }
 
         Value::Range(a, b) => {
@@ -175,7 +267,9 @@ fn equal(a: &Value, b: &Value) -> bool {
         (Value::Float(x), Value::Float(y)) => x == y,
         (Value::Int(x), Value::Float(y)) | (Value::Float(y), Value::Int(x)) => (*x as f64) == *y,
         (Value::Str(x), Value::Str(y)) => x == y,
-        (Value::Enum(e1, i1), Value::Enum(e2, i2)) => e1 == e2 && i1 == i2,
+        (Value::Enum(e1, i1, f1), Value::Enum(e2, i2, f2)) => {
+            e1 == e2 && i1 == i2 && f1.len() == f2.len() && f1.iter().zip(f2.iter()).all(|(a, b)| equal(a, b))
+        }
         (Value::Object(x), Value::Object(y)) => Rc::ptr_eq(x, y),
         (Value::Array(x), Value::Array(y)) => Rc::ptr_eq(x, y),
         (Value::Dict(x), Value::Dict(y)) => Rc::ptr_eq(x, y),
@@ -227,6 +321,12 @@ pub enum Builtin {
     Find,
     Sort,
     Args,
+    Freeze,
+    Unfreeze,
+    IsFreeze,
+    /// `__isa(value, "Def")`: is the value an object of Def or of a def that
+    /// inherits from it (typed `catch`).
+    IsA,
     /// `@clpp.<module>` member, e.g. ("math", "sqrt").
     Native(&'static str, &'static str),
 }
@@ -407,6 +507,10 @@ fn builtin(name: &str) -> Option<Builtin> {
         "find" => Builtin::Find,
         "sort" => Builtin::Sort,
         "args" => Builtin::Args,
+        "freeze" => Builtin::Freeze,
+        "unfreeze" => Builtin::Unfreeze,
+        "isfreeze" => Builtin::IsFreeze,
+        "__isa" => Builtin::IsA,
         other => {
             let (module, member) = other.split_once('.')?;
             let (m, n, _, _) = stdlib::CATALOG.iter().find(|(m, n, ..)| *m == module && *n == member)?;
@@ -680,7 +784,139 @@ pub fn load(source: &str) -> Result<Program, String> {
     if !program.funcs.iter().any(|f| f.name == "__main") {
         return Err("bytecode has no __main function".into());
     }
+    verify(&program)?;
     Ok(program)
+}
+
+/// Most registers one function may declare.
+pub const MAX_REGISTERS: u32 = 1 << 16;
+/// Most instructions in one function.
+pub const MAX_INSTRUCTIONS: usize = 1 << 22;
+
+/// Checks loaded bytecode before it runs, so a malformed `.clpb` is reported
+/// as an error instead of crashing the VM: every register and register range
+/// fits the function's frame, every jump lands on an instruction, calls to
+/// known functions pass the right number of arguments, and no function can
+/// run past its last instruction.
+pub fn verify(p: &Program) -> Result<(), String> {
+    for f in &p.funcs {
+        let fail = |pc: usize, m: String| {
+            let line = f.lines.get(pc).copied().unwrap_or(0);
+            Err(format!("invalid bytecode in {} (instruction {}, source line {}): {}", f.name, pc, line, m))
+        };
+        if f.regs > MAX_REGISTERS {
+            return fail(0, format!("{} registers declared, the limit is {}", f.regs, MAX_REGISTERS));
+        }
+        if f.code.len() > MAX_INSTRUCTIONS {
+            return fail(0, format!("{} instructions, the limit is {}", f.code.len(), MAX_INSTRUCTIONS));
+        }
+        match f.code.last() {
+            Some(Ins::Ret(_) | Ins::RetN | Ins::Jmp(_) | Ins::Fail(_)) => {}
+            _ => return fail(f.code.len(), "the function can run past its last instruction (missing RET/RETN)".into()),
+        }
+        let regs = f.regs as u64;
+        for (pc, ins) in f.code.iter().enumerate() {
+            let one = |r: u32| -> Result<(), String> {
+                if (r as u64) < regs {
+                    Ok(())
+                } else {
+                    fail(pc, format!("register r{} is outside the frame (r0..r{})", r, regs.saturating_sub(1)))
+                }
+            };
+            let span = |base: u32, count: u64| -> Result<(), String> {
+                if base as u64 + count <= regs {
+                    Ok(())
+                } else {
+                    fail(pc, format!("registers r{}..r{} are outside the frame ({} registers)", base, base as u64 + count, regs))
+                }
+            };
+            let target = |t: u32| -> Result<(), String> {
+                if (t as usize) < f.code.len() {
+                    Ok(())
+                } else {
+                    fail(pc, format!("jump to {} is past the end of the function", t))
+                }
+            };
+            match ins {
+                Ins::Move(a, b) | Ins::Unary(_, a, b) | Ins::IterList(a, b) | Ins::Conv(a, b, ..) | Ins::GetF(a, b, ..) => {
+                    one(*a)?;
+                    one(*b)?;
+                }
+                Ins::LoadI(a, _) | Ins::LoadF(a, _) | Ins::LoadS(a, _) | Ins::LoadB(a, _) | Ins::LoadN(a) | Ins::Ret(a) => one(*a)?,
+                Ins::GetG(a, g) | Ins::SetG(g, a) => {
+                    one(*a)?;
+                    if *g as usize >= p.globals.len() {
+                        return fail(pc, format!("unknown global #{}", g));
+                    }
+                }
+                Ins::Bin(_, a, b, c) | Ins::Index(a, b, c) | Ins::SetIndex(a, b, c) => {
+                    one(*a)?;
+                    one(*b)?;
+                    one(*c)?;
+                }
+                Ins::SetF(a, _, b, _) => {
+                    one(*a)?;
+                    one(*b)?;
+                }
+                Ins::Jmp(t) => target(*t)?,
+                Ins::Jt(a, t) | Ins::Jf(a, t) => {
+                    one(*a)?;
+                    target(*t)?;
+                }
+                // TRY writes the message to `a` and the reported object to `a + 1`.
+                Ins::Try(a, t) => {
+                    span(*a, 2)?;
+                    target(*t)?;
+                }
+                Ins::Call(a, callee, b, n) => {
+                    one(*a)?;
+                    span(*b, *n as u64)?;
+                    let Some(g) = p.funcs.get(*callee as usize) else { return fail(pc, format!("unknown function #{}", callee)) };
+                    if *n != g.params {
+                        return fail(pc, format!("{} expects {} argument(s), the call passes {}", g.name, g.params, n));
+                    }
+                }
+                Ins::CallB(a, _, b, n) | Ins::NewArr(a, b, n) | Ins::CallV(a, _, b, n) => {
+                    one(*a)?;
+                    span(*b, *n as u64)?;
+                    if let Ins::CallV(_, c, ..) = ins {
+                        one(*c)?;
+                    }
+                }
+                Ins::CallM(a, recv, _, b, n, _) => {
+                    one(*a)?;
+                    one(*recv)?;
+                    span(*b, *n as u64)?;
+                }
+                Ins::NewDict(a, b, n) => {
+                    one(*a)?;
+                    span(*b, 2 * *n as u64)?;
+                }
+                Ins::New(a, d) => {
+                    one(*a)?;
+                    if *d as usize >= p.defs.len() {
+                        return fail(pc, format!("unknown def #{}", d));
+                    }
+                }
+                Ins::Enum(a, e, v) => {
+                    one(*a)?;
+                    match p.enums.get(*e as usize) {
+                        Some(info) if (*v as usize) < info.variants.len() => {}
+                        _ => return fail(pc, format!("unknown enum member #{}.{}", e, v)),
+                    }
+                }
+                Ins::Closure(a, callee, b, n) => {
+                    one(*a)?;
+                    span(*b, *n as u64)?;
+                    if *callee as usize >= p.funcs.len() {
+                        return fail(pc, format!("unknown function #{}", callee));
+                    }
+                }
+                Ins::RetN | Ins::EndTry | Ins::Fail(_) => {}
+            }
+        }
+    }
+    Ok(())
 }
 
 // ==================================================================== machine
@@ -691,6 +927,9 @@ struct Frame {
     base: usize,
     /// Absolute register in the caller that receives the result.
     ret: usize,
+    /// Captured values of the closure being run: the first registers of the
+    /// frame, written back when it returns.
+    env: Option<Rc<RefCell<Vec<Value>>>>,
 }
 
 struct Handler {
@@ -706,9 +945,12 @@ pub struct Vm<'p> {
     handlers: Vec<Handler>,
     globals: Vec<Value>,
     args: Vec<String>,
+    /// The object given to `report(...)`, until a handler takes it.
+    thrown: Option<Value>,
 }
 
-const MAX_FRAMES: usize = 200_000;
+/// Same limit as the interpreter.
+const MAX_FRAMES: usize = 20_000;
 
 enum Step {
     Continue,
@@ -717,7 +959,7 @@ enum Step {
 
 impl<'p> Vm<'p> {
     pub fn new(p: &'p Program, args: Vec<String>) -> Vm<'p> {
-        Vm { p, regs: Vec::new(), frames: Vec::new(), handlers: Vec::new(), globals: vec![Value::Null; p.globals.len()], args }
+        Vm { p, regs: Vec::new(), frames: Vec::new(), handlers: Vec::new(), globals: vec![Value::Null; p.globals.len()], args, thrown: None }
     }
 
     /// Innermost frame first: (function, source line, source file).
@@ -735,7 +977,7 @@ impl<'p> Vm<'p> {
     pub fn run(&mut self) -> Result<(), VmError> {
         let main = self.p.funcs.iter().position(|f| f.name == "__main").unwrap() as u32;
         self.regs.resize(self.p.funcs[main as usize].regs as usize + 1, Value::Null);
-        self.frames.push(Frame { func: main, pc: 0, base: 1, ret: 0 });
+        self.frames.push(Frame { func: main, pc: 0, base: 1, ret: 0, env: None });
         loop {
             match self.execute() {
                 Ok(()) => return Ok(()),
@@ -749,6 +991,8 @@ impl<'p> Vm<'p> {
                             let top = frame.base + self.p.funcs[frame.func as usize].regs as usize;
                             self.regs.truncate(top);
                             self.regs[h.err_reg] = Value::str(&message);
+                            // The reported object, or null (typed catch).
+                            self.regs[h.err_reg + 1] = self.thrown.take().unwrap_or(Value::Null);
                         }
                         None => return Err(VmError { message, frames: self.frames_info() }),
                     }
@@ -798,6 +1042,8 @@ impl<'p> Vm<'p> {
                 Ins::Unary(op, a, b) => {
                     let v = match (op, &self.regs[r(*b)]) {
                         (Un::Not, Value::Bool(x)) => Value::Bool(!x),
+                        (Un::Not, Value::Null) => Value::Bool(true),
+                        (Un::Not, _) => Value::Bool(false),
                         (Un::Neg, Value::Int(x)) => Value::Int(x.wrapping_neg()),
                         (Un::Neg, Value::Float(x)) => Value::Float(-x),
                         (Un::BNot, Value::Int(x)) => Value::Int(!x),
@@ -808,13 +1054,14 @@ impl<'p> Vm<'p> {
                 Ins::Jmp(t) => self.frames.last_mut().unwrap().pc = *t as usize,
                 Ins::Jt(a, t) | Ins::Jf(a, t) => {
                     let want = matches!(ins, Ins::Jt(..));
-                    match &self.regs[r(*a)] {
-                        Value::Bool(b) => {
-                            if *b == want {
-                                self.frames.last_mut().unwrap().pc = *t as usize;
-                            }
-                        }
-                        v => return self.fail(format!("condition must be bool, got {}", v.type_name(p))),
+                    // `if (ctx)`: null is false, any other value is true.
+                    let truth = match &self.regs[r(*a)] {
+                        Value::Bool(b) => *b,
+                        Value::Null => false,
+                        _ => true,
+                    };
+                    if truth == want {
+                        self.frames.last_mut().unwrap().pc = *t as usize;
                     }
                 }
                 Ins::Call(a, f, b, n) => {
@@ -855,9 +1102,10 @@ impl<'p> Vm<'p> {
                                     Value::Closure(f, captured) => (f, captured),
                                     other => return self.fail(format!("field '{}' is {}, not a function", name, other.type_name(p))),
                                 };
-                                let mut args: Vec<Value> = captured.as_ref().clone();
+                                let mut args: Vec<Value> = captured.borrow().clone();
                                 args.extend_from_slice(&self.regs[r(*b)..r(*b) + *n as usize]);
                                 self.push_frame(f, args, r(*a))?;
+                                self.frames.last_mut().unwrap().env = Some(captured);
                                 continue;
                             }
                         }
@@ -885,7 +1133,7 @@ impl<'p> Vm<'p> {
                 }
                 Ins::NewArr(a, b, n) => {
                     let items = self.regs[r(*b)..r(*b) + *n as usize].to_vec();
-                    self.regs[r(*a)] = Value::Array(Rc::new(RefCell::new(items)));
+                    self.regs[r(*a)] = Value::Array(tracked(RefCell::new(items)));
                 }
                 Ins::NewDict(a, b, n) => {
                     let mut entries: Vec<(Value, Value)> = Vec::with_capacity(*n as usize);
@@ -897,7 +1145,7 @@ impl<'p> Vm<'p> {
                         }
                         entries.push((k, v));
                     }
-                    self.regs[r(*a)] = Value::Dict(Rc::new(RefCell::new(entries)));
+                    self.regs[r(*a)] = Value::Dict(tracked(RefCell::new(entries)));
                 }
                 Ins::Index(a, b, c) => {
                     let v = get_index(p, &self.regs[r(*b)], &self.regs[r(*c)])?;
@@ -909,7 +1157,7 @@ impl<'p> Vm<'p> {
                 }
                 Ins::New(a, d) => {
                     let n = p.defs[*d as usize].fields.len();
-                    self.regs[r(*a)] = Value::Object(Rc::new(Object { def: *d, fields: RefCell::new(vec![Value::Null; n]) }));
+                    self.regs[r(*a)] = Value::Object(tracked(Object { def: *d, fields: RefCell::new(vec![Value::Null; n]) }));
                 }
                 Ins::GetF(a, b, name, cache) => {
                     let v = match &self.regs[r(*b)] {
@@ -930,12 +1178,15 @@ impl<'p> Vm<'p> {
                                 Some(t) => convert(p, &value, t, false)?,
                                 None => value,
                             };
+                            if crate::frozen::is_frozen(&o) {
+                                return self.fail(crate::frozen::error("object"));
+                            }
                             o.fields.borrow_mut()[slot] = value;
                         }
                         v => return self.fail(format!("cannot set field '{}' on {}", name, v.type_name(p))),
                     }
                 }
-                Ins::Enum(a, e, v) => self.regs[r(*a)] = Value::Enum(*e, *v),
+                Ins::Enum(a, e, v) => self.regs[r(*a)] = Value::Enum(*e, *v, Vec::new()),
                 Ins::Try(e, t) => {
                     let depth = self.frames.len();
                     self.handlers.push(Handler { depth, catch_pc: *t, err_reg: r(*e) });
@@ -951,21 +1202,22 @@ impl<'p> Vm<'p> {
                         Value::Range(x, y) => (*x..*y).map(Value::Int).collect(),
                         v => return self.fail(format!("cannot iterate over {}", v.type_name(p))),
                     };
-                    self.regs[r(*a)] = Value::Array(Rc::new(RefCell::new(items)));
+                    self.regs[r(*a)] = Value::Array(tracked(RefCell::new(items)));
                 }
                 Ins::Fail(m) => return self.fail(m.to_string()),
                 Ins::Closure(a, f, b, n) => {
                     let captured = self.regs[r(*b)..r(*b) + *n as usize].to_vec();
-                    self.regs[r(*a)] = Value::Closure(*f, Rc::new(captured));
+                    self.regs[r(*a)] = Value::Closure(*f, tracked(RefCell::new(captured)));
                 }
                 Ins::CallV(a, c, b, n) => {
                     let (f, captured) = match &self.regs[r(*c)] {
                         Value::Closure(f, captured) => (*f, captured.clone()),
                         v => return self.fail(format!("{} is not callable", v.type_name(p))),
                     };
-                    let mut args: Vec<Value> = captured.as_ref().clone();
+                    let mut args: Vec<Value> = captured.borrow().clone();
                     args.extend_from_slice(&self.regs[r(*b)..r(*b) + *n as usize]);
                     self.push_frame(f, args, r(*a))?;
+                    self.frames.last_mut().unwrap().env = Some(captured);
                 }
                 Ins::Conv(a, b, ty, exact) => {
                     let v = convert(p, &self.regs[r(*b)], ty, *exact)?;
@@ -995,13 +1247,18 @@ impl<'p> Vm<'p> {
         for i in func.params as usize..func.regs as usize {
             self.regs[base + i] = Value::Null;
         }
-        self.frames.push(Frame { func: f, pc: 0, base, ret });
+        self.frames.push(Frame { func: f, pc: 0, base, ret, env: None });
         Ok(())
     }
 
     /// Returns true when the outermost frame returned.
     fn do_return(&mut self, v: Value) -> bool {
         let frame = self.frames.pop().unwrap();
+        if let Some(env) = &frame.env {
+            let mut env = env.borrow_mut();
+            let count = env.len();
+            env.clone_from_slice(&self.regs[frame.base..frame.base + count]);
+        }
         let depth = self.frames.len();
         while self.handlers.last().map(|h| h.depth > depth).unwrap_or(false) {
             self.handlers.pop();
@@ -1034,7 +1291,38 @@ impl<'p> Vm<'p> {
             }
             Builtin::Report => {
                 arity(1, "report")?;
-                Err(text(p, &args[0]))
+                // `report(NotFound { ... })`: the object travels with the error
+                // so a typed catch can take it.
+                match &args[0] {
+                    Value::Object(o) => {
+                        self.thrown = Some(args[0].clone());
+                        let def = &p.defs[o.def as usize];
+                        let message = def.fields.iter().position(|f| f == "Message").map(|i| o.fields.borrow()[i].clone());
+                        Err(match message {
+                            Some(Value::Str(m)) => format!("{}: {}", plain(&def.name), m),
+                            _ => plain(&def.name).to_string(),
+                        })
+                    }
+                    v => {
+                        self.thrown = None;
+                        Err(text(p, v))
+                    }
+                }
+            }
+            Builtin::IsA => {
+                arity(2, "__isa")?;
+                let Value::Str(wanted) = &args[1] else { return Ok(Value::Bool(false)) };
+                let mut current = match &args[0] {
+                    Value::Object(o) => Some(o.def),
+                    _ => None,
+                };
+                while let Some(d) = current {
+                    if *p.defs[d as usize].name == **wanted {
+                        return Ok(Value::Bool(true));
+                    }
+                    current = p.defs[d as usize].base;
+                }
+                Ok(Value::Bool(false))
             }
             Builtin::Len => {
                 arity(1, "len")?;
@@ -1045,7 +1333,26 @@ impl<'p> Vm<'p> {
                     v => return Err(format!("len() needs a string or collection, got {}", v.type_name(p))),
                 }))
             }
+            Builtin::Freeze | Builtin::Unfreeze | Builtin::IsFreeze => {
+                let name = match b {
+                    Builtin::Freeze => "freeze",
+                    Builtin::Unfreeze => "unfreeze",
+                    _ => "isfreeze",
+                };
+                arity(1, name)?;
+                let v = args[0].clone();
+                let frozen = match &v {
+                    Value::Array(rc) => apply_freeze(b, rc),
+                    Value::Dict(rc) => apply_freeze(b, rc),
+                    Value::Object(rc) => apply_freeze(b, rc),
+                    other => return Err(format!("{}() needs an array, a dictionary or an object, got {}", name, other.type_name(p))),
+                };
+                Ok(if matches!(b, Builtin::IsFreeze) { Value::Bool(frozen) } else { v })
+            }
             Builtin::Push => {
+                if let Some(target) = args.first() {
+                    writable(target)?;
+                }
                 if args.len() < 2 {
                     return Err("push expects an array and at least one value".into());
                 }
@@ -1058,6 +1365,9 @@ impl<'p> Vm<'p> {
                 }
             }
             Builtin::Pop => {
+                if let Some(target) = args.first() {
+                    writable(target)?;
+                }
                 arity(1, "pop")?;
                 match &args[0] {
                     Value::Array(a) => a.borrow_mut().pop().ok_or_else(|| "pop() on an empty array".to_string()),
@@ -1065,6 +1375,9 @@ impl<'p> Vm<'p> {
                 }
             }
             Builtin::Insert => {
+                if let Some(target) = args.first() {
+                    writable(target)?;
+                }
                 arity(3, "insert")?;
                 match (&args[0], &args[1]) {
                     (Value::Array(a), Value::Int(i)) => {
@@ -1079,6 +1392,9 @@ impl<'p> Vm<'p> {
                 }
             }
             Builtin::Remove => {
+                if let Some(target) = args.first() {
+                    writable(target)?;
+                }
                 arity(2, "remove")?;
                 match (&args[0], &args[1]) {
                     (Value::Array(a), Value::Int(i)) => {
@@ -1113,17 +1429,23 @@ impl<'p> Vm<'p> {
                 }
             }
             Builtin::Sort => {
+                if let Some(target) = args.first() {
+                    writable(target)?;
+                }
                 arity(1, "sort")?;
                 match &args[0] {
                     Value::Array(a) => {
                         let mut items = a.borrow_mut();
                         let mut bad = false;
-                        items.sort_by(|x, y| match compare(x, y) {
-                            Some(o) => o,
-                            None => {
-                                bad = true;
-                                std::cmp::Ordering::Equal
-                            }
+                        items.sort_by(|x, y| match (as_float(x), as_float(y)) {
+                            (Some(a), Some(b)) if a.is_nan() || b.is_nan() => crate::stdlib::sort_floats(a, b),
+                            _ => match compare(x, y) {
+                                Some(o) => o,
+                                None => {
+                                    bad = true;
+                                    std::cmp::Ordering::Equal
+                                }
+                            },
                         });
                         if bad {
                             return Err("sort() needs an array of numbers or of strings".into());
@@ -1135,7 +1457,7 @@ impl<'p> Vm<'p> {
             }
             Builtin::Args => {
                 arity(0, "args")?;
-                Ok(Value::Array(Rc::new(RefCell::new(self.args.iter().map(|a| Value::str(a)).collect()))))
+                Ok(Value::Array(tracked(RefCell::new(self.args.iter().map(|a| Value::str(a)).collect()))))
             }
             Builtin::Native(module, member) => {
                 let mut others = Vec::new();
@@ -1176,8 +1498,8 @@ fn from_sval(v: SVal, others: &[Value]) -> Value {
         SVal::Int(i) => Value::Int(i),
         SVal::Float(f) => Value::Float(f),
         SVal::Str(s) => Value::str(&s),
-        SVal::List(items) => Value::Array(Rc::new(RefCell::new(items.into_iter().map(|x| from_sval(x, others)).collect()))),
-        SVal::Map(entries) => Value::Dict(Rc::new(RefCell::new(
+        SVal::List(items) => Value::Array(tracked(RefCell::new(items.into_iter().map(|x| from_sval(x, others)).collect()))),
+        SVal::Map(entries) => Value::Dict(tracked(RefCell::new(
             entries.into_iter().map(|(k, x)| (from_sval(k, others), from_sval(x, others))).collect(),
         ))),
         SVal::Other(id, _) => others.get(id).cloned().unwrap_or(Value::Null),
@@ -1223,7 +1545,7 @@ fn convert(p: &Program, v: &Value, ty: &str, exact: bool) -> Result<Value, Strin
                     _ => false,
                 }
             } else if let Some(e) = p.enums.iter().position(|e| e.name == name) {
-                matches!(v, Value::Enum(x, _) if *x as usize == e)
+                matches!(v, Value::Enum(x, _, _) if *x as usize == e)
             } else {
                 return Err(format!("unknown type '{}'", name));
             }
@@ -1358,7 +1680,7 @@ fn get_index(p: &Program, target: &Value, key: &Value) -> Result<Value, String> 
         (Value::Array(a), Value::Range(x, y)) => {
             let items = a.borrow();
             let (s, e) = range_of(*x, *y, items.len())?;
-            Ok(Value::Array(Rc::new(RefCell::new(items[s..e].to_vec()))))
+            Ok(Value::Array(tracked(RefCell::new(items[s..e].to_vec()))))
         }
         (Value::Str(s), Value::Int(i)) => {
             let i = index_of(*i, char_len(s))?;
@@ -1376,7 +1698,31 @@ fn get_index(p: &Program, target: &Value, key: &Value) -> Result<Value, String> 
     }
 }
 
+/// Fails when the value was frozen with freeze().
+fn writable(v: &Value) -> Result<(), String> {
+    let frozen = match v {
+        Value::Array(rc) => crate::frozen::is_frozen(rc).then_some("array"),
+        Value::Dict(rc) => crate::frozen::is_frozen(rc).then_some("dictionary"),
+        Value::Object(rc) => crate::frozen::is_frozen(rc).then_some("object"),
+        _ => None,
+    };
+    match frozen {
+        Some(what) => Err(crate::frozen::error(what)),
+        None => Ok(()),
+    }
+}
+
+fn apply_freeze<T: 'static>(b: Builtin, rc: &Rc<T>) -> bool {
+    match b {
+        Builtin::Freeze => crate::frozen::freeze(rc),
+        Builtin::Unfreeze => crate::frozen::unfreeze(rc),
+        _ => {}
+    }
+    crate::frozen::is_frozen(rc)
+}
+
 fn set_index(p: &Program, target: &Value, key: Value, value: Value) -> Result<(), String> {
+    writable(target)?;
     match (target, &key) {
         (Value::Array(a), Value::Int(i)) => {
             let mut items = a.borrow_mut();
@@ -1411,8 +1757,8 @@ fn render_vm_error(_p: &Program, e: &VmError) -> String {
     };
     if file.is_empty() || line == 0 {
         let mut out = format!("error: {}", e.message);
-        for t in trace {
-            out.push_str(&format!("\n  in {}", t));
+        for t in crate::diag::compact_trace(&trace) {
+            out.push_str(&format!("\n  {}", t));
         }
         return out + "\n";
     }
@@ -1451,5 +1797,87 @@ pub fn run_file(path: &str, args: Vec<String>) -> i32 {
             eprint!("{}", render_vm_error(&program, &e));
             1
         }
+    }
+}
+
+#[cfg(test)]
+mod cycle_tests {
+    use super::*;
+
+    #[test]
+    fn objects_that_only_reference_each_other_are_freed() {
+        collect_cycles();
+        let before = live_containers();
+        {
+            let a = tracked(Object { def: 0, fields: RefCell::new(vec![Value::Null]) });
+            let b = tracked(Object { def: 0, fields: RefCell::new(vec![Value::Object(a.clone())]) });
+            a.fields.borrow_mut()[0] = Value::Object(b.clone());
+            assert_eq!(collect_cycles(), 0);
+            // A closure that captures the object it is stored in.
+            let env = tracked(RefCell::new(vec![Value::Object(a.clone())]));
+            b.fields.borrow_mut()[0] = Value::Closure(0, env);
+        }
+        assert_eq!(collect_cycles(), 3);
+        assert_eq!(live_containers(), before);
+    }
+}
+
+#[cfg(test)]
+mod verifier_tests {
+    use super::load;
+
+    fn rejected(body: &str) -> String {
+        let src = format!(".clpb 1\n.module probe\n.global g\n.func f 1 1\nRET r0\n.end\n.func __main 0 2\n{}\n.end\n", body);
+        match load(&src) {
+            Ok(_) => panic!("accepted malformed bytecode:\n{}", body),
+            Err(e) => e,
+        }
+    }
+
+    #[test]
+    fn valid_bytecode_loads() {
+        let src = ".clpb 1\n.module probe\n.func __main 0 2\nLOADI r0 1\nloop:\nJF r0 done\nLOADB r0 0\nJMP loop\ndone:\nRETN\n.end\n";
+        assert!(load(src).is_ok());
+    }
+
+    #[test]
+    fn register_outside_the_frame() {
+        assert!(rejected("LOADI r999 1\nRETN").contains("r999 is outside the frame"));
+    }
+
+    #[test]
+    fn register_ranges() {
+        assert!(rejected("CALLB r0 post r1 5\nRETN").contains("outside the frame"));
+        assert!(rejected("NEWDICT r0 r0 2\nRETN").contains("outside the frame"));
+    }
+
+    #[test]
+    fn call_arity() {
+        assert!(rejected("CALL r0 f r0 2\nRETN").contains("expects 1 argument"));
+    }
+
+    #[test]
+    fn running_past_the_end() {
+        assert!(rejected("LOADI r0 1").contains("past its last instruction"));
+    }
+
+    #[test]
+    fn jump_past_the_end() {
+        assert!(rejected("JMP end\nRETN\nend:").contains("past the end"));
+    }
+
+    #[test]
+    fn unknown_names_and_operands() {
+        assert!(rejected("FROB r0\nRETN").contains("unknown instruction"));
+        assert!(rejected("CALL r0 nope r0 0\nRETN").contains("unknown function"));
+        assert!(rejected("GETG r0 missing\nRETN").contains("unknown global"));
+        assert!(rejected("LOADI r0\nRETN").contains("needs more operands"));
+        assert!(rejected("JMP nowhere\nRETN").contains("unknown label"));
+    }
+
+    #[test]
+    fn too_many_registers() {
+        let src = ".clpb 1\n.func __main 0 999999\nRETN\n.end\n";
+        assert!(load(src).err().unwrap_or_default().contains("limit"));
     }
 }

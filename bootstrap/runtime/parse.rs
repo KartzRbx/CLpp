@@ -12,6 +12,8 @@ pub struct Parser<'a> {
     toks: Vec<Token>,
     pos: usize,
     file: &'a str,
+    /// `template<typename T>` read before the next function.
+    template: Vec<String>,
 }
 
 type PResult<T> = Result<T, String>;
@@ -23,7 +25,7 @@ const STATEMENT_WORDS: &[&str] = &[
 const OPERATOR_WORDS: &[&str] = &["and", "or", "not", "in", "shl", "shr", "as", "true", "false", "null"];
 
 pub fn parse(tokens: Vec<Token>, file: &str, default_name: &str) -> PResult<Program> {
-    let mut parser = Parser { toks: tokens, pos: 0, file };
+    let mut parser = Parser { toks: tokens, pos: 0, file, template: Vec::new() };
     parser.program(default_name)
 }
 
@@ -116,6 +118,11 @@ impl<'a> Parser<'a> {
 
     fn ident_at(&mut self, what: &str) -> PResult<(String, Pos)> {
         let pos = self.here();
+        // Built-in type names cannot be names: `string number = ...` is
+        // rejected by the self-hosted compiler too.
+        if matches!(self.tok().text.as_str(), "number" | "float" | "string" | "bool" | "void") && self.tok().kind == Tk::Ident {
+            return self.error(&format!("'{}' is a type and cannot be used as a {}", self.tok().text, what));
+        }
         Ok((self.expect_ident(what)?, pos))
     }
 
@@ -200,38 +207,80 @@ impl<'a> Parser<'a> {
         let exported = self.eat_word("export");
         // `template<typename T> T First(array<T> values)`: type parameters only
         // matter to the type checker.
+        self.template.clear();
         if self.eat_word("template") {
-            self.type_params()?;
+            self.template = self.type_params()?;
         }
 
+        // `abstract def Shape { ... }`: a def that is only inherited from.
+        // `final def Coin { ... }`: a def nothing may inherit from.
+        if (self.is_word("abstract") || self.is_word("final")) && self.at(self.pos + 1).text == "def" {
+            let is_abstract = self.is_word("abstract");
+            self.pos += 2;
+            return self.def_item(exported, is_abstract, !is_abstract);
+        }
+        if (self.is_word("abstract") || self.is_word("final")) && matches!(self.at(self.pos + 1).text.as_str(), "abstract" | "final") {
+            return self.error("a def cannot be both abstract (only a base) and final (never a base)");
+        }
         if self.eat_word("def") {
-            return self.def_item(exported);
+            return self.def_item(exported, false, false);
         }
         if self.eat_word("enum") {
             self.expect_word("class")?;
             let (name, pos) = self.ident_at("enum name")?;
             self.expect_sym("{")?;
             let mut variants = Vec::new();
-            let mut variant_pos = Vec::new();
             while !self.is_sym("}") {
-                let (v, p) = self.ident_at("enum member")?;
-                variants.push(v);
-                variant_pos.push(p);
+                if self.at_end() {
+                    return self.error("expected '}' to close enum body");
+                }
+                if self.eat_sym(",") || self.eat_sym(";") {
+                    continue;
+                }
+                let (vname, vpos) = self.ident_at("enum variant name")?;
+                let fields = if self.eat_sym("(") {
+                    let mut fs = Vec::new();
+                    if !self.is_sym(")") {
+                        loop {
+                            let ty = self.type_name()?;
+                            let (fname, fpos) = self.ident_at("field name in enum variant")?;
+                            fs.push(FieldDecl {
+                                name: fname,
+                                ty,
+                                default: None,
+                                pos: fpos,
+                                visibility: Visibility::Public,
+                            });
+                            if !self.eat_sym(",") {
+                                break;
+                            }
+                        }
+                    }
+                    self.expect_sym(")")?;
+                    fs
+                } else {
+                    Vec::new()
+                };
+                variants.push(EnumVariant { name: vname, fields, pos: vpos });
                 if !self.eat_sym(",") {
                     break;
                 }
             }
             self.expect_sym("}")?;
             self.eat_sym(";");
-            return Ok(Item::Enum { decl: Rc::new(EnumDecl { name, variants, pos, variant_pos }), exported });
+            return Ok(Item::Enum { decl: Rc::new(EnumDecl { name, variants, pos }), exported });
         }
 
         let is_const = self.is_word("const");
         if is_const || self.is_word("auto") || self.looks_like_decl(self.pos) {
-            if !is_const && !self.is_word("auto") {
-                // Could be a function: Type Name(
+            if !is_const {
+                // Could be a function: `Type Name(` or `auto Name(`.
                 let save = self.pos;
-                let ret = self.type_name()?;
+                let ret = if self.eat_word("auto") {
+                    TypeName { base: "auto".into(), args: Vec::new() }
+                } else {
+                    self.type_name()?
+                };
                 let (name, pos) = self.ident_at("declaration name")?;
                 if self.is_sym("(") {
                     let decl = self.function_rest(name, ret, line, pos)?;
@@ -267,18 +316,21 @@ impl<'a> Parser<'a> {
         Ok(names)
     }
 
-    fn def_item(&mut self, exported: bool) -> PResult<Item> {
+    fn def_item(&mut self, exported: bool, is_abstract: bool, is_final: bool) -> PResult<Item> {
         let (name, pos) = self.ident_at("type name after 'def'")?;
         let type_params = if self.is_sym("<") { self.type_params()? } else { Vec::new() };
         if self.eat_sym("=") {
-            self.skip_type_expr()?;
+            let shape = self.type_expr()?;
             self.terminator("type declaration")?;
-            return Ok(Item::TypeAlias { name, exported, pos });
+            return Ok(Item::TypeAlias { name, exported, pos, shape });
         }
         let base = if self.eat_sym(":") { Some(self.type_name()?) } else { None };
         self.expect_sym("{")?;
         let mut fields = Vec::new();
         let mut methods = Vec::new();
+        // `!private` on its own line: the members after it are private until
+        // `!public`. `!private number Pin` on one line: only that member.
+        let mut section = Visibility::Public;
         while !self.is_sym("}") {
             if self.at_end() {
                 return self.error("expected '}' to close def body");
@@ -286,23 +338,39 @@ impl<'a> Parser<'a> {
             if self.eat_sym(";") {
                 continue;
             }
-            self.eat_word("public");
-            self.eat_word("private");
+            let mut visibility = section;
+            if self.is_sym("!") && matches!(self.at(self.pos + 1).text.as_str(), "private" | "public") && self.at(self.pos + 1).line == self.tok().line {
+                let marker_line = self.tok().line;
+                let word = self.at(self.pos + 1).text.clone();
+                self.pos += 2;
+                let chosen = if word == "private" { Visibility::Private } else { Visibility::Public };
+                if self.is_sym("}") || self.tok().line != marker_line {
+                    section = chosen;
+                    continue;
+                }
+                visibility = chosen;
+            } else if self.eat_word("public") {
+                visibility = Visibility::Public;
+            } else if self.eat_word("private") {
+                visibility = Visibility::Private;
+            }
             let line = self.tok().line;
             let ty = self.type_name()?;
             let (member, member_pos) = self.ident_at("field or method name")?;
             if self.is_sym("(") {
-                methods.push(self.function_rest(member, ty, line, member_pos)?);
+                let mut decl = self.function_rest(member, ty, line, member_pos)?;
+                Rc::get_mut(&mut decl).unwrap().visibility = visibility;
+                methods.push(decl);
             } else {
                 let default = if self.eat_sym("=") { Some(self.expr(0)?) } else { None };
                 self.terminator("field")?;
-                fields.push(FieldDecl { name: member, ty, default, pos: member_pos });
+                fields.push(FieldDecl { name: member, ty, default, pos: member_pos, visibility });
             }
         }
         let end_line = self.tok().line;
         self.expect_sym("}")?;
         self.eat_sym(";");
-        Ok(Item::Def { decl: Rc::new(DefDecl { name, base, type_params, pos, end_line, fields, methods }), exported })
+        Ok(Item::Def { decl: Rc::new(DefDecl { name, base, type_params, pos, end_line, fields, methods, is_abstract, is_final }), exported })
     }
 
     fn function_rest(&mut self, name: String, ret: TypeName, line: usize, pos: Pos) -> PResult<Rc<FnDecl>> {
@@ -321,7 +389,8 @@ impl<'a> Parser<'a> {
         self.expect_sym(")")?;
         let body = self.block()?;
         let end_line = self.toks[self.pos - 1].line;
-        Ok(Rc::new(FnDecl { name, params, param_types, ret, body, line, pos, end_line }))
+        let type_params = std::mem::take(&mut self.template);
+        Ok(Rc::new(FnDecl { name, params, param_types, ret, body, line, pos, end_line, visibility: Visibility::Public, type_params }))
     }
 
     // ---------------------------------------------------------------- types
@@ -333,6 +402,10 @@ impl<'a> Parser<'a> {
 
     fn looks_like_decl(&self, i: usize) -> bool {
         let t = self.at(i);
+        // `func handler = ...`: a variable that holds a function.
+        if t.text == "func" && t.kind == Tk::Ident && self.at(i + 1).kind == Tk::Ident {
+            return true;
+        }
         if t.kind != Tk::Ident
             || STATEMENT_WORDS.contains(&t.text.as_str())
             || OPERATOR_WORDS.contains(&t.text.as_str())
@@ -368,6 +441,9 @@ impl<'a> Parser<'a> {
     }
 
     fn type_name(&mut self) -> PResult<TypeName> {
+        if self.eat_word("func") {
+            return Ok(TypeName { base: "func".into(), args: Vec::new() });
+        }
         let mut base = self.expect_ident("type name")?;
         while self.is_sym(".") && self.at(self.pos + 1).kind == Tk::Ident {
             base.push('.');
@@ -388,6 +464,95 @@ impl<'a> Parser<'a> {
     }
 
     /// Structural type expressions only matter to the self-hosted checker.
+    /// `def X = <type expression>`. Returns the interface it describes when it
+    /// is made of named types and `{ }` member lists joined by `&`; None for
+    /// unions (`|`), text literals and `typeof(...)`.
+    fn type_expr(&mut self) -> PResult<Option<Shape>> {
+        let mut shape = Some(Shape { parts: Vec::new(), members: Vec::new() });
+        loop {
+            if self.eat_word("typeof") {
+                self.expect_sym("(")?;
+                self.expr(0)?;
+                self.expect_sym(")")?;
+                shape = None;
+            } else if self.is_sym("{") {
+                let members = self.shape_members()?;
+                if let Some(s) = shape.as_mut() {
+                    s.members.extend(members);
+                }
+            } else if self.tok().kind == Tk::Str {
+                self.pos += 1;
+                shape = None;
+            } else {
+                let t = self.type_name()?;
+                if let Some(s) = shape.as_mut() {
+                    s.parts.push(t);
+                }
+            }
+            if self.eat_sym("&") {
+                continue;
+            }
+            if self.eat_sym("|") {
+                shape = None;
+                continue;
+            }
+            return Ok(shape);
+        }
+    }
+
+    /// `{ Name: Type, string Name, string Describe(number width) }`.
+    fn shape_members(&mut self) -> PResult<Vec<ShapeMember>> {
+        self.expect_sym("{")?;
+        let mut members = Vec::new();
+        while !self.is_sym("}") {
+            if self.at_end() {
+                return self.error("expected '}' after object type");
+            }
+            if self.eat_sym(",") || self.eat_sym(";") {
+                continue;
+            }
+            // `Name: Type` (the type may be a nested object type).
+            if self.tok().kind == Tk::Ident && self.is_sym_at(self.pos + 1, ":") {
+                let (name, pos) = self.ident_at("field name in object type")?;
+                self.expect_sym(":")?;
+                let start = self.pos;
+                let nested = self.type_expr()?;
+                let simple = self.pos == start + 1 || (nested.as_ref().map(|s| s.members.is_empty() && s.parts.len() == 1).unwrap_or(false));
+                let ty = match nested {
+                    Some(s) if simple && s.parts.len() == 1 => s.parts[0].clone(),
+                    _ => TypeName { base: "?".into(), args: Vec::new() },
+                };
+                members.push(ShapeMember { name, ty, params: None, pos });
+                continue;
+            }
+            // `Type Name` or `Type Name(Type a, ...)`.
+            let ty = self.type_name()?;
+            let (name, pos) = self.ident_at("member name in interface")?;
+            let params = if self.eat_sym("(") {
+                let mut list = Vec::new();
+                while !self.is_sym(")") {
+                    let pt = self.type_name()?;
+                    let pn = self.expect_ident("parameter name")?;
+                    list.push((pt, pn));
+                    if !self.eat_sym(",") {
+                        break;
+                    }
+                }
+                self.expect_sym(")")?;
+                Some(list)
+            } else {
+                None
+            };
+            if members.iter().any(|m: &ShapeMember| m.name == name) {
+                return self.error(&format!("'{}' is declared twice in this interface", name));
+            }
+            members.push(ShapeMember { name, ty, params, pos });
+        }
+        self.expect_sym("}")?;
+        Ok(members)
+    }
+
+    #[allow(dead_code)]
     fn skip_type_expr(&mut self) -> PResult<()> {
         loop {
             if self.eat_word("typeof") {
@@ -448,6 +613,9 @@ impl<'a> Parser<'a> {
     fn var_decl(&mut self) -> PResult<Stmt> {
         let line = self.tok().line;
         let is_const = self.eat_word("const");
+        if matches!(self.tok().text.as_str(), "class" | "struct" | "interface") && self.at(self.pos + 1).kind == Tk::Ident {
+            return self.error("CL++ declares types with def: def Name { Type Field ... }");
+        }
         let ty = if self.eat_word("auto") { None } else { Some(self.type_name()?) };
         let (name, pos) = self.ident_at("variable name")?;
         if self.is_sym("(") {
@@ -513,6 +681,9 @@ impl<'a> Parser<'a> {
                 self.expect_sym("=>")?;
                 let body = if self.is_sym("{") {
                     self.block()?
+                } else if self.is_word("return") || self.is_word("break") || self.is_word("continue") {
+                    // `"a" => return 1`: a jump as the whole arm.
+                    vec![self.statement()?]
                 } else {
                     let stmt_line = self.tok().line;
                     let e = self.expr(0)?;
@@ -528,15 +699,31 @@ impl<'a> Parser<'a> {
             StmtKind::Guard(cond, self.block()?)
         } else if self.eat_word("try") {
             let body = self.block()?;
-            self.expect_word("catch")?;
-            let binding = if self.eat_sym("(") {
-                let name = self.expect_ident("error name in catch")?;
-                self.expect_sym(")")?;
-                Some(name)
-            } else {
-                None
-            };
-            StmtKind::Try { body, binding, handler: self.block()? }
+            if !self.is_word("catch") {
+                return self.error("expected 'catch' after try block");
+            }
+            let mut catches = Vec::new();
+            while self.is_word("catch") {
+                let line = self.tok().line;
+                self.pos += 1;
+                let (ty, binding) = if self.eat_sym("(") {
+                    // `(e)` or `(NotFound e)` / `(Errors.NotFound e)`.
+                    let untyped = self.tok().kind == Tk::Ident && self.is_sym_at(self.pos + 1, ")");
+                    let ty = if untyped { None } else { Some(self.type_name()?) };
+                    let name = self.expect_ident("error name in catch")?;
+                    self.expect_sym(")")?;
+                    (ty, Some(name))
+                } else {
+                    (None, None)
+                };
+                let block = self.block()?;
+                let end_line = self.toks.get(self.pos.saturating_sub(1)).map(|t| t.line).unwrap_or(line);
+                if catches.iter().any(|c: &Catch| c.ty.is_none()) {
+                    return self.error("a catch after 'catch (e)' never runs: 'catch (e)' catches every error, so put it last");
+                }
+                catches.push(Catch { ty, binding, body: block, line, end_line });
+            }
+            StmtKind::Try { body, catches }
         } else if self.eat_word("break") {
             self.terminator("break")?;
             StmtKind::Break
@@ -712,7 +899,7 @@ impl<'a> Parser<'a> {
                     return Err(format!("{}:{}:{}: empty ${{}} in template string", self.file, t.line, t.column));
                 }
                 let tokens = crate::lex::lex(&inner, self.file).map_err(|m| format!("{} (inside a template string on line {})", m, line))?;
-                let mut sub = Parser { toks: tokens, pos: 0, file: self.file };
+                let mut sub = Parser { toks: tokens, pos: 0, file: self.file, template: Vec::new() };
                 let value = sub.expr(0)?;
                 if !sub.at_end() {
                     return Err(format!("{}:{}:{}: unexpected text inside ${{}} of a template string", self.file, t.line, t.column));
@@ -861,11 +1048,44 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// The value of a number token without its type suffix.
+    fn number_value(&self, t: &Token, number: &str) -> PResult<ExprKind> {
+        let clean: String = number.chars().filter(|c| *c != '_').collect();
+        if t.kind == Tk::Float {
+            return Ok(ExprKind::Float(clean.parse::<f64>().unwrap_or(f64::NAN)));
+        }
+        let parsed = if let Some(hex) = clean.strip_prefix("0x").or(clean.strip_prefix("0X")) {
+            u64::from_str_radix(hex, 16).map(|v| v as i64)
+        } else if let Some(bin) = clean.strip_prefix("0b").or(clean.strip_prefix("0B")) {
+            u64::from_str_radix(bin, 2).map(|v| v as i64)
+        } else {
+            clean.parse::<i64>()
+        };
+        match parsed {
+            Ok(v) => Ok(ExprKind::Int(v)),
+            Err(_) => Err(format!("{}:{}:{}: invalid integer literal '{}'", self.file, t.line, t.column, t.text)),
+        }
+    }
+
     fn prefix(&mut self) -> PResult<Expr> {
         let t = self.tok().clone();
         let line = t.line;
         let mk = |kind| Ok(Expr { kind, line });
 
+        // `-128i8` is the literal -128 of type i8 (its smallest value fits).
+        if t.kind == Tk::Sym && t.text == "-" && matches!(self.at(self.pos + 1).kind, Tk::Int | Tk::Float) {
+            let next = self.at(self.pos + 1).clone();
+            if let (number, Some(suffix)) = crate::lex::split_suffix(&next.text) {
+                self.pos += 2;
+                let value = self.number_value(&next, number)?;
+                let negative = match value {
+                    ExprKind::Int(i) => ExprKind::Int(i.wrapping_neg()),
+                    ExprKind::Float(f) => ExprKind::Float(-f),
+                    other => other,
+                };
+                return mk(ExprKind::Typed(TypeName { base: suffix.to_string(), args: Vec::new() }, Box::new(Expr { kind: negative, line })));
+            }
+        }
         if (t.kind == Tk::Sym && matches!(t.text.as_str(), "!" | "-" | "+" | "~"))
             || (t.kind == Tk::Ident && t.text == "not")
         {
@@ -875,25 +1095,15 @@ impl<'a> Parser<'a> {
             return mk(ExprKind::Unary(op, Box::new(operand)));
         }
         match t.kind {
-            Tk::Int => {
+            Tk::Int | Tk::Float => {
                 self.pos += 1;
-                let clean: String = t.text.chars().filter(|c| *c != '_').collect();
-                let parsed = if let Some(hex) = clean.strip_prefix("0x").or(clean.strip_prefix("0X")) {
-                    u64::from_str_radix(hex, 16).map(|v| v as i64)
-                } else if let Some(bin) = clean.strip_prefix("0b").or(clean.strip_prefix("0B")) {
-                    u64::from_str_radix(bin, 2).map(|v| v as i64)
-                } else {
-                    clean.parse::<i64>()
+                let (number, suffix) = crate::lex::split_suffix(&t.text);
+                let value = Expr { kind: self.number_value(&t, number)?, line };
+                return match suffix {
+                    // `255u8` is `(u8 255)`: checked against the type's range.
+                    Some(s) => mk(ExprKind::Typed(TypeName { base: s.to_string(), args: Vec::new() }, Box::new(value))),
+                    None => Ok(value),
                 };
-                return match parsed {
-                    Ok(v) => mk(ExprKind::Int(v)),
-                    Err(_) => Err(format!("{}:{}:{}: invalid integer literal '{}'", self.file, t.line, t.column, t.text)),
-                };
-            }
-            Tk::Float => {
-                self.pos += 1;
-                let clean: String = t.text.chars().filter(|c| *c != '_').collect();
-                return mk(ExprKind::Float(clean.parse::<f64>().unwrap_or(f64::NAN)));
             }
             Tk::Str => {
                 self.pos += 1;
@@ -968,7 +1178,7 @@ impl<'a> Parser<'a> {
                     let ret = if self.eat_sym("->") { self.type_name()? } else { TypeName { base: "void".into(), args: Vec::new() } };
                     let body = self.block()?;
                     let end_line = self.toks[self.pos - 1].line;
-                    let decl = FnDecl { name: "<lambda>".into(), params, param_types, ret, body, line, pos, end_line };
+                    let decl = FnDecl { name: "<lambda>".into(), params, param_types, ret, body, line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new() };
                     return mk(ExprKind::Lambda(Rc::new(decl)));
                 }
                 _ => {}
@@ -992,6 +1202,9 @@ impl<'a> Parser<'a> {
                 }
                 self.expect_sym(")")?;
                 return mk(ExprKind::TypedCollection(ty, args));
+            }
+            if t.text == "new" && self.at(self.pos + 1).kind == Tk::Ident {
+                return self.error("CL++ has no 'new': create objects with Name { Field = value }");
             }
             self.pos += 1;
             return mk(ExprKind::Ident(t.text.clone()));

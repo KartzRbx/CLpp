@@ -5,6 +5,9 @@
 //! Each runtime converts its values to `SVal`, calls `call`, and converts the
 //! result back. Objects and enums travel as `Other`, so their identity is kept.
 
+#[path = "stdlib_more.rs"]
+mod more;
+
 use std::cell::Cell;
 
 #[derive(Clone, Debug)]
@@ -175,9 +178,125 @@ pub const CATALOG: &[(&str, &str, &str, &str)] = &[
     ("fs", "read", "string Fs.read(string path)", "Reads a whole file as text. Paths are relative to the working directory; '..' is not allowed."),
     ("fs", "write", "void Fs.write(string path, string text)", "Writes text to a file, replacing it. '..' is not allowed."),
     ("fs", "exists", "bool Fs.exists(string path)", "True when the file or folder exists."),
+    // ---------------------------------------------------------------- env
+    ("env", "get", "string Env.get(string name)", "The environment variable's value, or \"\" when it is not set."),
+    ("env", "has", "bool Env.has(string name)", "True when the environment variable is set."),
+    ("env", "set", "void Env.set(string name, string value)", "Sets an environment variable for this program and the programs it starts."),
+    ("env", "all", "dictionary<string, string> Env.all()", "Every environment variable."),
+    // ---------------------------------------------------------------- path
+    ("path", "separator", "string Path.separator", "The separator CL++ writes in paths: always \"/\" (Windows accepts it too)."),
+    ("path", "join", "string Path.join(string a, string b)", "Joins two path parts with one separator."),
+    ("path", "dir", "string Path.dir(string path)", "The folder part: \"a/b/c.txt\" gives \"a/b\"."),
+    ("path", "name", "string Path.name(string path)", "The last part: \"a/b/c.txt\" gives \"c.txt\"."),
+    ("path", "stem", "string Path.stem(string path)", "The last part without its extension: \"c\"."),
+    ("path", "extension", "string Path.extension(string path)", "The extension without the dot: \"txt\" (\"\" when there is none)."),
+    ("path", "normalize", "string Path.normalize(string path)", "Removes \".\", resolves \"..\" and uses \"/\"."),
+    ("path", "isAbsolute", "bool Path.isAbsolute(string path)", "True for \"/x\", \"C:/x\" and \"C:\\\\x\"."),
+    // ---------------------------------------------------------------- process
+    ("process", "run", "string Process.run(string program, array<string> args)", "Runs a program and returns what it printed. An exit code other than 0 is an error with what it printed to stderr."),
+    ("process", "status", "number Process.status(string program, array<string> args)", "Runs a program and returns its exit code (its output is discarded)."),
+    ("process", "exit", "void Process.exit(number code)", "Ends this program now with the exit code."),
+    ("process", "pid", "number Process.pid()", "This program's process id."),
+    ("process", "cwd", "string Process.cwd()", "The working directory (with \"/\" separators)."),
+    // ---------------------------------------------------------------- sys
+    ("sys", "os", "string Sys.os()", "\"windows\", \"linux\", \"macos\", ..."),
+    ("sys", "arch", "string Sys.arch()", "\"x86_64\", \"aarch64\", ..."),
+    ("sys", "cpuCount", "number Sys.cpuCount()", "How many CPU threads the machine offers."),
+    ("sys", "hostname", "string Sys.hostname()", "The machine's name (\"\" when unknown)."),
+    ("sys", "user", "string Sys.user()", "The user running the program (\"\" when unknown)."),
+    ("sys", "home", "string Sys.home()", "The user's home folder (\"\" when unknown)."),
+    ("sys", "tempDir", "string Sys.tempDir()", "A folder for temporary files."),
+    ("sys", "newline", "string Sys.newline", "The line ending of this system: \"\\r\\n\" on Windows, \"\\n\" elsewhere."),
+    // ---------------------------------------------------------------- io
+    ("io", "write", "void Io.write(string text)", "Writes text to the output without a line break."),
+    ("io", "writeError", "void Io.writeError(string text)", "Writes text to the error output without a line break."),
+    ("io", "readLine", "string Io.readLine()", "Reads one line from the input, without its line break (\"\" at the end of the input)."),
+    ("io", "readAll", "string Io.readAll()", "Reads the whole input (for pipes: other | clpp-boot tool.clp)."),
+    ("io", "prompt", "string Io.prompt(string question)", "Writes the question and reads the answer line."),
+    ("io", "isTerminal", "bool Io.isTerminal()", "True when the input is a person at a terminal, false for a pipe or a file."),
+    // ---------------------------------------------------------------- url
+    ("url", "encode", "string Url.encode(string text)", "Percent-encodes text for a URL part: spaces, &, = and non-ASCII letters become %XX."),
+    ("url", "decode", "string Url.decode(string text)", "Undoes Url.encode (+ also becomes a space)."),
+    ("url", "parse", "dictionary<string, string> Url.parse(string url)", "The parts: scheme, user, host, port, path, query, fragment (\"\" when missing)."),
+    ("url", "parseQuery", "dictionary<string, string> Url.parseQuery(string query)", "\"a=1&b=two\" as a dictionary, decoded."),
+    ("url", "query", "string Url.query(dictionary<string, string> values)", "A dictionary as \"a=1&b=two\", encoded."),
+    // ---------------------------------------------------------------- regex
+    ("regex", "test", "bool Regex.test(string pattern, string text)", "True when the pattern matches somewhere in the text."),
+    ("regex", "find", "string Regex.find(string pattern, string text)", "The first match (\"\" when none)."),
+    ("regex", "findAll", "array<string> Regex.findAll(string pattern, string text)", "Every match, left to right, without overlaps."),
+    ("regex", "groups", "array<string> Regex.groups(string pattern, string text)", "The first match and its ( ) groups: [whole, group1, group2, ...]; empty when nothing matches."),
+    ("regex", "replace", "string Regex.replace(string pattern, string text, string with)", "Replaces every match; $0 is the match and $1..$9 its groups."),
+    ("regex", "split", "array<string> Regex.split(string pattern, string text)", "Splits the text where the pattern matches."),
+    ("regex", "escape", "string Regex.escape(string text)", "The text with every special character escaped, to match it literally."),
+    // ---------------------------------------------------------------- crypto
+    ("crypto", "sha256", "string Crypto.sha256(string text)", "SHA-256 of the text (UTF-8) as 64 hex digits."),
+    ("crypto", "hmacSha256", "string Crypto.hmacSha256(string key, string text)", "HMAC-SHA-256 signature as hex, as many web APIs ask for."),
+    ("crypto", "hash", "number Crypto.hash(string text)", "A fast 64-bit hash (FNV-1a) for buckets and change detection; not for security."),
+    ("crypto", "uuid", "string Crypto.uuid()", "A random UUID (version 4)."),
+    ("crypto", "randomHex", "string Crypto.randomHex(number bytes)", "bytes random bytes as hex, from the system's random source."),
+    // ---------------------------------------------------------------- random
+    ("random", "seed", "void Random.seed(number value)", "Makes the following numbers repeat for the same seed."),
+    ("random", "int", "number Random.int(number low, number high)", "A whole number from low to high, both included."),
+    ("random", "float", "float Random.float()", "A float from 0 (included) to 1 (not included)."),
+    ("random", "chance", "bool Random.chance(float probability)", "True with the given probability: Random.chance(0.25) is true about one time in four."),
+    ("random", "choice", "T Random.choice(array<T> items)", "One item of a non-empty array."),
+    ("random", "shuffle", "array<T> Random.shuffle(array<T> items)", "A shuffled copy of the array."),
+    // ---------------------------------------------------------------- encoding
+    ("encoding", "base64", "string Encoding.base64(string text)", "Base64 of the text (UTF-8)."),
+    ("encoding", "fromBase64", "string Encoding.fromBase64(string encoded)", "Decodes Base64 back to text."),
+    ("encoding", "hex", "string Encoding.hex(string text)", "Each byte of the text (UTF-8) as two hex digits."),
+    ("encoding", "fromHex", "string Encoding.fromHex(string encoded)", "Decodes hex digits back to text."),
+    ("encoding", "csv", "array<array<string>> Encoding.csv(string text)", "Rows of a CSV text; quoted fields may hold commas, quotes (\"\") and line breaks."),
+    ("encoding", "toCsv", "string Encoding.toCsv(array<array<string>> rows)", "Rows as CSV text, quoting fields that need it."),
+    ("encoding", "toml", "T Encoding.toml(string text)", "A TOML document as a dictionary: key = value, [tables], [nested.tables], strings, numbers, bools and arrays."),
+    ("encoding", "yaml", "T Encoding.yaml(string text)", "A YAML document (block style: key: value, nested indentation, - lists, scalars) as dictionaries and arrays."),
+    ("encoding", "escapeXml", "string Encoding.escapeXml(string text)", "Escapes & < > \" ' for XML and HTML."),
+    ("encoding", "unescapeXml", "string Encoding.unescapeXml(string text)", "Undoes escapeXml (and &#NN; codes)."),
+    // ---------------------------------------------------------------- semver
+    ("semver", "valid", "bool Semver.valid(string version)", "True for MAJOR.MINOR.PATCH with an optional -prerelease and +build."),
+    ("semver", "parse", "dictionary<string, string> Semver.parse(string version)", "The parts: major, minor, patch, pre, build (as text)."),
+    ("semver", "compare", "number Semver.compare(string a, string b)", "-1, 0 or 1; a prerelease comes before its release (1.0.0-beta < 1.0.0)."),
+    ("semver", "satisfies", "bool Semver.satisfies(string version, string range)", "Ranges: 1.2.3, >=1.2, <2.0.0, ^1.2.3, ~1.2, 1.x, combined with spaces (and) and || (or)."),
+    ("semver", "bump", "string Semver.bump(string version, string part)", "The next \"major\", \"minor\" or \"patch\" version."),
+    // ---------------------------------------------------------------- net
+    ("net", "connect", "number Net.connect(string host, number port)", "Opens a TCP connection and returns its id."),
+    ("net", "listen", "number Net.listen(string host, number port)", "Waits for TCP connections on host:port (port 0 picks a free one) and returns the listener's id."),
+    ("net", "accept", "number Net.accept(number listener)", "Waits for the next connection on a listener and returns its id."),
+    ("net", "send", "void Net.send(number connection, string text)", "Sends text on a TCP connection."),
+    ("net", "receive", "string Net.receive(number connection, number maxBytes)", "Waits for data (up to maxBytes); \"\" when the other side closed."),
+    ("net", "udpOpen", "number Net.udpOpen(string host, number port)", "Opens a UDP socket on host:port (port 0 picks a free one)."),
+    ("net", "udpSend", "void Net.udpSend(number socket, string host, number port, string text)", "Sends one UDP message."),
+    ("net", "udpReceive", "string Net.udpReceive(number socket, number maxBytes)", "Waits for one UDP message."),
+    ("net", "localPort", "number Net.localPort(number id)", "The port a listener or socket uses (useful after port 0)."),
+    ("net", "timeout", "void Net.timeout(number id, number milliseconds)", "How long receive/accept may wait before it is an error (0 waits forever)."),
+    ("net", "close", "void Net.close(number id)", "Closes a connection, listener or socket."),
+    // ---------------------------------------------------------------- https
+    ("https", "get", "string Https.get(string url)", "Downloads a URL and returns the body. A status of 400 or more is an error. Uses the system's curl."),
+    ("https", "post", "string Https.post(string url, string contentType, string body)", "Sends body with POST and returns the response body."),
+    ("https", "status", "number Https.status(string url)", "The HTTP status code of a GET (0 when there was no answer)."),
+    ("https", "download", "void Https.download(string url, string path)", "Saves a URL to a file."),
 ];
 
 /// Module key for `@clpp.<key>`, and its default alias.
+/// Order for sorting floats: like `<`, but NaN (which compares false with
+/// everything) goes after every number so a sort is always complete.
+pub fn sort_floats(x: f64, y: f64) -> std::cmp::Ordering {
+    use std::cmp::Ordering::*;
+    match (x.is_nan(), y.is_nan()) {
+        (true, true) => Equal,
+        (true, false) => Greater,
+        (false, true) => Less,
+        _ => x.partial_cmp(&y).unwrap_or(Equal),
+    }
+}
+
+/// Every standard module, as written in `link`.
+pub const MODULES: &[&str] = &[
+    "@clpp.math", "@clpp.text", "@clpp.table", "@clpp.fs", "@clpp.time", "@clpp.json", "@clpp.env", "@clpp.path", "@clpp.process",
+    "@clpp.sys", "@clpp.io", "@clpp.url", "@clpp.regex", "@clpp.crypto", "@clpp.random", "@clpp.encoding", "@clpp.semver", "@clpp.net",
+    "@clpp.https",
+];
+
 pub fn module_alias(link: &str) -> Option<(&'static str, &'static str)> {
     match link {
         "@clpp.math" => Some(("math", "Math")),
@@ -186,6 +305,19 @@ pub fn module_alias(link: &str) -> Option<(&'static str, &'static str)> {
         "@clpp.fs" => Some(("fs", "Fs")),
         "@clpp.time" => Some(("time", "Time")),
         "@clpp.json" => Some(("json", "Json")),
+        "@clpp.env" => Some(("env", "Env")),
+        "@clpp.path" => Some(("path", "Path")),
+        "@clpp.process" => Some(("process", "Process")),
+        "@clpp.sys" => Some(("sys", "Sys")),
+        "@clpp.io" => Some(("io", "Io")),
+        "@clpp.url" => Some(("url", "Url")),
+        "@clpp.regex" => Some(("regex", "Regex")),
+        "@clpp.crypto" => Some(("crypto", "Crypto")),
+        "@clpp.random" => Some(("random", "Random")),
+        "@clpp.encoding" => Some(("encoding", "Encoding")),
+        "@clpp.semver" => Some(("semver", "Semver")),
+        "@clpp.net" => Some(("net", "Net")),
+        "@clpp.https" => Some(("https", "Https")),
         _ => None,
     }
 }
@@ -654,10 +786,15 @@ pub fn call(module: &str, member: &str, args: &[SVal]) -> Result<SVal, String> {
         ("table", "sorted") => {
             let mut items = list(a(0), &name)?.clone();
             let mut bad = false;
-            items.sort_by(|x, y| compare(x, y).unwrap_or_else(|| {
+            items.sort_by(|x, y| match (x, y) {
+                (SVal::Float(a), SVal::Float(b)) if a.is_nan() || b.is_nan() => sort_floats(*a, *b),
+                (SVal::Float(a), SVal::Int(b)) if a.is_nan() => sort_floats(*a, *b as f64),
+                (SVal::Int(a), SVal::Float(b)) if b.is_nan() => sort_floats(*a as f64, *b),
+                _ => compare(x, y).unwrap_or_else(|| {
                 bad = true;
                 std::cmp::Ordering::Equal
-            }));
+            }),
+            });
             if bad {
                 return Err("Table.sorted needs an array of numbers or of strings".into());
             }
@@ -697,7 +834,7 @@ pub fn call(module: &str, member: &str, args: &[SVal]) -> Result<SVal, String> {
         ("table", "fill") => {
             let n = int(a(0), &name)?;
             if !(0..=10_000_000).contains(&n) {
-                return Err("Table.fill: count must be between 0 and 10 million".into());
+                return Err(format!("{}: count must be between 0 and 10 million", name));
             }
             SVal::List(vec![a(1).clone(); n as usize])
         }
@@ -780,7 +917,9 @@ pub fn call(module: &str, member: &str, args: &[SVal]) -> Result<SVal, String> {
             checked_path(path, "Fs.exists")?;
             SVal::Bool(std::path::Path::new(path).exists())
         }
-        _ => return Err(format!("{} is not implemented", name)),
+        // env, path, process, sys, io, url, regex, crypto, random, encoding,
+        // semver, net, https: in stdlib_more.rs.
+        _ => return more::call(module, member, args, &name),
     })
 }
 
@@ -892,4 +1031,33 @@ pub fn coerce(type_name: &str, value: &SVal, exact: bool) -> Result<SVal, String
         },
         _ => Ok(value.clone()),
     }
+}
+
+/// How a float is shown by both runtimes: whole values keep one decimal
+/// (`3.0`), and a value stored in an `f32`/`f16` variable shows its own
+/// shortest form (`0.1`, not `0.10000000149011612`): when the value is
+/// exactly an f32, its f32 digits are used.
+pub fn float_text(f: f64) -> String {
+    if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e16 {
+        return format!("{:.1}", f);
+    }
+    // An f16 value: the fewest digits that round back to it.
+    if f.is_finite() && round_f16(f) == Some(f) {
+        for digits in 1..=5 {
+            let text = format!("{:.*e}", digits - 1, f);
+            if let Ok(back) = text.parse::<f64>() {
+                if round_f16(back) == Some(f) {
+                    return format!("{}", back);
+                }
+            }
+        }
+    }
+    let narrow = f as f32;
+    if f.is_finite() && narrow as f64 == f {
+        let short = format!("{}", narrow);
+        if short.len() < format!("{}", f).len() {
+            return short;
+        }
+    }
+    format!("{}", f)
 }

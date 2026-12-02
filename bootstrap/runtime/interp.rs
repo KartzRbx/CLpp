@@ -16,6 +16,115 @@ use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
 
+// ==================================================================== heap
+
+thread_local! {
+    /// Every array, dictionary, object and lambda environment, for the
+    /// cycle collector.
+    static HEAP: RefCell<crate::cycles::Collector> = RefCell::new(crate::cycles::Collector::default());
+}
+
+/// A new container, registered with the cycle collector.
+fn tracked<T: crate::cycles::Node + 'static>(value: T) -> Rc<T> {
+    // Anything Rust code still holds counts as used from outside, so
+    // collecting here never frees a value that is being built.
+    collect_cycles_if_due();
+    let rc = Rc::new(value);
+    let weak: std::rc::Weak<dyn crate::cycles::Node> = Rc::downgrade(&rc) as std::rc::Weak<dyn crate::cycles::Node>;
+    HEAP.with(|h| h.borrow_mut().track(weak));
+    rc
+}
+
+/// Runs the cycle collector when enough containers were made.
+fn collect_cycles_if_due() {
+    if HEAP.with(|h| h.borrow().due()) {
+        HEAP.with(|h| h.borrow_mut().collect());
+    }
+}
+
+/// Collects now; returns how many containers were freed (for tests).
+#[allow(dead_code)]
+pub fn collect_cycles() -> usize {
+    HEAP.with(|h| h.borrow_mut().collect())
+}
+
+/// Containers still alive (for tests).
+#[allow(dead_code)]
+pub fn live_containers() -> usize {
+    HEAP.with(|h| h.borrow().len())
+}
+
+fn value_edges(v: &Value, out: &mut Vec<usize>) {
+    use crate::cycles::address;
+    match v {
+        Value::Array(rc) => out.push(address(rc)),
+        Value::Dict(rc) => out.push(address(rc)),
+        Value::Object(rc) => out.push(address(rc)),
+        Value::Closure(_, _, env, this) => {
+            out.push(address(env));
+            if let Some(t) = this {
+                out.push(address(t));
+            }
+        }
+        _ => {}
+    }
+}
+
+impl crate::cycles::Node for RefCell<Vec<Value>> {
+    fn edges(&self, out: &mut Vec<usize>) -> bool {
+        let Ok(items) = self.try_borrow() else { return false };
+        items.iter().for_each(|v| value_edges(v, out));
+        true
+    }
+    fn clear(&self) {
+        let old = self.try_borrow_mut().map(|mut b| std::mem::take(&mut *b));
+        drop(old);
+    }
+}
+
+impl crate::cycles::Node for RefCell<Vec<(Value, Value)>> {
+    fn edges(&self, out: &mut Vec<usize>) -> bool {
+        let Ok(entries) = self.try_borrow() else { return false };
+        for (k, v) in entries.iter() {
+            value_edges(k, out);
+            value_edges(v, out);
+        }
+        true
+    }
+    fn clear(&self) {
+        let old = self.try_borrow_mut().map(|mut b| std::mem::take(&mut *b));
+        drop(old);
+    }
+}
+
+impl crate::cycles::Node for Object {
+    fn edges(&self, out: &mut Vec<usize>) -> bool {
+        let Ok(fields) = self.fields.try_borrow() else { return false };
+        fields.iter().for_each(|v| value_edges(v, out));
+        true
+    }
+    fn clear(&self) {
+        // Keep the slots (an object always has all its fields), drop the values.
+        let old = self.fields.try_borrow_mut().map(|mut b| {
+            let n = b.len();
+            std::mem::replace(&mut *b, vec![Value::Null; n])
+        });
+        drop(old);
+    }
+}
+
+impl crate::cycles::Node for RefCell<HashMap<String, Value>> {
+    fn edges(&self, out: &mut Vec<usize>) -> bool {
+        let Ok(vars) = self.try_borrow() else { return false };
+        vars.values().for_each(|v| value_edges(v, out));
+        true
+    }
+    fn clear(&self) {
+        let old = self.try_borrow_mut().map(|mut b| std::mem::take(&mut *b));
+        drop(old);
+    }
+}
+
 // ==================================================================== values
 
 pub struct Str {
@@ -105,6 +214,9 @@ pub enum Builtin {
     Find,
     Sort,
     Args,
+    Freeze,
+    Unfreeze,
+    IsFreeze,
     /// `@clpp.<module>` member from stdlib.rs.
     Native(&'static str, &'static str),
 }
@@ -123,6 +235,9 @@ impl Builtin {
             "find" => Builtin::Find,
             "sort" => Builtin::Sort,
             "args" => Builtin::Args,
+            "freeze" => Builtin::Freeze,
+            "unfreeze" => Builtin::Unfreeze,
+            "isfreeze" => Builtin::IsFreeze,
             _ => return None,
         })
     }
@@ -138,15 +253,16 @@ pub enum Value {
     Array(Rc<RefCell<Vec<Value>>>),
     Dict(Rc<RefCell<Vec<(Value, Value)>>>),
     Object(Rc<Object>),
-    Enum(Rc<EnumInfo>, usize),
+    Enum(Rc<EnumInfo>, usize, Vec<Value>),
     EnumType(Rc<EnumInfo>),
     Type(Rc<DefInfo>),
     Func(Rc<FnDecl>, Rc<Module>),
     Builtin(Builtin),
     Module(Rc<Module>),
     Range(i64, i64),
-    /// A lambda with the variables it captured.
-    Closure(Rc<FnDecl>, Rc<Module>, Rc<HashMap<String, Value>>, Option<Rc<Object>>),
+    /// A lambda with the variables it captured. The captured copies belong to
+    /// the lambda: what a call changes is kept for the next call.
+    Closure(Rc<FnDecl>, Rc<Module>, Rc<RefCell<HashMap<String, Value>>>, Option<Rc<Object>>),
 }
 
 impl Value {
@@ -155,11 +271,11 @@ impl Value {
     }
 
     fn array(items: Vec<Value>) -> Value {
-        Value::Array(Rc::new(RefCell::new(items)))
+        Value::Array(tracked(RefCell::new(items)))
     }
 
     fn dict(entries: Vec<(Value, Value)>) -> Value {
-        Value::Dict(Rc::new(RefCell::new(entries)))
+        Value::Dict(tracked(RefCell::new(entries)))
     }
 
     fn type_name(&self) -> String {
@@ -172,7 +288,7 @@ impl Value {
             Value::Array(_) => "array".into(),
             Value::Dict(_) => "dictionary".into(),
             Value::Object(o) => o.def.decl.name.clone(),
-            Value::Enum(e, _) => e.decl.name.clone(),
+            Value::Enum(e, _, _) => e.decl.name.clone(),
             Value::EnumType(e) => format!("enum class {}", e.decl.name),
             Value::Type(d) => format!("def {}", d.decl.name),
             Value::Func(f, _) => format!("function {}", f.name),
@@ -191,13 +307,7 @@ fn display(value: &Value, out: &mut String, depth: usize) {
         Value::Int(i) => {
             let _ = write!(out, "{}", i);
         }
-        Value::Float(f) => {
-            if f.is_finite() && f.fract() == 0.0 && f.abs() < 1e16 {
-                let _ = write!(out, "{:.1}", f);
-            } else {
-                let _ = write!(out, "{}", f);
-            }
-        }
+        Value::Float(f) => out.push_str(&crate::stdlib::float_text(*f)),
         Value::Str(s) => {
             if depth > 0 {
                 let _ = write!(out, "{:?}", s.text);
@@ -243,8 +353,20 @@ fn display(value: &Value, out: &mut String, depth: usize) {
             let _ = write!(out, "{} {{...}}", o.def.decl.name);
         }
 
-        Value::Enum(e, i) => {
-            let _ = write!(out, "{}::{}", e.decl.name, e.decl.variants[*i]);
+        Value::Enum(e, i, fields) => {
+            let variant = &e.decl.variants[*i];
+            if fields.is_empty() {
+                let _ = write!(out, "{}::{}", e.decl.name, variant.name);
+            } else {
+                let _ = write!(out, "{}::{}(", e.decl.name, variant.name);
+                for (idx, f) in fields.iter().enumerate() {
+                    if idx > 0 {
+                        let _ = write!(out, ", ");
+                    }
+                    display(f, out, depth + 1);
+                }
+                let _ = write!(out, ")");
+            }
         }
 
         Value::Range(a, b) => {
@@ -269,7 +391,9 @@ fn values_equal(a: &Value, b: &Value) -> bool {
         (Value::Float(x), Value::Float(y)) => x == y,
         (Value::Int(x), Value::Float(y)) | (Value::Float(y), Value::Int(x)) => (*x as f64) == *y,
         (Value::Str(x), Value::Str(y)) => x.text == y.text,
-        (Value::Enum(e1, i1), Value::Enum(e2, i2)) => Rc::ptr_eq(e1, e2) && i1 == i2,
+        (Value::Enum(e1, i1, f1), Value::Enum(e2, i2, f2)) => {
+            Rc::ptr_eq(e1, e2) && i1 == i2 && f1.len() == f2.len() && f1.iter().zip(f2.iter()).all(|(a, b)| values_equal(a, b))
+        }
         (Value::Object(x), Value::Object(y)) => Rc::ptr_eq(x, y),
         (Value::Array(x), Value::Array(y)) => Rc::ptr_eq(x, y),
         (Value::Dict(x), Value::Dict(y)) => Rc::ptr_eq(x, y),
@@ -286,6 +410,8 @@ pub struct RtError {
     pub message: String,
     pub location: Option<String>,
     pub trace: Vec<String>,
+    /// `report(NotFound { ... })`: the object, for `catch (NotFound e)`.
+    pub value: Option<Value>,
 }
 
 pub enum Flow {
@@ -298,7 +424,7 @@ pub enum Flow {
 type R<T> = Result<T, Flow>;
 
 fn fail<T>(message: impl Into<String>) -> R<T> {
-    Err(Flow::Error(RtError { message: message.into(), location: None, trace: Vec::new() }))
+    Err(Flow::Error(RtError { message: message.into(), location: None, trace: Vec::new(), value: None }))
 }
 
 impl RtError {
@@ -327,6 +453,9 @@ pub struct Module {
     types: RefCell<HashMap<String, String>>,
     /// Globals declared with `const`.
     consts: RefCell<HashSet<String>>,
+    /// What the module's top level returned (`return { Teste = func ... }`);
+    /// its members are reachable through the link alias like exports.
+    returned: RefCell<Option<Value>>,
 }
 
 struct Frame {
@@ -345,14 +474,15 @@ impl Frame {
 
 pub struct Interp {
     /// Variables of the lambda about to be called.
-    captured: Option<Rc<HashMap<String, Value>>>,
+    captured: Option<Rc<RefCell<HashMap<String, Value>>>>,
     modules: HashMap<PathBuf, Rc<Module>>,
     loading: Vec<PathBuf>,
     pub args: Vec<String>,
     depth: usize,
 }
 
-const MAX_CALL_DEPTH: usize = 2000;
+/// Same limit as the VM, so a program recurses equally deep on both.
+const MAX_CALL_DEPTH: usize = 20_000;
 
 impl Interp {
     pub fn new(args: Vec<String>) -> Interp {
@@ -389,11 +519,13 @@ impl Interp {
             message: m,
             location: None,
             trace: Vec::new(),
+            value: None,
         }))?;
         let program = parse::parse(tokens, &display_name, &stem).map_err(|m| Flow::Error(RtError {
             message: m,
             location: None,
             trace: Vec::new(),
+            value: None,
         }))?;
 
         let module = Rc::new(Module {
@@ -404,6 +536,7 @@ impl Interp {
             exports: RefCell::new(HashSet::new()),
             types: RefCell::new(HashMap::new()),
             consts: RefCell::new(HashSet::new()),
+            returned: RefCell::new(None),
         });
 
         self.loading.push(canonical.clone());
@@ -506,6 +639,9 @@ impl Interp {
                     Some(_) => return fail(format!("{}: '{}' is not a def, so {} cannot inherit from it", file, base_type.base, decl.name)),
                     None => return fail(format!("{}: base def '{}' of {} not found", file, base_type.base, decl.name)),
                 };
+                if base.decl.is_final {
+                    return fail(format!("{}: {} is final, so {} cannot inherit from it", file, base.decl.name, decl.name));
+                }
                 // Wait for a base that inherits from a def not merged yet.
                 if base.decl.base.is_some() && base.base.is_none() {
                     still.push(decl);
@@ -536,11 +672,48 @@ impl Interp {
                     end_line: decl.end_line,
                     fields,
                     methods: decl.methods.clone(),
+                    is_abstract: decl.is_abstract,
+                    is_final: decl.is_final,
                 });
                 let info = Rc::new(DefInfo { decl: merged, module: module.clone(), field_index, methods, field_modules, base: Some(base) });
                 module.globals.borrow_mut().insert(decl.name.clone(), Value::Type(info));
             }
             pending = still;
+        }
+
+        // `def Hero = Units.Player`: another name for a def or enum, usable
+        // everywhere the def is (creation, `{ }` literals, typed values).
+        // Repeat so aliases of aliases resolve in any order.
+        let mut aliases: Vec<(&String, &TypeName)> = program
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                Item::TypeAlias { name, shape: Some(sh), .. } if sh.members.is_empty() && sh.parts.len() == 1 => Some((name, &sh.parts[0])),
+                _ => None,
+            })
+            .collect();
+        for _ in 0..8 {
+            let mut still = Vec::new();
+            for (name, target) in aliases {
+                let found = match target.base.split_once('.') {
+                    Some((alias, member)) => match module.globals.borrow().get(alias) {
+                        Some(Value::Module(m)) => m.globals.borrow().get(member).cloned(),
+                        _ => None,
+                    },
+                    None => module.globals.borrow().get(&target.base).cloned(),
+                };
+                match found {
+                    Some(v @ (Value::Type(_) | Value::EnumType(_))) => {
+                        module.globals.borrow_mut().insert(name.clone(), v);
+                    }
+                    Some(Value::Null) => still.push((name, target)),
+                    _ => {}
+                }
+            }
+            if still.is_empty() {
+                break;
+            }
+            aliases = still;
         }
 
         // Pass 2: top-level statements run in order.
@@ -569,7 +742,12 @@ impl Interp {
                 }
                 Item::Stmt(stmt) => match self.exec(&mut frame, stmt) {
                     Ok(()) => {}
-                    Err(Flow::Return(_)) => return Ok(()),
+                    Err(Flow::Return(v)) => {
+                        if !matches!(v, Value::Null) {
+                            *module.returned.borrow_mut() = Some(v);
+                        }
+                        return Ok(());
+                    }
                     Err(Flow::Error(mut e)) => {
                         if e.location.is_none() {
                             e.location = Some(format!("{}:{}", file, stmt.line));
@@ -714,19 +892,34 @@ impl Interp {
                 self.exec_block(frame, body)?;
                 fail("guard else block must leave the scope (return, break, continue or report)")
             }
-            StmtKind::Try { body, binding, handler } => {
+            StmtKind::Try { body, catches } => {
                 let depth = frame.scopes.len();
                 match self.exec_block(frame, body) {
                     Err(Flow::Error(e)) => {
                         frame.scopes.truncate(depth);
-                        let mut scope = HashMap::new();
-                        if let Some(name) = binding {
-                            scope.insert(name.clone(), Value::str(e.message));
+                        for c in catches {
+                            let bound = match &c.ty {
+                                None => Some(Value::str(e.message.clone())),
+                                Some(t) => {
+                                    let path = type_path_expr(t, stmt.line);
+                                    match (&e.value, self.eval(frame, &path)?) {
+                                        (Some(v @ Value::Object(o)), Value::Type(info)) if inherits(&o.def, &info) => Some(v.clone()),
+                                        _ => None,
+                                    }
+                                }
+                            };
+                            let Some(value) = bound else { continue };
+                            let mut scope = HashMap::new();
+                            if let Some(name) = &c.binding {
+                                scope.insert(name.clone(), value);
+                            }
+                            frame.scopes.push(scope);
+                            let result = self.exec_block(frame, &c.body);
+                            frame.scopes.pop();
+                            return result;
                         }
-                        frame.scopes.push(scope);
-                        let result = self.exec_block(frame, handler);
-                        frame.scopes.pop();
-                        result
+                        // No clause matches: the error goes on.
+                        Err(Flow::Error(e))
                     }
                     other => other,
                 }
@@ -744,10 +937,8 @@ impl Interp {
     }
 
     fn condition(&mut self, frame: &mut Frame, cond: &Expr) -> R<bool> {
-        match self.eval(frame, cond)? {
-            Value::Bool(b) => Ok(b),
-            other => fail(format!("condition must be bool, got {}", other.type_name())),
-        }
+        let v = self.eval(frame, cond)?;
+        Ok(truthy(&v))
     }
 
     fn init_value(&mut self, frame: &mut Frame, ty: Option<&TypeName>, init: Option<&Expr>) -> R<Value> {
@@ -864,11 +1055,20 @@ impl Interp {
             },
             ExprKind::Member(base, name) => {
                 let target = self.eval(frame, base)?;
-                self.get_member(&target, name)
+                self.get_member(&target, name, frame.this.as_ref())
             }
             ExprKind::Scope(base, name) => match self.eval(frame, base)? {
-                Value::EnumType(info) => match info.decl.variants.iter().position(|v| v == name) {
-                    Some(i) => Ok(Value::Enum(info.clone(), i)),
+                Value::EnumType(info) => match info.decl.variants.iter().position(|v| v.name == *name) {
+                    Some(i) => {
+                        let variant = &info.decl.variants[i];
+                        if !variant.fields.is_empty() {
+                            return fail(format!(
+                                "enum variant {}::{} requires {} field(s); use {}::{}(...)",
+                                info.decl.name, variant.name, variant.fields.len(), info.decl.name, variant.name
+                            ));
+                        }
+                        Ok(Value::Enum(info.clone(), i, Vec::new()))
+                    }
                     None => fail(format!("enum class {} has no member '{}'", info.decl.name, name)),
                 },
                 other => fail(format!("'::' needs an enum class, got {}", other.type_name())),
@@ -882,7 +1082,7 @@ impl Interp {
             ExprKind::Unary(op, operand) => {
                 let v = self.eval(frame, operand)?;
                 match (op.as_str(), v) {
-                    ("not", Value::Bool(b)) => Ok(Value::Bool(!b)),
+                    ("not", v) => Ok(Value::Bool(!truthy(&v))),
                     ("-", Value::Int(i)) => Ok(Value::Int(i.wrapping_neg())),
                     ("-", Value::Float(f)) => Ok(Value::Float(-f)),
                     ("+", v @ (Value::Int(_) | Value::Float(_))) => Ok(v),
@@ -905,17 +1105,13 @@ impl Interp {
             }
             ExprKind::Binary(op, left, right) => {
                 if op == "and" || op == "or" {
-                    let l = match self.eval(frame, left)? {
-                        Value::Bool(b) => b,
-                        other => return fail(format!("'{}' needs bool operands, got {}", op, other.type_name())),
-                    };
+                    // `ctx and ctx.Ready`: an optional operand means "not null".
+                    let l = truthy(&self.eval(frame, left)?);
                     if (op == "and" && !l) || (op == "or" && l) {
                         return Ok(Value::Bool(l));
                     }
-                    return match self.eval(frame, right)? {
-                        Value::Bool(b) => Ok(Value::Bool(b)),
-                        other => fail(format!("'{}' needs bool operands, got {}", op, other.type_name())),
-                    };
+                    let r = self.eval(frame, right)?;
+                    return Ok(Value::Bool(truthy(&r)));
                 }
                 let l = self.eval(frame, left)?;
                 let r = self.eval(frame, right)?;
@@ -949,6 +1145,9 @@ impl Interp {
                     Value::Type(info) => info,
                     other => return fail(format!("'{{ }}' construction needs a def type, got {}", other.type_name())),
                 };
+                if info.decl.is_abstract {
+                    return fail(format!("{} is abstract: create a def that inherits from it", info.decl.name));
+                }
                 let mut provided: Vec<Option<Value>> = vec![None; info.decl.fields.len()];
                 for (name, expr) in fields {
                     let index = match info.field_index.get(name) {
@@ -984,7 +1183,7 @@ impl Interp {
                     };
                     values.push(v);
                 }
-                Ok(Value::Object(Rc::new(Object { def: info, fields: RefCell::new(values) })))
+                Ok(Value::Object(tracked(Object { def: info, fields: RefCell::new(values) })))
             }
             ExprKind::ArrayLit(items) => {
                 let mut values = Vec::with_capacity(items.len());
@@ -1017,7 +1216,7 @@ impl Interp {
                         captured.insert(k.clone(), v.clone());
                     }
                 }
-                Ok(Value::Closure(decl.clone(), frame.module.clone(), Rc::new(captured), frame.this.clone()))
+                Ok(Value::Closure(decl.clone(), frame.module.clone(), tracked(RefCell::new(captured)), frame.this.clone()))
             }
             ExprKind::Typed(ty, inner) => {
                 let v = self.eval(frame, inner)?;
@@ -1041,14 +1240,14 @@ impl Interp {
             _ => {
                 let declared = match name.split_once('.') {
                     Some((alias, member)) => match self.lookup(frame, alias)? {
-                        Value::Module(m) => self.get_member(&Value::Module(m), member)?,
+                        Value::Module(m) => self.get_member(&Value::Module(m), member, None)?,
                         other => return fail(format!("'{}' is not a module, got {}", alias, other.type_name())),
                     },
                     None => self.lookup(frame, name)?,
                 };
                 match (&declared, &v) {
                     (Value::Type(d), Value::Object(o)) => o.def.is_a(d),
-                    (Value::EnumType(e), Value::Enum(ev, _)) => Rc::ptr_eq(e, ev),
+                    (Value::EnumType(e), Value::Enum(ev, _, _)) => Rc::ptr_eq(e, ev),
                     (Value::Type(_), _) | (Value::EnumType(_), _) => false,
                     (Value::Null, _) => true, // `def Name = ...` structural types are not checked yet
                     (other, _) => return fail(format!("'{}' is not a type, it is a {}", name, other.type_name())),
@@ -1091,11 +1290,28 @@ impl Interp {
         }
     }
 
-    fn get_member(&self, target: &Value, name: &str) -> R<Value> {
+    fn get_member(&self, target: &Value, name: &str, caller_this: Option<&Rc<Object>>) -> R<Value> {
         match target {
             Value::Object(o) => match o.def.field_index.get(name) {
-                Some(i) => Ok(o.fields.borrow()[*i].clone()),
+                Some(i) => {
+                    // Check visibility: private fields only accessible from same def or subclass.
+                    let field = &o.def.decl.fields[*i];
+                    if field.visibility == Visibility::Private {
+                        let allowed = caller_this.map_or(false, |ct| ct.def.is_a(&o.def));
+                        if !allowed {
+                            return fail(format!("field '{}' is private in {}", name, o.def.decl.name));
+                        }
+                    }
+                    Ok(o.fields.borrow()[*i].clone())
+                }
                 None if o.def.methods.contains_key(name) => {
+                    let (method_decl, _) = &o.def.methods[name];
+                    if method_decl.visibility == Visibility::Private {
+                        let allowed = caller_this.map_or(false, |ct| ct.def.is_a(&o.def));
+                        if !allowed {
+                            return fail(format!("method '{}' is private in {}", name, o.def.decl.name));
+                        }
+                    }
                     fail(format!("method '{}' must be called: {}.{}(...)", name, o.def.decl.name, name))
                 }
                 None => fail(format!("{} has no field '{}'", o.def.decl.name, name)),
@@ -1104,8 +1320,28 @@ impl Interp {
                 let globals = m.globals.borrow();
                 match globals.get(name) {
                     Some(v) if m.exports.borrow().contains(name) => Ok(v.clone()),
-                    Some(_) => fail(format!("'{}' is not exported by module {}", name, m.name)),
-                    None => fail(format!("module {} has no member '{}'", m.name, name)),
+                    found => {
+                        // Members of the table the module returned.
+                        if let Some(ret) = m.returned.borrow().as_ref() {
+                            match ret {
+                                Value::Dict(d) => {
+                                    if let Some((_, v)) = d.borrow().iter().find(|(k, _)| matches!(k, Value::Str(s) if s.text == name)) {
+                                        return Ok(v.clone());
+                                    }
+                                }
+                                Value::Object(_) => {
+                                    if let Ok(v) = self.get_member(ret, name, None) {
+                                        return Ok(v);
+                                    }
+                                }
+                                _ => {}
+                            }
+                        }
+                        match found {
+                            Some(_) => fail(format!("'{}' is not exported by module {}", name, m.name)),
+                            None => fail(format!("module {} has no member '{}'", m.name, name)),
+                        }
+                    }
                 }
             }
             other => fail(format!("{} has no member '{}'", other.type_name(), name)),
@@ -1118,7 +1354,7 @@ impl Interp {
             ExprKind::Ident(name) => self.assign_name(frame, name, value),
             ExprKind::Member(base, name) => {
                 let obj = self.eval(frame, base)?;
-                set_member(&obj, name, value)
+                set_member(&obj, name, value, frame.this.as_ref())
             }
             ExprKind::Index(base, index) => {
                 let container = self.eval(frame, base)?;
@@ -1140,9 +1376,9 @@ impl Interp {
             }
             ExprKind::Member(base, name) => {
                 let obj = self.eval(frame, base)?;
-                let current = self.get_member(&obj, name)?;
+                let current = self.get_member(&obj, name, frame.this.as_ref())?;
                 let next = f(current)?;
-                set_member(&obj, name, next)
+                set_member(&obj, name, next, frame.this.as_ref())
             }
             ExprKind::Index(base, index) => {
                 let container = self.eval(frame, base)?;
@@ -1158,6 +1394,22 @@ impl Interp {
     // ================================================================ calls
 
     fn call_expr(&mut self, frame: &mut Frame, callee: &Expr, arg_exprs: &[Expr]) -> R<Value> {
+        // Enum variant construction: Enum::Variant(args)
+        if let ExprKind::Scope(base, vname) = &callee.kind {
+            if let Ok(Value::EnumType(info)) = self.eval(frame, base) {
+                if let Some(i) = info.decl.variants.iter().position(|v| v.name == *vname) {
+                    let variant = &info.decl.variants[i];
+                    let args = self.eval_args(frame, arg_exprs)?;
+                    if args.len() != variant.fields.len() {
+                        return fail(format!(
+                            "enum variant {}::{} expects {} field(s), got {}",
+                            info.decl.name, variant.name, variant.fields.len(), args.len()
+                        ));
+                    }
+                    return Ok(Value::Enum(info, i, args));
+                }
+            }
+        }
         // Method call: obj.Method(...)
         if let ExprKind::Member(base, name) = &callee.kind {
             let target = self.eval(frame, base)?;
@@ -1168,7 +1420,7 @@ impl Interp {
                     return self.call_function(&method, module, Some(obj.clone()), args, &label);
                 }
             }
-            let f = self.get_member(&target, name)?;
+            let f = self.get_member(&target, name, frame.this.as_ref())?;
             let args = self.eval_args(frame, arg_exprs)?;
             return self.call_value(f, args);
         }
@@ -1196,6 +1448,18 @@ impl Interp {
                 self.captured = Some(captured);
                 self.call_function(&decl, module, this, args, "lambda")
             }
+            // `link "./make.clp" as Make` + `Make()`: the module returned a function.
+            Value::Module(m) => {
+                let returned = m.returned.borrow().clone();
+                match returned {
+                    Some(f @ (Value::Func(..) | Value::Closure(..) | Value::Builtin(_))) => self.call_value(f, args),
+                    Some(other) => fail(format!("module {} returned {}, which is not callable", m.name, other.type_name())),
+                    None => fail(format!(
+                        "module {} is not callable: call one of its exports (Alias.Name(...)), or end the file with return func (...) -> T {{ ... }}",
+                        m.name
+                    )),
+                }
+            }
             Value::Type(info) => fail(format!("use '{} {{ Field = value }}' to construct a def", info.decl.name)),
             other => fail(format!("{} is not callable", other.type_name())),
         }
@@ -1221,8 +1485,9 @@ impl Interp {
             return fail(format!("call depth limit ({}) exceeded in {}", MAX_CALL_DEPTH, label));
         }
         let mut frame = Frame::new(module, this);
-        if let Some(captured) = self.captured.take() {
-            for (name, value) in captured.iter() {
+        let env = self.captured.take();
+        if let Some(captured) = &env {
+            for (name, value) in captured.borrow().iter() {
                 frame.scopes[0].insert(name.clone(), value.clone());
             }
             frame.scopes.push(HashMap::new());
@@ -1247,6 +1512,15 @@ impl Interp {
             }
         }
         self.depth -= 1;
+        if let Some(captured) = env {
+            // Keep what the call changed for the lambda's next call.
+            let mut vars = captured.borrow_mut();
+            for (name, value) in frame.scopes[0].drain() {
+                if let Some(slot) = vars.get_mut(&name) {
+                    *slot = value;
+                }
+            }
+        }
         result
     }
 
@@ -1270,7 +1544,15 @@ impl Interp {
             }
             Builtin::Report => {
                 arity(1, "report")?;
-                fail(to_text(&args[0]))
+                match &args[0] {
+                    v @ Value::Object(_) => Err(Flow::Error(RtError {
+                        message: error_text(v),
+                        location: None,
+                        trace: Vec::new(),
+                        value: Some(v.clone()),
+                    })),
+                    v => fail(to_text(v)),
+                }
             }
             Builtin::Len => {
                 arity(1, "len")?;
@@ -1281,10 +1563,27 @@ impl Interp {
                     other => return fail(format!("len() needs a string or collection, got {}", other.type_name())),
                 }))
             }
+            Builtin::Freeze | Builtin::Unfreeze | Builtin::IsFreeze => {
+                let name = match b {
+                    Builtin::Freeze => "freeze",
+                    Builtin::Unfreeze => "unfreeze",
+                    _ => "isfreeze",
+                };
+                arity(1, name)?;
+                let v = args[0].clone();
+                let frozen = match &v {
+                    Value::Array(rc) => apply_freeze(b, rc),
+                    Value::Dict(rc) => apply_freeze(b, rc),
+                    Value::Object(rc) => apply_freeze(b, rc),
+                    other => return fail(format!("{}() needs an array, a dictionary or an object, got {}", name, other.type_name())),
+                };
+                Ok(if matches!(b, Builtin::IsFreeze) { Value::Bool(frozen) } else { v })
+            }
             Builtin::Push => {
                 if args.len() < 2 {
                     return fail("push expects an array and at least one value");
                 }
+                writable(&args[0])?;
                 match &args[0] {
                     Value::Array(a) => {
                         a.borrow_mut().extend(args[1..].iter().cloned());
@@ -1295,6 +1594,7 @@ impl Interp {
             }
             Builtin::Pop => {
                 arity(1, "pop")?;
+                writable(&args[0])?;
                 match &args[0] {
                     Value::Array(a) => match a.borrow_mut().pop() {
                         Some(v) => Ok(v),
@@ -1305,6 +1605,7 @@ impl Interp {
             }
             Builtin::Insert => {
                 arity(3, "insert")?;
+                writable(&args[0])?;
                 match (&args[0], &args[1]) {
                     (Value::Array(a), Value::Int(i)) => {
                         let mut items = a.borrow_mut();
@@ -1319,6 +1620,7 @@ impl Interp {
             }
             Builtin::Remove => {
                 arity(2, "remove")?;
+                writable(&args[0])?;
                 match (&args[0], &args[1]) {
                     (Value::Array(a), Value::Int(i)) => {
                         let mut items = a.borrow_mut();
@@ -1353,16 +1655,20 @@ impl Interp {
             }
             Builtin::Sort => {
                 arity(1, "sort")?;
+                writable(&args[0])?;
                 match &args[0] {
                     Value::Array(a) => {
                         let mut items = a.borrow_mut();
                         let mut error = None;
-                        items.sort_by(|x, y| match compare(x, y) {
+                        items.sort_by(|x, y| match (as_float(x), as_float(y)) {
+                            (Some(a), Some(b)) if a.is_nan() || b.is_nan() => stdlib::sort_floats(a, b),
+                            _ => match compare(x, y) {
                             Ok(o) => o,
                             Err(_) => {
                                 error = Some(());
                                 std::cmp::Ordering::Equal
                             }
+                            },
                         });
                         if error.is_some() {
                             return fail("sort() needs an array of numbers or of strings");
@@ -1401,6 +1707,7 @@ fn native_module(name: &str) -> Option<Rc<Module>> {
         exports: RefCell::new(HashSet::new()),
         types: RefCell::new(HashMap::new()),
         consts: RefCell::new(HashSet::new()),
+        returned: RefCell::new(None),
     };
     for (m, member, signature, _) in stdlib::members(key) {
         let value = if stdlib::is_constant(signature) {
@@ -1540,11 +1847,19 @@ fn default_for(ty: &TypeName) -> Value {
     }
 }
 
-fn set_member(obj: &Value, name: &str, value: Value) -> R<()> {
+fn set_member(obj: &Value, name: &str, value: Value, caller_this: Option<&Rc<Object>>) -> R<()> {
+    writable(obj)?;
     match obj {
         Value::Object(o) => match o.def.field_index.get(name) {
             Some(i) => {
-                let ty = &o.def.decl.fields[*i].ty.base;
+                let field = &o.def.decl.fields[*i];
+                if field.visibility == Visibility::Private {
+                    let allowed = caller_this.map_or(false, |ct| ct.def.is_a(&o.def));
+                    if !allowed {
+                        return fail(format!("field '{}' is private in {}", name, o.def.decl.name));
+                    }
+                }
+                let ty = &field.ty.base;
                 let value = if stdlib::is_numeric_type(ty) { coerce_number(ty, value, false)? } else { value };
                 o.fields.borrow_mut()[*i] = value;
                 Ok(())
@@ -1599,6 +1914,7 @@ fn get_index(target: &Value, key: &Value) -> R<Value> {
 }
 
 fn set_index(target: &Value, key: Value, value: Value) -> R<()> {
+    writable(target)?;
     match (target, &key) {
         (Value::Array(a), Value::Int(i)) => {
             let mut items = a.borrow_mut();
@@ -1702,6 +2018,120 @@ fn binary(op: &str, l: &Value, r: &Value) -> R<Value> {
 }
 
 /// Key stored in a scope next to a local declared with `const`.
+/// A value used as a condition: `null` is false, a bool is itself, and
+/// anything else (an optional that holds a value) is true. The checker only
+/// lets bools and optionals reach a condition.
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Bool(b) => *b,
+        Value::Null => false,
+        _ => true,
+    }
+}
+
+/// Fails when the value was frozen with freeze().
+fn writable(v: &Value) -> R<()> {
+    let frozen = match v {
+        Value::Array(rc) => crate::frozen::is_frozen(rc).then_some("array"),
+        Value::Dict(rc) => crate::frozen::is_frozen(rc).then_some("dictionary"),
+        Value::Object(rc) => crate::frozen::is_frozen(rc).then(|| "object"),
+        _ => None,
+    };
+    match frozen {
+        Some(what) => fail(crate::frozen::error(what)),
+        None => Ok(()),
+    }
+}
+
+/// freeze/unfreeze/isfreeze on one container; returns whether it is frozen.
+fn apply_freeze<T: 'static>(b: Builtin, rc: &Rc<T>) -> bool {
+    match b {
+        Builtin::Freeze => crate::frozen::freeze(rc),
+        Builtin::Unfreeze => crate::frozen::unfreeze(rc),
+        _ => {}
+    }
+    crate::frozen::is_frozen(rc)
+}
+
 fn const_marker(name: &str) -> String {
     format!("\0const:{}", name)
+}
+
+#[cfg(test)]
+mod cycle_tests {
+    use super::*;
+
+    #[test]
+    fn objects_that_only_reference_each_other_are_freed() {
+        collect_cycles();
+        let before = live_containers();
+        {
+            let a = Value::array(Vec::new());
+            let b = Value::array(vec![a.clone()]);
+            if let Value::Array(rc) = &a {
+                rc.borrow_mut().push(b.clone());
+            }
+            // A cycle reachable from a variable stays.
+            assert_eq!(collect_cycles(), 0);
+            assert_eq!(live_containers(), before + 2);
+        }
+        // Unreachable now: only the two arrays keep each other alive.
+        assert_eq!(collect_cycles(), 2);
+        assert_eq!(live_containers(), before);
+    }
+
+    #[test]
+    fn a_self_referencing_dictionary_and_a_kept_array_inside_it() {
+        collect_cycles();
+        let before = live_containers();
+        let kept = Value::array(Vec::new());
+        {
+            let d = Value::dict(Vec::new());
+            if let Value::Dict(rc) = &d {
+                rc.borrow_mut().push((Value::str("self"), d.clone()));
+                rc.borrow_mut().push((Value::str("kept"), kept.clone()));
+            }
+        }
+        assert_eq!(collect_cycles(), 1);
+        // `kept` is still used here, so it survives.
+        assert_eq!(live_containers(), before + 1);
+        drop(kept);
+    }
+}
+
+/// `NotFound` or `NotFound: <Message field>`: how an error object reads.
+fn error_text(v: &Value) -> String {
+    match v {
+        Value::Object(o) => {
+            let message = o.def.field_index.get("Message").map(|i| o.fields.borrow()[*i].clone());
+            match message {
+                Some(Value::Str(m)) => format!("{}: {}", o.def.decl.name, m.text),
+                _ => o.def.decl.name.clone(),
+            }
+        }
+        other => to_text(other),
+    }
+}
+
+/// Is `def` the def `target`, or does it inherit from it?
+fn inherits(def: &Rc<DefInfo>, target: &Rc<DefInfo>) -> bool {
+    let mut current = Some(def.clone());
+    while let Some(d) = current {
+        if Rc::ptr_eq(&d, target) {
+            return true;
+        }
+        current = d.base.clone();
+    }
+    false
+}
+
+/// The expression that names a type: `NotFound` or `Errors.NotFound`.
+fn type_path_expr(t: &TypeName, line: usize) -> Expr {
+    match t.base.split_once('.') {
+        Some((alias, name)) => Expr {
+            kind: ExprKind::Member(Box::new(Expr { kind: ExprKind::Ident(alias.to_string()), line }), name.to_string()),
+            line,
+        },
+        None => Expr { kind: ExprKind::Ident(t.base.clone()), line },
+    }
 }
