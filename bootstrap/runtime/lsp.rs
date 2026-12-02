@@ -104,6 +104,7 @@ fn symbol_kind(kind: SymKind) -> f64 {
         SymKind::TypeAlias => 26.0,
         SymKind::Module => 2.0,
         SymKind::Builtin => 12.0,
+        SymKind::Interface => 11.0,
     }
 }
 
@@ -118,6 +119,7 @@ fn completion_kind(kind: SymKind) -> f64 {
         SymKind::Variable | SymKind::Local | SymKind::Param => 6.0,
         SymKind::TypeAlias => 7.0,
         SymKind::Module => 9.0,
+        SymKind::Interface => 8.0,
     }
 }
 
@@ -607,8 +609,9 @@ impl Server {
         };
         if let Some((chain, set)) = initializer_at(&prefix) {
             if let Some((ctx, d, args)) = chain_def(&a, &chain) {
+                let inside = def.map(|here| analysis::all_members(here, index.unwrap_or(ctx), &a.linked).iter().map(|m| m.name.clone()).collect::<Vec<_>>()).unwrap_or_default();
                 for (f, _) in analysis::typed_members(d, ctx, &a.linked, &args, &|t, _| t.to_string()) {
-                    if f.kind == SymKind::Field && !set.contains(&f.name) {
+                    if f.kind == SymKind::Field && !set.contains(&f.name) && (!analysis::is_private(&f) || inside.contains(&f.name)) {
                         let mut entry = item(&f);
                         if let Json::Obj(pairs) = &mut entry {
                             pairs.push(("insertText".into(), Json::str(format!("{} = ", f.name))));
@@ -643,22 +646,55 @@ impl Server {
                 let ty = analysis::strip_optional(&ty);
                 if let Some((ctx, d)) = analysis::def_in_context(&a, &ty, &from) {
                     let args = crate::types::split_type(&ty).1;
-                    items.extend(analysis::typed_members(d, ctx, &a.linked, &args, &|t, _| t.to_string()).iter().map(|(m, _)| item(m)));
+                    // `!private` members only show inside the def (or a def that inherits them).
+                    let inside = def.map(|here| analysis::all_members(here, index.unwrap_or(ctx), &a.linked).iter().map(|m| m.name.clone()).collect::<Vec<_>>()).unwrap_or_default();
+                    items.extend(
+                        analysis::typed_members(d, ctx, &a.linked, &args, &|t, _| t.to_string())
+                            .iter()
+                            .filter(|(m, _)| !analysis::is_private(m) || inside.contains(&m.name))
+                            .map(|(m, _)| item(m)),
+                    );
                 }
             }
             return Json::Arr(items);
         }
 
+        let partial: String = line_text.chars().rev().take_while(|c| c.is_alphanumeric() || *c == '_').collect::<Vec<_>>().into_iter().rev().collect();
+        let partial_lower = partial.to_lowercase();
         for k in analysis::KEYWORDS {
-            items.push(Json::obj(vec![("label", Json::str(*k)), ("kind", Json::num(14))]));
+            if partial.is_empty() || k.to_lowercase().starts_with(&partial_lower) {
+                items.push(Json::obj(vec![("label", Json::str(*k)), ("kind", Json::num(14))]));
+            }
+        }
+        // Every built-in type, so `f` offers f16/f32/f64 and `u` the unsigned ones.
+        for (t, detail) in [
+            ("i8", "whole number, -128 .. 127"),
+            ("i16", "whole number, -32768 .. 32767"),
+            ("i32", "whole number, 32 bits"),
+            ("i64", "whole number, 64 bits"),
+            ("u8", "unsigned whole number, 0 .. 255"),
+            ("u16", "unsigned whole number, 0 .. 65535"),
+            ("u32", "unsigned whole number, 0 .. 4294967295"),
+            ("u64", "unsigned whole number, 64 bits"),
+            ("f16", "half-precision float (largest 65504)"),
+            ("f32", "single-precision float"),
+            ("f64", "double-precision float (same as float)"),
+            ("optional", "optional<T>: a T or null"),
+            ("func", "any function value"),
+        ] {
+            if !analysis::KEYWORDS.contains(&t) && (partial.is_empty() || t.starts_with(&partial_lower)) {
+                items.push(Json::obj(vec![("label", Json::str(t)), ("kind", Json::num(25.0)), ("detail", Json::str(detail))]));
+            }
         }
         for (name, sig, doc) in analysis::BUILTINS {
-            items.push(Json::obj(vec![
-                ("label", Json::str(*name)),
-                ("kind", Json::num(3)),
-                ("detail", Json::str(*sig)),
-                ("documentation", Json::str(*doc)),
-            ]));
+            if partial.is_empty() || name.to_lowercase().starts_with(&partial_lower) {
+                items.push(Json::obj(vec![
+                    ("label", Json::str(*name)),
+                    ("kind", Json::num(3)),
+                    ("detail", Json::str(*sig)),
+                    ("documentation", Json::str(*doc)),
+                ]));
+            }
         }
         if let Some(index) = index {
             items.extend(index.symbols.iter().map(item));
@@ -668,8 +704,21 @@ impl Server {
                     items.push(item(&l));
                 }
             }
+            items.extend(auto_imports(&path, text, index));
         }
         Json::Arr(items)
+    }
+
+    /// `link "./units.clp"` and `link @clpp.text`: the path is underlined and
+    /// opens with Ctrl+click, but only when the link works (the file exists,
+    /// the module is known). Standard modules open their tutorial page.
+    fn document_links(&self, params: &Json) -> Json {
+        let uri = params.get("textDocument").get("uri").as_str().unwrap_or("").to_string();
+        let path = uri_to_path(&uri);
+        let Some((_, text)) = self.docs.get(&key(&path)) else { return Json::Arr(Vec::new()) };
+        Json::Arr(link_targets(&path, text).into_iter().map(|(line, col, len, target)| {
+            Json::obj(vec![("range", range(line, col, len)), ("target", Json::str(target))])
+        }).collect())
     }
 
     /// Format Document: one edit that replaces the whole text, or none when
@@ -715,6 +764,7 @@ impl Server {
                         ("textDocumentSync", Json::num(1)),
                         ("hoverProvider", Json::Bool(true)),
                         ("definitionProvider", Json::Bool(true)),
+                        ("documentLinkProvider", Json::obj(vec![("resolveProvider", Json::Bool(false))])),
                         ("documentSymbolProvider", Json::Bool(true)),
                         ("documentFormattingProvider", Json::Bool(true)),
                         (
@@ -759,6 +809,7 @@ impl Server {
             }
             "textDocument/hover" => out.push(reply(self.hover(params))),
             "textDocument/definition" => out.push(reply(self.definition(params))),
+            "textDocument/documentLink" => out.push(reply(self.document_links(params))),
             "textDocument/documentSymbol" => out.push(reply(self.symbols(params))),
             "textDocument/completion" => out.push(reply(self.completion(params))),
             "textDocument/formatting" => out.push(reply(self.formatting(params))),
@@ -874,4 +925,530 @@ mod tests {
         assert_eq!(super::member_chain("x = q.Make(1, f(2))"), v(&["q", "Make(1, f(2))"]));
         assert_eq!(super::member_chain("post(party[i + 1]"), v(&["party[i + 1]"]));
     }
+
+    /// End to end: open a document, ask for completion where `|` is, and
+    /// return the labels. The document lives in tests/golden so its links to
+    /// lib/ files resolve from disk.
+    fn complete(text_with_cursor: &str) -> Vec<String> {
+        use crate::json::{self, Json};
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("tests").join("golden").join("lsp_probe.clp");
+        let uri = super::path_to_uri(&root);
+        let cursor = text_with_cursor.find('|').expect("cursor marker");
+        let text = text_with_cursor.replacen('|', "", 1);
+        let before = &text[..cursor];
+        let line = before.matches('\n').count();
+        let character = before.rsplit('\n').next().unwrap_or("").encode_utf16().count();
+        let mut server = super::Server::new();
+        let open = Json::obj(vec![
+            ("jsonrpc", Json::str("2.0")),
+            ("method", Json::str("textDocument/didOpen")),
+            ("params", Json::obj(vec![("textDocument", Json::obj(vec![("uri", Json::str(uri.clone())), ("languageId", Json::str("clpp")), ("version", Json::num(1.0)), ("text", Json::str(text.clone()))]))])),
+        ]);
+        server.handle(&open);
+        let request = json::parse(&format!(
+            r#"{{"jsonrpc":"2.0","id":7,"method":"textDocument/completion","params":{{"textDocument":{{"uri":{}}},"position":{{"line":{},"character":{}}}}}}}"#,
+            Json::str(uri).to_text(),
+            line,
+            character
+        ))
+        .unwrap();
+        let (replies, _) = server.handle(&request);
+        let reply = replies.iter().find(|r| r.get("id").as_usize() == Some(7)).expect("completion reply");
+        let mut labels = Vec::new();
+        let mut i = 0;
+        loop {
+            let item = reply.get("result").at(i);
+            match item.get("label").as_str() {
+                Some(l) => labels.push(l.to_string()),
+                None => break,
+            }
+            i += 1;
+        }
+        labels
+    }
+
+    const MAGE: &str = "def Entity {
+    string Name
+    number Health = 100
+    array<string> Log = {}
+}
+
+def Mage:Entity {
+    number Mana = 50
+
+    void Hit(number damage) {
+        if (@Mana >= damage) {
+            @Mana -= damage
+        }
+    }
+}
+
+enum class Mode { Calm, Angry }
+def Wizard = Mage
+";
+
+    fn has(labels: &[String], want: &[&str], case: &str) {
+        for w in want {
+            assert!(labels.iter().any(|l| l == w), "{}: '{}' missing from {:?}", case, w, labels);
+        }
+    }
+
+    fn lacks(labels: &[String], unwanted: &[&str], case: &str) {
+        for w in unwanted {
+            assert!(!labels.iter().any(|l| l == w), "{}: '{}' should not be offered, got {:?}", case, w, labels);
+        }
+    }
+
+    #[test]
+    fn completion_in_object_construction() {
+        // The screenshot case: inherited fields included.
+        let l = complete(&format!("{}Mage mage = Mage {{\n    M|\n}}\n", MAGE));
+        has(&l, &["Mana", "Health", "Name", "Log"], "Mage {");
+        lacks(&l, &["Hit", "mage"], "Mage {");
+        // Fields already set are not offered again.
+        let l = complete(&format!("{}Mage m = Mage {{ Mana = 1, |\n", MAGE));
+        has(&l, &["Health", "Name"], "after Mana");
+        lacks(&l, &["Mana"], "after Mana");
+        // Target-typed literal.
+        let l = complete(&format!("{}Mage m = {{ |\n", MAGE));
+        has(&l, &["Mana", "Health"], "Mage m = {");
+        // Through an alias.
+        let l = complete(&format!("{}Wizard w = {{ |\n", MAGE));
+        has(&l, &["Mana", "Health"], "Wizard w = {");
+        let l = complete(&format!("{}auto w = Wizard {{ |\n", MAGE));
+        has(&l, &["Mana", "Health"], "Wizard {");
+        // A value goes after '=': no field names there.
+        let l = complete(&format!("{}Mage m = Mage {{ Mana = |\n", MAGE));
+        lacks(&l, &["Health"], "after '='");
+    }
+
+    #[test]
+    fn completion_of_members() {
+        let l = complete(&format!("{}Mage mage = {{}}\nmage.|\n", MAGE));
+        has(&l, &["Mana", "Hit", "Name", "Health"], "mage.");
+        let l = complete(&format!("{}Wizard w = {{}}\nw.|\n", MAGE));
+        has(&l, &["Mana", "Hit"], "alias w.");
+        let l = complete(&format!("{}Mode m = Mode::|\n", MAGE));
+        has(&l, &["Calm", "Angry"], "Mode::");
+        let l = complete("def Mage { number Mana\n void Hit() {\n  @|\n }\n}\n");
+        has(&l, &["Mana", "Hit"], "@");
+    }
+
+    const MOVEMENT: &str = "link \"./lib/movement/settings.clp\" as Settings
+link \"./lib/movement/types.clp\" as Types
+link @clpp.math as Math
+";
+
+    #[test]
+    fn completion_across_links() {
+        let l = complete(&format!("{}Types.|\n", MOVEMENT));
+        has(&l, &["Vec3", "Context", "Raycast", "Round", "HumanoidState"], "Types.");
+        // Members of the table the module returns.
+        let l = complete(&format!("{}post(Settings.|)\n", MOVEMENT));
+        has(&l, &["WalkSpeed", "DashCooldown", "DashingAttribute"], "Settings.");
+        let l = complete(&format!("{}Types.HumanoidState s = Types.HumanoidState::|\n", MOVEMENT));
+        has(&l, &["Running", "Freefall", "Dead"], "linked enum ::");
+        let l = complete(&format!("{}post(Math.|)\n", MOVEMENT));
+        has(&l, &["sqrt", "huge", "clamp"], "Math.");
+        let l = complete(&format!("{}Types.Wall w = Types.Wall {{ |\n", MOVEMENT));
+        has(&l, &["Name", "Point", "Normal"], "linked def {");
+        let l = complete(&format!("{}Types.Wall w = {{ Point = {{ |\n", MOVEMENT));
+        has(&l, &["X", "Y", "Z"], "nested initializer");
+        lacks(&l, &["Normal"], "nested initializer");
+        let l = complete(&format!("{}def V = Types.Vec3\nV v = {{ |\n", MOVEMENT));
+        has(&l, &["X", "Y", "Z"], "alias of a linked def");
+    }
+
+    #[test]
+    fn private_members_only_inside_the_def() {
+        let vault = "def Vault {
+    string Label
+    !private number Pin = 1
+    !private bool Check() {
+        return true
+    }
+    void Use() {
+        @|
+    }
+}
+";
+        let l = complete(vault);
+        has(&l, &["Pin", "Check", "Label"], "inside the def");
+        let l = complete("def Vault {
+    string Label
+    !private number Pin = 1
+}
+Vault v = {}
+v.|
+");
+        has(&l, &["Label"], "outside the def");
+        lacks(&l, &["Pin"], "outside the def");
+        let l = complete("def Vault {
+    string Label
+    !private number Pin = 1
+}
+Vault v = { |
+");
+        lacks(&l, &["Pin"], "initializer outside the def");
+        let l = complete("f|
+");
+        has(&l, &["f32", "f16", "f64", "float"], "number types");
+    }
+
+    #[test]
+    fn completion_in_programs_like_a_developer_writes() {
+        let errors = "def ParseError {
+    string Message
+    number Position
+}
+";
+        // The binding of a typed catch has the def's members.
+        let l = complete(&format!("{}try {{
+    post(1)
+}} catch (ParseError e) {{
+    post(e.|)
+}}
+", errors));
+        has(&l, &["Message", "Position"], "typed catch binding");
+        // An untyped catch binding is the message text: no def members.
+        let l = complete(&format!("{}try {{
+    post(1)
+}} catch (e) {{
+    post(e.|)
+}}
+", errors));
+        lacks(&l, &["Message", "Position"], "untyped catch binding");
+        // Loop variable typed with a def of a linked file.
+        let l = complete(&format!("{}array<Types.Wall> walls = {{}}
+for (Types.Wall w in walls) {{
+    post(w.Normal.|)
+}}
+", MOVEMENT));
+        has(&l, &["X", "Dot", "Flat"], "field of a loop variable");
+        // A generic def: the field has the type argument.
+        let l = complete("def Box<T> {
+    T Value
+}
+def Gem {
+    number Carats
+}
+Box<Gem> b = {}
+post(b.Value.|)
+");
+        has(&l, &["Carats"], "type argument member");
+        // Inside a lambda passed as an argument.
+        let l = complete(&format!("{}void Each(array<Types.Wall> walls, auto f) {{
+}}
+Each({{}}, func (Types.Wall w) -> void {{
+    post(w.|)
+}})
+", MOVEMENT));
+        has(&l, &["Normal", "Point"], "lambda argument parameter");
+        // A variable typed with a func alias completes like any local.
+        let l = complete("def Handler = func
+Handler h = null
+h|
+");
+        has(&l, &["h", "Handler"], "func alias in scope");
+    }
+
+    #[test]
+    fn completion_in_chains_and_scopes() {
+        let l = complete(&format!("{}Types.Context ctx = {{}}\nctx.Root.|\n", MOVEMENT));
+        has(&l, &["Position", "Look", "Velocity", "Right"], "ctx.Root.");
+        let l = complete(&format!("{}Types.Context ctx = {{}}\npost(ctx.Root.Right().|)\n", MOVEMENT));
+        has(&l, &["X", "Flat", "Magnitude"], "method result chain");
+        let l = complete(&format!("{}Types.Context ctx = {{}}\npost(ctx.Humanoid.MoveDirection.Flat().|)\n", MOVEMENT));
+        has(&l, &["Dot", "Z"], "long chain");
+        let l = complete(&format!("{}optional<Types.Vec3> m = null\nif (m != null) {{\n    post(m.|)\n}}\n", MOVEMENT));
+        has(&l, &["X", "Magnitude"], "optional narrowed");
+        let l = complete(&format!("{}auto f = func(Types.Context c) -> void {{\n    c.|\n}}\n", MOVEMENT));
+        has(&l, &["Humanoid", "Dashing", "Heartbeat"], "lambda parameter");
+        let l = complete(&format!("{}array<Types.Wall> walls = {{}}\nfor (Types.Wall w in walls) {{\n    post(w.|)\n}}\n", MOVEMENT));
+        has(&l, &["Normal", "Point"], "loop variable");
+        let l = complete(&format!("{}void F(Types.Context ctx) {{\n    Types.Vec3 v = ctx.Root.Look\n    post(v.|)\n}}\n", MOVEMENT));
+        has(&l, &["Dot", "X"], "local in function");
+    }
+}
+
+
+// ================================================================ auto-import
+
+/// 0-based line where a new `link` goes: after the last `link`, else after
+/// the `!as` directive, else at the top.
+fn link_line(text: &str) -> usize {
+    let lines: Vec<&str> = text.split('\n').collect();
+    if let Some(last) = lines.iter().rposition(|l| l.trim_start().starts_with("link ")) {
+        return last + 1;
+    }
+    match lines.iter().position(|l| !l.trim().is_empty()) {
+        Some(first) if lines[first].trim_start().starts_with("!as") => first + 1,
+        _ => 0,
+    }
+}
+
+fn link_edit(line: usize, link: &str) -> Json {
+    let at = Json::obj(vec![("line", Json::num(line as f64)), ("character", Json::num(0.0))]);
+    Json::Arr(vec![Json::obj(vec![
+        ("range", Json::obj(vec![("start", at.clone()), ("end", at)])),
+        ("newText", Json::str(format!("{}\n", link))),
+    ])])
+}
+
+/// `heroes` -> `Heroes`, `my-lib` -> `My_lib`: a valid alias for a file.
+fn alias_for(stem: &str) -> String {
+    let mut out: String = stem.chars().map(|c| if c.is_alphanumeric() || c == '_' { c } else { '_' }).collect();
+    if out.chars().next().map(|c| c.is_ascii_digit()).unwrap_or(true) {
+        out.insert(0, 'M');
+    }
+    let mut chars = out.chars();
+    match chars.next() {
+        Some(first) => first.to_uppercase().collect::<String>() + chars.as_str(),
+        None => out,
+    }
+}
+
+/// `.clp` files under `dir` (a few levels deep, skipping build and hidden
+/// folders), for the editor to offer as links.
+fn workspace_files(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
+    if depth > 3 || out.len() >= 200 {
+        return;
+    }
+    let Ok(entries) = std::fs::read_dir(dir) else { return };
+    let mut entries: Vec<PathBuf> = entries.filter_map(|e| e.ok().map(|e| e.path())).collect();
+    entries.sort();
+    for p in entries {
+        let name = p.file_name().and_then(|n| n.to_str()).unwrap_or("");
+        if p.is_dir() {
+            if !name.starts_with('.') && name != "target" && name != "node_modules" {
+                workspace_files(&p, depth + 1, out);
+            }
+        } else if name.ends_with(".clp") {
+            out.push(p);
+        }
+    }
+}
+
+/// Completion items that also add the `link` they need, like Luau's
+/// auto-require: standard modules (`Math`), files of the project
+/// (`Heroes`) and what those files export (`Hero` -> `Heroes.Hero`).
+fn auto_imports(path: &Path, text: &str, index: &analysis::FileIndex) -> Vec<Json> {
+    let mut items = Vec::new();
+    let line = link_line(text);
+    let taken = |alias: &str| index.links.iter().any(|l| l.alias == alias) || index.find(alias).is_some();
+
+    for link in crate::stdlib::MODULES.iter().copied() {
+        let Some((_, alias)) = crate::stdlib::module_alias(link) else { continue };
+        if index.links.iter().any(|l| l.native && l.target == Path::new(link)) || taken(alias) {
+            continue;
+        }
+        let statement = format!("link {} as {}", link, alias);
+        items.push(Json::obj(vec![
+            ("label", Json::str(alias)),
+            ("kind", Json::num(9.0)),
+            ("detail", Json::str(format!("{} (adds the link)", statement))),
+            ("sortText", Json::str(format!("~{}", alias))),
+            ("additionalTextEdits", link_edit(line, &statement)),
+        ]));
+    }
+
+    let Some(dir) = path.parent() else { return items };
+    let mut files = Vec::new();
+    workspace_files(dir, 0, &mut files);
+    let me = analysis::clean_path(path);
+    for (scanned, file) in files.iter().enumerate() {
+        let target = analysis::clean_path(file);
+        if target == me || index.links.iter().any(|l| analysis::clean_path(&l.target) == target) {
+            continue;
+        }
+        let Some(stem) = file.file_stem().and_then(|s| s.to_str()) else { continue };
+        let alias = alias_for(stem);
+        if taken(&alias) {
+            continue;
+        }
+        let relative = file.strip_prefix(dir).unwrap_or(file).to_string_lossy().replace('\\', "/");
+        let statement = format!("link \"./{}\" as {}", relative, alias);
+        items.push(Json::obj(vec![
+            ("label", Json::str(alias.clone())),
+            ("kind", Json::num(9.0)),
+            ("detail", Json::str(format!("{} (adds the link)", statement))),
+            ("sortText", Json::str(format!("~{}", alias))),
+            ("additionalTextEdits", link_edit(line, &statement)),
+        ]));
+        // What the file exports: offered by name, inserted as Alias.Name.
+        if scanned >= 60 {
+            continue;
+        }
+        let Ok(source) = std::fs::read_to_string(file) else { continue };
+        let Ok(tokens) = crate::lex::lex(&source, "<source>") else { continue };
+        let Ok(program) = crate::parse::parse(tokens, "<source>", stem) else { continue };
+        let exported = analysis::build_index(file, &program, &source);
+        for sym in exported.symbols.iter().filter(|s| s.exported) {
+            if !matches!(sym.kind, SymKind::Def | SymKind::Function | SymKind::Enum | SymKind::TypeAlias | SymKind::Interface) || index.find(&sym.name).is_some() {
+                continue;
+            }
+            items.push(Json::obj(vec![
+                ("label", Json::str(sym.name.clone())),
+                ("kind", Json::num(completion_kind(sym.kind))),
+                ("detail", Json::str(format!("{}.{}  ({})", alias, sym.name, statement))),
+                ("insertText", Json::str(format!("{}.{}", alias, sym.name))),
+                ("filterText", Json::str(sym.name.clone())),
+                ("sortText", Json::str(format!("~{}", sym.name))),
+                ("additionalTextEdits", link_edit(line, &statement)),
+            ]));
+        }
+    }
+    items
+}
+
+#[cfg(test)]
+mod auto_import_tests {
+    use super::*;
+
+    fn items_for(text: &str) -> Vec<Json> {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("tests").join("golden").join("lsp_probe.clp");
+        let tokens = crate::lex::lex(text, "<source>").unwrap();
+        let program = crate::parse::parse(tokens, "<source>", "lsp_probe").unwrap();
+        let index = analysis::build_index(&path, &program, text);
+        auto_imports(&path, text, &index)
+    }
+
+    fn find<'a>(items: &'a [Json], label: &str) -> Option<&'a Json> {
+        items.iter().find(|i| i.get("label").as_str() == Some(label))
+    }
+
+    fn edit_text(item: &Json) -> (usize, String) {
+        let edit = item.get("additionalTextEdits").at(0);
+        (edit.get("range").get("start").get("line").as_usize().unwrap(), edit.get("newText").as_str().unwrap().to_string())
+    }
+
+    #[test]
+    fn standard_modules_add_their_link() {
+        let items = items_for("post(1)\n");
+        let math = find(&items, "Math").expect("Math offered");
+        assert_eq!(edit_text(math), (0, "link @clpp.math as Math\n".to_string()));
+        // Already linked: not offered again.
+        let items = items_for("link @clpp.math as Math\npost(Math.pi)\n");
+        assert!(find(&items, "Math").is_none());
+        let text = find(&items, "Text").expect("Text offered");
+        assert_eq!(edit_text(text), (1, "link @clpp.text as Text\n".to_string()));
+    }
+
+    #[test]
+    fn link_goes_after_the_directive_and_existing_links() {
+        assert_eq!(link_line("!as Game\n\npost(1)\n"), 1);
+        assert_eq!(link_line("<< note\nlink \"./a.clp\" as A\nlink @clpp.math as Math\n\npost(1)\n"), 3);
+        assert_eq!(link_line("post(1)\n"), 0);
+    }
+
+    #[test]
+    fn project_files_and_their_exports() {
+        let items = items_for("post(1)\n");
+        let heroes = find(&items, "Heroes").expect("heroes.clp offered");
+        assert_eq!(edit_text(heroes).1, "link \"./lib/heroes.clp\" as Heroes\n");
+        let hero = find(&items, "Hero").expect("exported def offered");
+        assert_eq!(hero.get("insertText").as_str(), Some("Heroes.Hero"));
+        assert_eq!(edit_text(hero).1, "link \"./lib/heroes.clp\" as Heroes\n");
+        // A file that is already linked is not offered again.
+        let items = items_for("link \"./lib/heroes.clp\" as Heroes\npost(1)\n");
+        assert!(find(&items, "Heroes").is_none());
+        assert!(find(&items, "Hero").is_none());
+    }
+
+    #[test]
+    fn aliases_are_valid_names() {
+        assert_eq!(alias_for("heroes"), "Heroes");
+        assert_eq!(alias_for("my-lib"), "My_lib");
+        assert_eq!(alias_for("2d"), "M2d");
+    }
+}
+
+/// Tutorial page of a standard module, from the repository's docs when the
+/// file sits inside it, else the published site.
+fn module_page(link: &str, from: &Path) -> Option<String> {
+    let page = match link {
+        "@clpp.math" => "math.html",
+        "@clpp.text" => "text.html",
+        "@clpp.table" => "table_functions.html",
+        "@clpp.fs" => "files.html",
+        "@clpp.time" => "time.html",
+        "@clpp.json" => "json.html",
+        other => match crate::stdlib::module_alias(other) {
+            // The API reference page of the newer modules.
+            Some((_, alias)) => return Some(module_page_api(alias, from)),
+            None => return None,
+        },
+    };
+    let mut dir = from.parent();
+    while let Some(d) = dir {
+        let local = d.join("docs").join("learn").join(page);
+        if local.exists() {
+            return Some(path_to_uri(&local));
+        }
+        dir = d.parent();
+    }
+    Some(format!("https://kartzrbx.github.io/Clpp-selfhost/learn/{}", page))
+}
+
+/// (line, column, length, target) for every working `link` in the text.
+fn link_targets(path: &Path, text: &str) -> Vec<(usize, usize, usize, String)> {
+    let mut out = Vec::new();
+    let dir = path.parent().unwrap_or(Path::new(""));
+    for (i, raw) in text.split('\n').enumerate() {
+        let line = raw.trim_end_matches('\r');
+        let trimmed = line.trim_start();
+        let Some(rest) = trimmed.strip_prefix("link ") else { continue };
+        let indent = line.len() - trimmed.len();
+        let start = indent + 5 + (rest.len() - rest.trim_start().len());
+        let rest = rest.trim_start();
+        let (written, target) = if let Some(quoted) = rest.strip_prefix('"') {
+            let Some(end) = quoted.find('"') else { continue };
+            let relative = &quoted[..end];
+            let file = analysis::clean_path(&dir.join(relative));
+            if !file.is_file() {
+                continue;
+            }
+            (format!("\"{}\"", relative), path_to_uri(&file))
+        } else {
+            let name: String = rest.chars().take_while(|c| !c.is_whitespace() && *c != ';').collect();
+            match module_page(&name, path) {
+                Some(page) => (name, page),
+                None => continue,
+            }
+        };
+        let col = line[..start].chars().count() + 1;
+        out.push((i + 1, col, written.chars().count(), target));
+    }
+    out
+}
+
+#[cfg(test)]
+mod link_tests {
+    use super::*;
+
+    #[test]
+    fn only_working_links_are_underlined() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("tests").join("golden").join("lsp_probe.clp");
+        let text = "link @clpp.text as Text\nlink @clpp.nope as Nope\nlink \"./lib/heroes.clp\" as Heroes\nlink \"./missing.clp\" as Missing\n  link @clpp.math\n";
+        let links = link_targets(&path, text);
+        assert_eq!(links.len(), 3, "{:?}", links);
+        assert_eq!((links[0].0, links[0].1, links[0].2), (1, 6, 10));
+        assert!(links[0].3.ends_with("docs/learn/text.html"), "{}", links[0].3);
+        assert_eq!((links[1].0, links[1].1, links[1].2), (3, 6, 18));
+        assert!(links[1].3.ends_with("tests/golden/lib/heroes.clp"), "{}", links[1].3);
+        assert_eq!((links[2].0, links[2].1), (5, 8));
+    }
+}
+
+fn module_page_api(alias: &str, from: &Path) -> String {
+    let page = format!("api_{}.html", alias.to_lowercase());
+    let mut dir = from.parent();
+    while let Some(d) = dir {
+        let local = d.join("docs").join("learn").join(&page);
+        if local.exists() {
+            return path_to_uri(&local);
+        }
+        dir = d.parent();
+    }
+    format!("https://kartzrbx.github.io/Clpp-selfhost/learn/{}", page)
 }

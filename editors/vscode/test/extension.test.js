@@ -172,8 +172,8 @@ const lineOf = (needle) => featuresText.split('\n').findIndex((l) => l.includes(
   const parserSym = symbols.find((s) => s.name === 'Parser');
   check(parserSym && parserSym.children.length > 50, `outline: ${symbols.map((s) => s.name).join(', ')}`);
 
-  const completions = await registered.completion.provideCompletionItems(doc, posOf('@this.Tokens[@this.Current].Kind', 6));
-  check(completions.some((c) => c.label === 'Tokens'), `completion after @this. (${completions.length} items)`);
+  const completions = await registered.completion.provideCompletionItems(doc, posOf('@Tokens[@Current].Kind', 1));
+  check(completions.some((c) => c.label === 'Tokens'), `completion after @ (${completions.length} items)`);
 
   // parser.clp ends many statements with ';', which Format Document removes.
   const edits = await registered.format.provideDocumentFormattingEdits(doc, { tabSize: 4, insertSpaces: true });
