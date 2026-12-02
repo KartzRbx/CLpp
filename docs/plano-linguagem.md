@@ -97,6 +97,12 @@ Se o `clpp-boot.exe` estiver travado pelo VS Code, renomear antes de compilar.
 - Benchmarks novos (`operators`, `iterators`) rodando o `python benchmarks/run.py`, com o `results.json` atualizado.
 - QA: um programa realista por etapa em `tests/golden/`. ROADMAP e site no ar.
 
+## Documentação pendente (pedido do usuário, 02/12)
+- Explicar os cabeçalhos de arquivo: `!as Nome` (hoje só uma frase na aula Syntax) e `!style` (convenções de nomes do verificador em CL++, sem documentação nenhuma), com exemplos que rodam.
+- Varrer a linguagem atrás de tudo que existe e não está no site: diretivas, palavras-chave, comandos do `clpp-boot` (`selfcheck`, `debug`, `bootstrap`, `fmt`...), opções e mensagens. Cada item vira aula ou entrada da referência. Fazer junto com a etapa 14.
+- Reescrever `README.md` e `DEVELOPMENT.md` em português, com a sintaxe certa e exemplos que rodam (o conteúdo atual veio de outra ferramenta e tem `let`, `fn`, `x: number`...).
+- Versão do site em português (o usuário acha o inglês difícil); decidir antes de começar.
+
 ## Pendências que dependem do usuário
 - `README.md` e `DEVELOPMENT.md` têm conteúdo errado de outra ferramenta. Restaurar exige o ok do usuário.
 - `bootstrap/.cargo/config.toml` traz o linker local e **não deve ser commitado**.
