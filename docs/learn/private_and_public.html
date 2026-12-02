@@ -117,6 +117,8 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="defs.html">CL++ Defs</a>
 <a href="methods.html">CL++ Methods</a>
 <a class="on" href="private_and_public.html">CL++ Private and Public</a>
+<a href="operators_on_defs.html">CL++ Operators on Defs</a>
+<a href="value_defs.html">CL++ Value Defs</a>
 <a href="inheritance.html">CL++ Inheritance</a>
 <a href="abstract_and_final_defs.html">CL++ Abstract and Final</a>
 <a href="enums.html">CL++ Enums</a>
@@ -178,7 +180,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Private and Public</h1><div class="pager"><a href="methods.html">&#10094; Previous</a><span></span><a href="inheritance.html">Next &#10095;</a></div><hr>
+<main><h1>Private and Public</h1><div class="pager"><a href="methods.html">&#10094; Previous</a><span></span><a href="operators_on_defs.html">Next &#10095;</a></div><hr>
 <p>Members of a def are public unless marked. <code>!private</code> hides them from code outside the def: only methods of the def, and of defs that inherit from it, can read, change or call them. The checker reports any other use before the program runs, and the editor does not offer private members outside the def.</p>
 <h2>Two ways to write it</h2>
 <ul><li><strong>A section:</strong> <code>!private</code> alone on a line makes every member below it private, until <code>!public</code>.</li><li><strong>One member:</strong> <code>!private number Pin = 0</code> on one line marks only that member.</li></ul>
@@ -219,7 +221,7 @@ help: only methods of Account (and of defs that inherit from it) can use it; mar
 <h2>Creating objects</h2>
 <p>A private field cannot be set in <code>Type { ... }</code> from outside: it starts with its default and changes only through the def&#x27;s methods. That is what keeps rules like &quot;the balance never goes below zero&quot; true.</p>
 <ul><li><strong>When to use:</strong> state with rules (balances, health, inventories), helpers that are not part of what the def offers.</li><li><strong>When not to:</strong> plain data holders (a point, a setting) where every field is meant to be read and written.</li><li>Inheriting defs see private members, like <code>protected</code> in C# and Java; there is no stricter level.</li></ul>
-<hr><div class="pager"><a href="methods.html">&#10094; Previous</a><span></span><a href="inheritance.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="methods.html">&#10094; Previous</a><span></span><a href="operators_on_defs.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}}

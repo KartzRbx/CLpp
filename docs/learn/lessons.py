@@ -1011,8 +1011,36 @@ post(Fs.read("notes.txt"))'''),
             ["`clpp-boot build game.clp`", "type check and compile to `game.clpb`"],
             ["`clpp-vm game.clpb`", "run the bytecode"],
             ["`clpp-boot fmt game.clp`", "format the file"],
+            ["`clpp-boot test tests`", "run the tests (see Writing Tests)"],
+            ["`clpp-boot repl`", "type code and see each result right away"],
         ]),
         ("p", "The compiler is written in CL++. `clpp-boot bootstrap` compiles the compiler with itself and checks that the result is identical."),
+        ("h2", "The REPL"),
+        ("p", "`clpp-boot repl` (or the command CL++: Open REPL in VS Code) reads code line by line. An expression shows its value; variables, functions, defs and links stay for the whole session; a line that opens `{` or `(` continues until it is closed. Each entry is type checked with everything typed before it, and an entry with an error does not run."),
+        ("syntax", '''clp> 1 + 2 * 3
+7
+clp> number hp = 40
+clp> number Heal(number amount) {
+...      return hp + amount
+...  }
+clp> Heal(15)
+55
+clp> "hp: " .: hp
+"hp: 40"
+clp> string name = 5
+error: 'name': expected string, got number
+clp> :vars
+Heal (function Heal)
+hp (number)
+clp> :quit'''),
+        ("table", [
+            ["Command", "What it does"],
+            ["`:vars`", "the names declared so far"],
+            ["`:reset`", "forget everything"],
+            ["`:help`", "the list of commands"],
+            ["`:quit`", "leave (also Ctrl+Z on Windows, Ctrl+D elsewhere)"],
+        ]),
+        ("p", "Writing a function or variable again replaces it, so you can fix a definition and try again. A runtime error is shown and the session goes on."),
     ]},
     {"title": "Editor", "menu": "CL++ Editor", "blocks": [
         ("p", "The VS Code extension gives you:"),

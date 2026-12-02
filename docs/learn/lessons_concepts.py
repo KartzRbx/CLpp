@@ -365,8 +365,14 @@ EDITOR_MORE = {"title": "Editor Productivity", "menu": "CL++ Editor Productivity
         ["Hover", "the type, signature and doc comment of what is under the cursor"],
         ["Go to definition", "F12 on a name, also across linked files"],
         ["Format Document", "Shift+Alt+F lays out the file the standard way"],
+        ["Find all references", "Shift+F12 on a name: every use of that declaration, in this file and in the project's files (a local or a parameter only in its function)"],
+        ["Rename symbol", "F2 on a name: renames the declaration and every use, across files; keywords and invalid names are refused, and built-ins and standard modules cannot be renamed"],
+        ["Signature help", "type `(` or `,` in a call: the signature appears with the current parameter in bold (functions, methods, `Math.sqrt`, built-ins, `Shape::Circle(...)`)"],
+        ["Quick fixes", "Ctrl+. on an error: \"Change to 'health'\" from a did-you-mean, \"Add 'link @clpp.math as Math'\" for a standard module, `nil` to `null`, `True` to `true`"],
+        ["Inlay hints", "`auto total = Clamp(1, 2, 3)` shows `: number` after the name, and `for (auto x in ...)` the item type"],
     ]),
     ("p", "Completion offers every type too: typing `f` lists `f16`, `f32`, `f64`, `float` and `func`; `u` lists the unsigned types."),
+    ("p", "Names bound by a `match` case (`Shape::Circle(radius) =>`) are offered inside that case only."),
 ]}
 
 
@@ -419,15 +425,527 @@ post(ada.Balance)'''),
     ]),
 ]}
 
+
+OPERATORS = {"title": "Operators on Defs", "menu": "CL++ Operators on Defs", "blocks": [
+    ("p", "A def can give meaning to `+ - * / % == <` and to the unary `-` by declaring a method named `operator` followed by the symbol. Then `a + b` calls `a`'s `operator +` with `b`."),
+    ("example", '''def Vec2 {
+    float X
+    float Y
+
+    Vec2 operator +(Vec2 other) {
+        return Vec2 { X = @X + other.X, Y = @Y + other.Y }
+    }
+
+    Vec2 operator *(float k) {
+        return Vec2 { X = @X * k, Y = @Y * k }
+    }
+
+    Vec2 operator -() {
+        return Vec2 { X = -@X, Y = -@Y }
+    }
+
+    bool operator ==(Vec2 other) {
+        return @X == other.X and @Y == other.Y
+    }
+
+    string Show() {
+        return `(${@X}, ${@Y})`
+    }
+}
+
+Vec2 position = { X = 1.0, Y = 2.0 }
+Vec2 velocity = { X = 0.5, Y = -1.0 }
+position += velocity * 2.0
+post(position.Show())
+post((-position).Show())
+post(position == Vec2 { X = 2.0, Y = 0.0 })'''),
+    ("h2", "The derived operators"),
+    ("p", "Declare `==` and `<`; the others follow: `a != b` is `not (a == b)`, `a > b` is `b < a`, `a <= b` is `not (b < a)` and `a >= b` is `not (a < b)`. `+=` and the other compound assignments use the same methods."),
+    ("example", '''def Version {
+    number Major
+    number Minor
+
+    bool operator <(Version other) {
+        return @Major < other.Major or (@Major == other.Major and @Minor < other.Minor)
+    }
+}
+
+Version installed = { Major = 1, Minor = 4 }
+Version latest = { Major = 1, Minor = 10 }
+post(installed < latest)
+post(latest >= installed)
+post(installed > latest)'''),
+    ("error", '''def Point {
+    float X
+}
+Point a = { X = 1.0 }
+Point b = { X = 2.0 }
+post(a + b)'''),
+    ("list", [
+        "**When to use:** values with real arithmetic: vectors, money, versions, fractions, colors.",
+        "**When not to:** when the operation is not obvious from the symbol: a method with a name (`Merge`, `Apply`) reads better.",
+        "`==` on a def without `operator ==` compares identity (the same object); comparing with `null` never calls the method.",
+        "Children inherit their base's operators.",
+    ]),
+]}
+
+
+VALUE_DEFS = {"title": "Value Defs", "menu": "CL++ Value Defs", "blocks": [
+    ("p", "`value def` declares a type whose objects never change after they are created, and whose `==` compares the fields. A value behaves like a number: passing it around never lets someone else change your copy. Vectors, colors, money and dates are values."),
+    ("example", '''value def Vec2 {
+    float X
+    float Y
+
+    Vec2 operator +(Vec2 other) {
+        return Vec2 { X = @X + other.X, Y = @Y + other.Y }
+    }
+
+    Vec2 WithX(float x) {
+        return Vec2 { X = x, Y = @Y }
+    }
+}
+
+Vec2 a = { X = 1.0, Y = 2.0 }
+Vec2 b = { X = 1.0, Y = 2.0 }
+post(a == b)
+Vec2 start = a
+a += Vec2 { X = 10.0, Y = 0.0 }
+post(start.X .: " " .: a.X)
+post(a.WithX(0.0).X)'''),
+    ("error", '''value def Vec2 {
+    float X
+    float Y
+}
+Vec2 a = { X = 1.0, Y = 2.0 }
+a.X = 5.0'''),
+    ("table", [
+        ["", "`def`", "`value def`"],
+        ["fields change", "yes", "no: create a new value (a method like `WithX` helps)"],
+        ["`a == b`", "the same object", "the same fields"],
+        ["`b = a` then changing", "both names see the change", "nothing to change: `a = a + d` makes a new value"],
+        ["use for", "things with identity: a player, an account", "plain values: a position, a color, an amount"],
+    ]),
+    ("list", [
+        "**Performance:** today a value is still allocated like any object; storing values inline without allocation is planned for the VM (see the roadmap).",
+        "Value defs pair well with `operator` methods (see Operators on Defs).",
+    ]),
+]}
+
 # (insert after this lesson, lessons)
+VECTORS = {"title": "Vectors", "menu": "CL++ Vectors", "blocks": [
+    ("p", "`link @clpp.vec` gives `Vec2`, `Vec3` and `Vec4`: positions, directions, speeds and colors. They are value defs with operators, so `a + b` adds two vectors and `a == b` compares their fields. The module is written in CL++ itself (`std/vec.clp`): open it to see how it works."),
+    ("example", '''link @clpp.vec
+
+Vec.Vec2 position = Vec.V2(3.0, 4.0)
+Vec.Vec2 speed = Vec.Vec2 { X = 1.0, Y = -0.5 }
+
+post((position + speed).Show())
+post((speed * 2.0).Show())
+post((-position).Show())
+post(position.Length())
+post(position.Normalize().Show())
+post(position == Vec.V2(3.0, 4.0))'''),
+    ("p", "Without `as`, the link is named `Vec`. `Vec.V2(x, y)`, `Vec.V3(x, y, z)` and `Vec.V4(x, y, z, w)` are short ways to create one; `Vec.Vec2 { X = 1.0, Y = 2.0 }` also works."),
+    ("h2", "Moving things"),
+    ("p", "A vector never changes. `p += speed` stores a new vector in `p`, and any other variable holding the old one keeps it. That makes them safe to pass around and to keep as fields."),
+    ("example", '''link @clpp.vec
+
+def Ship {
+    string Name
+    Vec.Vec2 At
+    Vec.Vec2 Speed
+}
+
+Ship ship = Ship { Name = "Kestrel", At = Vec.V2(0.0, 0.0), Speed = Vec.V2(2.0, 1.0) }
+Vec.Vec2 start = ship.At
+for (number step in 0 .. 3) {
+    ship.At += ship.Speed
+}
+post(`${ship.Name} moved from ${start.Show()} to ${ship.At.Show()}`)
+post(ship.At.Distance(start))
+
+<< Halfway between two points.
+post(Vec.V2(0.0, 0.0).Lerp(Vec.V2(10.0, 4.0), 0.5).Show())'''),
+    ("h2", "3D"),
+    ("example", '''link @clpp.vec as V
+
+V.Vec3 right = V.V3(1.0, 0.0, 0.0)
+V.Vec3 up = V.V3(0.0, 1.0, 0.0)
+post(right.Cross(up).Show())
+post(right.Dot(up))
+post((right * 3.0 - up).Show())'''),
+    ("h2", "Reference"),
+    ("table", [
+        ["Member", "Vec2", "Vec3", "Vec4", "What it does"],
+        ["`a + b`, `a - b`", "yes", "yes", "yes", "adds or subtracts field by field"],
+        ["`a * k`, `a / k`", "yes", "yes", "`*` only", "scales by a float"],
+        ["`-a`", "yes", "yes", "no", "the opposite direction"],
+        ["`a == b`, `a != b`", "yes", "yes", "yes", "same fields (value def)"],
+        ["`Dot(b)`", "yes", "yes", "yes", "dot product: `1` same direction, `0` perpendicular (for unit vectors)"],
+        ["`Cross(b)`", "float", "Vec3", "no", "2D: the z of the 3D cross product (positive when `b` is to the left); 3D: the perpendicular vector"],
+        ["`Length()`", "yes", "yes", "yes", "the size"],
+        ["`Distance(b)`", "yes", "yes", "no", "the length of `b - a`"],
+        ["`Normalize()`", "yes", "yes", "no", "same direction, length 1 (a zero vector stays zero)"],
+        ["`Lerp(b, t)`", "yes", "yes", "no", "the point a fraction `t` of the way to `b`"],
+        ["`Angle()`", "yes", "no", "no", "the angle in radians from the +X axis"],
+        ["`Rotate(r)`", "yes", "no", "no", "turned by `r` radians"],
+        ["`Show()`", "yes", "yes", "yes", "text such as `(3.0, 4.0)`"],
+    ]),
+    ("error", '''link @clpp.vec
+Vec.Vec2 p = Vec.V2(1.0, 2.0)
+p.X = 5.0'''),
+    ("list", [
+        "**Fields are fixed:** to change one coordinate, create a new vector: `Vec.V2(5.0, p.Y)`.",
+        "**Where the file lives:** `clpp-boot` finds `std/` next to itself (or the folder in the `CLPP_STD` environment variable). The checker, the editor and the compiler all read it, so completion and hover show the vector methods.",
+        "The editor adds the link for you: type `Vec` and press Enter.",
+    ]),
+]}
+
+DEFER = {"title": "Defer", "menu": "CL++ Defer", "blocks": [
+    ("p", "`defer` schedules code to run when the current block ends, however it ends: at the closing `}`, on `return`, `break` or `continue`, or because of an error. Write the cleanup right next to the setup, and it can never be forgotten on an early return."),
+    ("example", '''void Save(string name) {
+    post("open " .: name)
+    defer post("close " .: name)
+    post("write " .: name)
+}
+Save("game.sav")'''),
+    ("p", "`defer` takes one statement or a block `{ ... }`. Several defers run in reverse order, the last one first, like closing nested doors."),
+    ("example", '''void Steps() {
+    defer post("third")
+    defer {
+        post("second")
+    }
+    post("first")
+}
+Steps()'''),
+    ("h2", "Early returns and errors"),
+    ("p", "The value of a `return` is taken first, then the defers run, so a defer cannot change what is returned. When the block fails, the defers run and then the error goes on to the nearest `catch`."),
+    ("example", '''number Load(number slot) {
+    defer post("unlock slot " .: slot)
+    if (slot < 0) {
+        return -1
+    }
+    if (slot > 9) {
+        report("no slot " .: slot)
+    }
+    return slot * 10
+}
+
+post(Load(-3))
+post(Load(2))
+try {
+    Load(12)
+} catch (e) {
+    post("caught: " .: e)
+}'''),
+    ("h2", "Blocks and loops"),
+    ("p", "A defer belongs to the block where it is written, not only to functions. In a loop, each iteration is a block, so the defer runs at the end of every iteration, also on `continue` and `break`."),
+    ("example", '''for (number i in 0 .. 4) {
+    defer post("end of " .: i)
+    if (i == 1) {
+        continue
+    }
+    if (i == 2) {
+        break
+    }
+    post("work " .: i)
+}'''),
+    ("p", "A defer sees the variables declared before it, with their values when it runs. Here the object field changes back when `Use` ends:"),
+    ("example", '''def Door {
+    bool Open
+    void Use() {
+        @Open = true
+        defer @Open = false
+        post("inside, open: " .: @Open)
+    }
+}
+Door d = Door { Open = false }
+d.Use()
+post("after, open: " .: d.Open)'''),
+    ("h2", "Rules"),
+    ("error", '''number Leave() {
+    defer {
+        return 1
+    }
+    return 2
+}'''),
+    ("list", [
+        "**A defer cannot jump out:** `return` inside a defer, and `break`/`continue` of a loop outside it, are errors. A loop inside the defer can use them normally.",
+        "**Not at the top of a file:** a defer needs a block to end; write it inside a function or a `{ }` block.",
+        "**An error inside a defer** replaces how the block was ending (like Java's `finally`): it becomes the error the caller sees.",
+        "**Compared with other languages:** like Swift's `defer` (per block), where Go's runs at the end of the function. In CL++ a defer in the function body is the Go case.",
+        "**Cost:** each defer opens one error handler; the code is compiled inline at each way out of the block, with no extra call.",
+    ]),
+]}
+
+ITERATORS = {"title": "Iterators", "menu": "CL++ Iterators", "blocks": [
+    ("p", "A `for (T x in value)` loop also works over your own defs. Give the def a method `array<T> Items()` that returns the values to loop over: the loop calls it once, when it starts, and goes through what it returned."),
+    ("example", '''def Inventory {
+    array<string> Names
+
+    array<string> Items() {
+        return @Names
+    }
+}
+
+Inventory bag = Inventory { Names = { "sword", "shield", "lantern" } }
+for (string item in bag) {
+    post("item: " .: item)
+}'''),
+    ("p", "The def decides what a loop sees. `Items()` can filter, sort or compute the values, and the code that loops does not need to know how they are stored:"),
+    ("example", '''def Countdown {
+    number From
+
+    array<number> Items() {
+        array<number> out = {}
+        number n = @From
+        while (n > 0) {
+            push(out, n)
+            n -= 1
+        }
+        return out
+    }
+}
+
+for (number n in Countdown { From = 3 }) {
+    post(n)
+}
+post("go!")'''),
+    ("h2", "Inside the def, generics and inheritance"),
+    ("p", "A method can loop over `@this`. A generic def returns `array<T>`, so the loop variable gets the right type, and a child def inherits `Items()` like any method."),
+    ("example", '''def Bag<T> {
+    array<T> Values
+
+    array<T> Items() {
+        return @Values
+    }
+
+    number Count() {
+        number n = 0
+        for (T value in @this) {
+            n += 1
+        }
+        return n
+    }
+}
+
+Bag<number> scores = Bag<number> { Values = { 7, 9, 4 } }
+number best = 0
+for (number s in scores) {
+    if (s > best) {
+        best = s
+    }
+}
+post(best .: " of " .: scores.Count())'''),
+    ("error", '''def Point {
+    number X
+}
+for (number p in Point { X = 1 }) {
+    post(p)
+}'''),
+    ("list", [
+        "**The checker** reads the type from `Items()`: `for (string x in inventory)` is checked like a loop over `array<string>`. A def without `Items()`, or one whose `Items()` does not return an array, is an error.",
+        "**`break`, `continue` and `defer`** work as in any loop. Nested loops over the same value call `Items()` once each.",
+        "**Cost:** one method call when the loop starts; the loop itself is the normal array loop.",
+    ]),
+]}
+
+ENUM_DATA = {"title": "Enums with Data", "menu": "CL++ Enums with Data", "blocks": [
+    ("p", "An enum variant can carry fields, written like parameters: `Circle(float r)`. Each value says which variant it is and holds that variant's own fields. Other languages call this a tagged union (Rust enums, Swift enums with associated values)."),
+    ("example", '''enum class Shape {
+    Circle(float r),
+    Rect(float w, float h),
+    Point
+}
+
+Shape a = Shape::Circle(2.0)
+Shape b = Shape::Rect(3.0, 4.0)
+post(a)
+post(b)
+post(a == Shape::Circle(2.0))'''),
+    ("p", "`match` takes a value apart. `Shape::Circle(r) =>` runs when the value is a Circle, and `r` holds its field, with the field's type. Write `_` for a field you do not need. A variant alone, `Shape::Circle =>`, matches any Circle."),
+    ("example", '''enum class Shape {
+    Circle(float r),
+    Rect(float w, float h),
+    Point
+}
+
+float Area(Shape s) {
+    match (s) {
+        Shape::Circle(r) => return 3.14 * r * r
+        Shape::Rect(w, h) => return w * h
+        Shape::Point => return 0.0
+    }
+    return 0.0
+}
+
+array<Shape> shapes = { Shape::Circle(1.0), Shape::Rect(2.0, 5.0), Shape::Point }
+for (Shape s in shapes) {
+    post(`${s}: ${Area(s)}`)
+}
+
+match (shapes[1]) {
+    Shape::Rect(_, h) => post("height " .: h)
+    _ => post("not a rect")
+}'''),
+    ("h2", "Results and events"),
+    ("p", "Enums with data describe \"one of these, with its details\": the result of an operation, a message, a game event. The checker makes sure every case is handled."),
+    ("example", '''enum class Result {
+    Ok(number value),
+    Failed(string reason)
+}
+
+Result Divide(number a, number b) {
+    if (b == 0) {
+        return Result::Failed("division by zero")
+    }
+    return Result::Ok(a / b)
+}
+
+for (number b in { 5, 0 }) {
+    match (Divide(20, b)) {
+        Result::Ok(value) => post("ok: " .: value)
+        Result::Failed(reason) => post("error: " .: reason)
+    }
+}'''),
+    ("error", '''enum class Shape {
+    Circle(float r),
+    Point
+}
+Shape s = Shape::Circle("big")'''),
+    ("list", [
+        "**Creating:** `Shape::Circle(2.0)` needs one value per field, of the field's type. A variant without fields is written without `( )`.",
+        "**Equality:** `==` compares the variant and every field.",
+        "**Exhaustive:** a `match` without `_` must cover every variant (`match does not cover Shape::Point`).",
+        "**Names belong to their case:** `r` in `Shape::Circle(r) =>` exists only in that case. A case that names fields has one pattern (no `A(x), B =>`).",
+        "**Fields are read by `match`:** there is no `s.r`; this keeps every use of a field inside a check of the variant.",
+        "Enums can be exported and used from other files: `Results.Outcome::Ok(value) =>` (see Exporting Types).",
+    ]),
+]}
+
+COLLECTIONS = {"title": "Collections", "menu": "CL++ Collections", "blocks": [
+    ("p", "`link @clpp.collections` adds four generic containers: `Set`, `Queue`, `Stack` and `SortedMap`. Create one with `{}` and the element types in `< >`. Each has `Items()`, so a `for` loop goes through it. The module is written in CL++ (`std/collections.clp`)."),
+    ("h2", "Set"),
+    ("p", "Values without repeats, in the order they were first added. `Add` tells whether the value was new."),
+    ("example", '''link @clpp.collections
+
+Collections.Set<string> seen = {}
+for (string word in { "red", "blue", "red", "green", "blue" }) {
+    if (not seen.Add(word)) {
+        post("repeated: " .: word)
+    }
+}
+post(seen.Count() .: " different words")
+for (string word in seen) {
+    post(word)
+}
+
+Collections.Set<string> warm = {}
+warm.Add("red")
+warm.Add("orange")
+post(seen.Intersect(warm).Items())
+post(seen.Difference(warm).Items())'''),
+    ("h2", "Queue and Stack"),
+    ("p", "A `Queue` gives values back in the order they came (first in, first out): turns, messages, a breadth-first search. A `Stack` gives the newest first (last in, first out): undo, nested brackets, a depth-first search. `Pop` on an empty one is an error; check `IsEmpty()` first."),
+    ("example", '''link @clpp.collections
+
+Collections.Queue<string> turns = {}
+turns.Push("Ana")
+turns.Push("Bia")
+turns.Push("Caio")
+while (not turns.IsEmpty()) {
+    post("turn of " .: turns.Pop())
+}
+
+Collections.Stack<string> undo = {}
+undo.Push("typed hello")
+undo.Push("made it bold")
+post("undo: " .: undo.Pop())
+post("next undo: " .: undo.Peek())'''),
+    ("h2", "SortedMap"),
+    ("p", "A dictionary whose keys stay sorted (numbers or strings). Looping over it gives the keys, smallest first."),
+    ("example", '''link @clpp.collections
+
+Collections.SortedMap<number, string> scores = {}
+scores.Set(320, "Bia")
+scores.Set(150, "Ana")
+scores.Set(990, "Caio")
+for (number points in scores) {
+    post(points .: " " .: scores.Get(points))
+}
+post("best: " .: scores.Get(scores.Last()))
+post(scores.GetOr(1, "nobody"))'''),
+    ("h2", "Reference"),
+    ("table", [
+        ["Type", "Members"],
+        ["`Set<T>`", "`Add(v)` -> bool, `Has(v)`, `Remove(v)` -> bool, `Count()`, `IsEmpty()`, `Clear()`, `Items()`, `Union(s)`, `Intersect(s)`, `Difference(s)`"],
+        ["`Queue<T>`", "`Push(v)`, `Pop()` (front), `Peek()`, `Count()`, `IsEmpty()`, `Clear()`, `Items()` (front to back)"],
+        ["`Stack<T>`", "`Push(v)`, `Pop()` (top), `Peek()`, `Count()`, `IsEmpty()`, `Clear()`, `Items()` (top to bottom)"],
+        ["`SortedMap<K, V>`", "`Set(k, v)`, `Get(k)`, `GetOr(k, fallback)`, `Has(k)`, `Remove(k)` -> bool, `Count()`, `IsEmpty()`, `First()`, `Last()`, `Keys()`, `ValuesInOrder()`, `Items()` (keys)"],
+    ]),
+    ("table", [
+        ["Operation", "Cost"],
+        ["`Set.Add`, `Has`, `Remove`", "a dictionary lookup"],
+        ["`Queue.Push`, `Pop`; `Stack.Push`, `Pop`", "constant (the queue drops its used part now and then)"],
+        ["`SortedMap.Get`, `Has`", "a dictionary lookup"],
+        ["`SortedMap.Set` of a new key, `Remove`", "a binary search plus moving the keys after it"],
+    ]),
+    ("list", [
+        "**Element types are checked:** `Collections.Set<number>` refuses `Add(\"seven\")`, and a loop variable must match the element type.",
+        "**As a field,** create it: `Level { Enemies = {} }`. A field whose type is a def starts as `null`.",
+        "Arrays and dictionaries are still the right choice for most lists and lookups (see Collection Rules); use these when the order of taking values out is the point.",
+    ]),
+]}
+
+DEBUGGING = {"title": "Debugging", "menu": "CL++ Debugging", "blocks": [
+    ("p", "VS Code can run a CL++ program step by step: stop on a line, look at the variables, then go on one statement at a time. Behind it is `clpp-boot debug`, a debug adapter (the Debug Adapter Protocol) over the interpreter, so other editors that speak DAP can use it too."),
+    ("h2", "Start"),
+    ("list", [
+        "Open a `.clp` file and click in the margin left of a line number to set a breakpoint (a red dot).",
+        "Press **F5**. Without a `launch.json`, the open file is debugged. The program runs until it reaches a breakpoint.",
+        "The checker runs first: a program with errors does not start, and the errors appear in the Debug Console.",
+    ]),
+    ("table", [
+        ["Key", "What it does"],
+        ["F5", "continue to the next breakpoint (or the end)"],
+        ["F10", "step over: the next statement here, running calls without stopping in them"],
+        ["F11", "step into: stop at the first statement of the function being called"],
+        ["Shift+F11", "step out: finish this function and stop in the caller"],
+        ["Shift+F5", "stop the program"],
+    ]),
+    ("h2", "What you see"),
+    ("list", [
+        "**Variables:** *Locals* (parameters, local variables and `@this` inside a method) and *Globals*. Arrays, dictionaries, objects and enum values open to show their contents.",
+        "**Call stack:** the functions running, innermost first, down to the file's top level.",
+        "**Hover and Watch:** a name or a path such as `hero.Bag.Gold` or `items[0]` shows its value while paused.",
+        "**Debug Console:** what the program prints with `post` and `warn`, and its error if it stops with one.",
+    ]),
+    ("h2", "launch.json"),
+    ("p", "To pick the file, pass arguments or stop on the first line, add a configuration (Run > Add Configuration > CL++)."),
+    ("syntax", '''{
+    "type": "clpp",
+    "request": "launch",
+    "name": "Debug the game",
+    "program": "${workspaceFolder}/game.clp",
+    "args": ["--level", "3"],
+    "stopOnEntry": false
+}'''),
+    ("list", [
+        "The debugger runs the program in the interpreter (`clpp-boot`), the same one that runs `clpp-boot file.clp`.",
+        "Variables of the paused function are shown; for the functions further down the stack, only their name and line.",
+        "Several statements on one line pause once.",
+    ]),
+]}
+
 CONCEPT_INSERTS = [
-    ("Methods", [VISIBILITY]),
+    ("Methods", [VISIBILITY, OPERATORS, VALUE_DEFS, VECTORS, COLLECTIONS, ITERATORS]),
+    ("Enums", [ENUM_DATA]),
     ("Inheritance", [ABSTRACT_FINAL]),
-    ("Exceptions", [TYPED_ERRORS]),
+    ("Exceptions", [TYPED_ERRORS, DEFER]),
     ("Modules", [EXPORTING]),
     ("Type Conversion", [NUMBER_RULES]),
     ("Table Functions", [COLLECTION_RULES]),
     ("Benchmarks", [PRACTICES, PERFORMANCE]),
-    ("Editor", [EDITOR_MORE]),
+    ("Editor", [EDITOR_MORE, DEBUGGING]),
     ("Reference", [HOW_BUILT]),
 ]

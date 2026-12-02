@@ -652,8 +652,9 @@ post(`total area ${Math.floor(total)}`)'''),
 
     # ------------------------------------------------------------------ tests
     {"title": "Writing Tests", "menu": "Writing Tests", "group": "Tests", "blocks": [
-        ("p", "A test is a CL++ program that calls `report` when something is wrong. `clpp-boot test tests` runs every "
-              "`.clp` file in the `tests` folder and shows PASS or FAIL for each one."),
+        ("p", "Tests check that code does what you expect. CL++ has two built-ins for it: `assert(condition, message)` "
+              "fails with the message when the condition is false, and `assertEqual(actual, expected)` fails showing "
+              "both values. When everything is right they print nothing."),
         ("example", '''number Clamp(number value, number low, number high) {
     if (value < low) {
         return low
@@ -664,24 +665,47 @@ post(`total area ${Math.floor(total)}`)'''),
     return value
 }
 
-void Expect(bool condition, string what) {
-    if (not condition) {
-        report("failed: " .: what)
-    }
-}
-
-Expect(Clamp(5, 0, 10) == 5, "value inside the range")
-Expect(Clamp(-3, 0, 10) == 0, "value below the range")
-Expect(Clamp(99, 0, 10) == 10, "value above the range")
+assertEqual(Clamp(5, 0, 10), 5)
+assertEqual(Clamp(-3, 0, 10), 0)
+assert(Clamp(99, 0, 10) <= 10, "never above the range")
 post("clamp tests passed")'''),
-        ("h2", "A failing test"),
-        ("error", '''void Expect(bool condition, string what) {
-    if (not condition) {
-        report("failed: " .: what)
-    }
+        ("h2", "Test functions and clpp-boot test"),
+        ("p", "Put tests in functions whose names start with `Test` and take no parameters. `clpp-boot test tests` "
+              "runs every `.clp` file in the folder: first the file's top level (shared setup), then each test "
+              "function on its own, with its own PASS or FAIL. One failing test does not stop the others."),
+        ("syntax", '''<< tests/clamp_test.clp
+number Clamp(number value, number low, number high) { ... }
+
+void TestInside() {
+    assertEqual(Clamp(5, 0, 10), 5)
 }
 
-Expect(2 + 2 == 5, "arithmetic")'''),
+void TestBelow() {
+    assertEqual(Clamp(-3, 0, 10), 1)
+}'''),
+        ("syntax", '''> clpp-boot test tests
+== tests/clamp_test.clp
+   PASS TestInside
+   FAIL TestBelow
+        error: assertEqual failed
+          expected: 1
+          got:      0
+          --> tests/clamp_test.clp:8
+
+1 passed, 1 failed, 2 total'''),
+        ("table", [
+            ["Command", "What it runs"],
+            ["`clpp-boot test`", "every file under `tests`"],
+            ["`clpp-boot test tests/clamp_test.clp`", "one file"],
+            ["`clpp-boot test tests Below`", "only test functions whose name contains `Below` (other files are not run)"],
+        ]),
+        ("p", "A file without test functions is one test: it passes when it runs to the end without an error."),
+        ("h2", "What a failure shows"),
+        ("p", "`assertEqual` shows the expected value, then what the code gave. Text is shown in quotes, so `\"5\"` and "
+              "`5` look different. For text with several lines it points at the first line that differs. Arrays and "
+              "dictionaries compare by contents; objects are equal when they are the same object, or a `value def` "
+              "with the same fields."),
+        ("error", '''assertEqual("line 1\\nline 2", "line 1\\nline two")'''),
         ("h2", "Testing that an error happens"),
         ("example", '''bool Fails(number divisor) {
     try {
@@ -692,8 +716,14 @@ Expect(2 + 2 == 5, "arithmetic")'''),
     return false
 }
 
-post(Fails(0))
-post(Fails(2))'''),
+assert(Fails(0), "dividing by zero fails")
+assert(not Fails(2), "dividing by two works")
+post("error tests passed")'''),
+        ("list", [
+            "The checker looks at the arguments: `assert` needs a bool condition and a text message, and "
+            "`assertEqual(1, \"1\")` is an error because a number and a string can never be equal.",
+            "Golden tests (see the next pages) compare a whole program's output instead.",
+        ]),
     ]},
     {"title": "Type Error Tests", "menu": "Type Error Tests", "blocks": [
         ("p", "To test that the type checker rejects bad code, write the code in a `.fail.clp` file and put the "

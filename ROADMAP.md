@@ -40,7 +40,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Creation `Type { Field = v }` and `Type x = { Field = v }` | done | `{ }` creates the declared def, also for field defaults and nested fields. |
 | Inheritance `def Mage:Entity`, overriding, polymorphism | done | Bases in other files and with type arguments (`def P:Pair<number, string>`); loops and non-def bases are errors. |
 | Generics `def Box<T>`, `template<typename T>` | done | No bounds/constraints yet. |
-| `enum class`, `match` with exhaustiveness | done | Enums carry no data. |
+| `enum class`, `match` with exhaustiveness | done | Variants can carry data (see below). |
 | `optional<T>` with null narrowing | done | `if (x != null)`, `guard (x != null)`, `x != null and x.F`, `x == null or ...`, and after `if (x == null) { return }`. |
 | Lambdas `func (T x) -> R { }` | done | Captures are copies made at creation that belong to the lambda: changes persist between its calls. Objects are shared. |
 | Template strings `` `Hello ${name}` `` | done | |
@@ -50,16 +50,18 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Optionals as conditions `if (ctx)`, `not ctx` | done | Narrowing also through fields (`box.Item`, `@Context`) and ternaries. |
 | Number suffixes `255u8`, `-128i8`, `0.5f32` | done | Same as `(u8 255)`; out of range is an error. |
 | `freeze` / `unfreeze` / `isfreeze` | done | Shallow, like Luau's `table.freeze`; every write path refuses a frozen value. |
-| Value types (`value def`), operator methods, vectors | planned | Phase 1 of the game plan: docs/plano-jogos.md. |
+| Operators on defs (`Vec2 operator +(Vec2 o)`) | done | `+ - * / % == <` and unary `-`; `!=`, `>`, `<=`, `>=` derive from `==` and `<`; inherited; interpreter and VM. |
+| `value def` | done | Immutable fields, `==` compares fields. Inline storage without allocation is a VM performance item. |
+| `@clpp.vec` vectors | done | `Vec2`/`Vec3`/`Vec4` value defs with operators, `Dot`, `Cross`, `Length`, `Normalize`, `Lerp`, `Distance`. The first std module written in CL++ (`std/vec.clp`, found next to `clpp-boot` or via `CLPP_STD`); interpreter, VM, checker, editor auto-import. |
+| `defer` | done | Runs when its block ends (end, return, break, continue or error), last first, like Swift. Return value taken before; `return`/outer `break` inside a defer is an error. Interpreter and VM (inline code plus one TRY per defer). |
 | `if`, `while`, `do`, `for in`, `break`, `continue`, `guard`, `try`/`catch` | done | `break` outside a loop and a `guard` that does not leave are errors. |
 | `const`, `auto`, `export` | done | `const` cannot be assigned again (checker and interpreter). |
 | Structural types `def X = A & { F: T }`, `typeof(...)` | partial | Parsed and checked for duplicates; not used by the type checker. |
 | `public` / `private` | done | Enforced at runtime in `clpp-boot` interpreter (read and write). Private fields/methods are accessible only from methods of the same def or its subclasses. |
 | Interfaces / contracts | done | Structural: `def Named = { string Name }`, combined with `&`; any def with the members fits (golden test `interfaces`). |
-| Enums with data / tagged unions | planned | `def Shape = Circle \| Square` + `match`. |
+| Enums with data / tagged unions | done | `enum class Shape { Circle(float r), Point }`, `Shape::Circle(2.0)`, `match` binds fields (`Shape::Circle(r) =>`, `_` skips one). Checker: field count and types, bound names typed, exhaustiveness. Interpreter and VM. |
 | Typed errors | done | `report(NotFound { ... })` + `catch (NotFound e)`; see the core table above. `Result<T, E>` + `?` is not planned. |
-| Iterator protocol | planned | `for in` works on arrays, dictionaries, strings and ranges only. |
-| `defer` / cleanup | planned | |
+| Iterator protocol | done | `for (T x in obj)` over a def with `array<T> Items()` (called once when the loop starts); generics and inheritance; the checker types the loop variable. Interpreter and VM. |
 | Concurrency | planned | Tasks + channels suit game logic. |
 | Operator overloading, attributes, macros/comptime, FFI | planned | Proposals in section 6. |
 
@@ -76,7 +78,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Error-tolerant analysis | partial | After a syntax error the line is skipped and the rest is still checked. The parser itself stops at the first error. |
 | Memory model | done | Reference counting plus a cycle collector in both runtimes: objects that only point to each other are freed. |
 | Performance | partial | Register VM done. Next: computed-goto dispatch, typed opcodes, contiguous `array<T>`. LLVM is a long-term option. |
-| REPL | planned | `clpp-vm --repl`. |
+| REPL | done | `clpp-boot repl`: values of expressions, state kept, multi-line entries, each entry type checked in context; `:vars`, `:reset`. VS Code: CL++: Open REPL. |
 
 ## 3. Tooling
 
@@ -90,9 +92,9 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Benchmarks (`benchmarks/run.py`) | done |
 | Project build (`clpp build` over a folder), incremental cache | planned |
 | Package manager (`clpp.toml`, lockfile, git dependencies) | planned |
-| Test framework: `assert`, per-function discovery, failure diffs | planned |
+| Test framework: `assert`, per-function discovery, failure diffs | done (`assert`, `assertEqual` with expected/got and the first differing line; `clpp-boot test` runs each `Test...` function on its own, filter by name) |
 | Doc generator from `<<{ }>>` | planned |
-| Debugger (line tables + Debug Adapter Protocol), profiler | planned |
+| Debugger (Debug Adapter Protocol), profiler | debugger done (`clpp-boot debug`: breakpoints, step over/into/out, call stack, locals/globals, hover values); profiler planned |
 | Online playground (VM in WebAssembly) | planned |
 
 ## 4. Editor (VS Code + language server)
@@ -107,11 +109,11 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Document symbols (outline), format document | done | |
 | Color swatches and picker | done | `#hex`, `rgb()`, `rgba()`, `hsl()`, `hsla()`. |
 | Run file / run tests from the editor | done | |
-| Find references, rename symbol | planned | |
-| Signature help | planned | |
-| Inlay hints (inferred `auto` types) | planned | Types are already inferred for hover. |
-| Code actions / quick fixes | planned | The "did you mean" help lines are a ready source. |
-| Debugging in the editor (DAP) | planned | Needs the debugger. |
+| Find references, rename symbol | done | Across the project files; locals and parameters stay in their function; keywords refused. |
+| Signature help | done | Functions, methods, linked and native module members, built-ins, enum variants; active parameter. |
+| Inlay hints (inferred `auto` types) | done | `auto` variables and untyped loop variables. |
+| Code actions / quick fixes | done | From "did you mean", the missing standard `link`, and `nil`/`True` spellings. |
+| Debugging in the editor (DAP) | done | F5 debugs the open file; launch.json type `clpp` (program, args, stopOnEntry). |
 | Tree-sitter grammar (Neovim, Zed, GitHub) | planned | |
 
 ## 5. Standard library
@@ -123,7 +125,8 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | `@clpp.math`: roots, rounding, trigonometry, random, ... | done |
 | `@clpp.table`, `@clpp.fs` (exists, read, write), `@clpp.time`, `@clpp.json` | done |
 | `@clpp.env`, `path`, `process`, `sys`, `io`, `url`, `regex`, `crypto`, `random`, `encoding` (Base64, hex, CSV, TOML, YAML, XML escapes), `semver`, `net` (TCP/UDP), `https` (through the system curl) | done |
-| Collections: set, queue, stack, sorted map | planned |
+| Collections: set, queue, stack, sorted map | done (`@clpp.collections`, written in CL++: `std/collections.clp`) |
+| `@clpp.vec`: Vec2, Vec3, Vec4 | done (written in CL++: `std/vec.clp`) |
 | Paths, environment, exit codes, processes | done (`@clpp.path`, `env`, `process`, `sys`) |
 | Regular expressions | done (`@clpp.regex`) |
 | Networking / HTTP | done (`@clpp.net`, `@clpp.https`) |
@@ -135,7 +138,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Errors as values | `Result<T, E>` plus a postfix `?` that propagates the error; `try`/`catch` stays |
 | Interfaces | `def Named = { string Describe() }`, satisfied by any def with those members |
 | Tagged unions | `def Shape = Circle \| Square`, taken apart with `match` |
-| `defer` | `defer file.Close()` runs when the block ends |
+| `defer` (done) | `defer file.Close()` runs when the block ends |
 | `comptime` | `number size = comptime { return 1024 * 512 }` is evaluated by the compiler |
 | FFI | `extern "C" { u32 get_system_ticks() }` |
 | Arena allocation | Free a whole block of memory at once, at the end of a frame or task |
@@ -175,10 +178,11 @@ syntax was kept in each case:
    inheritance, and real encapsulation.
 3. **Typed errors:** `Result<T, E>` + `?`, or error defs that `catch` can tell apart.
 4. **Type checker in CL++:** move the Rust checker into `src/checker` so the
-   compiler is fully self-hosted.
-5. **Editor:** find references and rename, then signature help, inlay hints and
-   quick fixes.
-6. **Test framework and project build:** `assert`, per-function tests, `clpp build`
+   compiler is fully self-hosted. Started: `clpp-boot selfcheck` compares the
+   CL++ checker with the Rust one; the jump rules are ported.
+5. **Editor:** done (find references, rename, signature help, inlay hints,
+   quick fixes).
+6. **Project build:** (`assert` and per-function tests done) `clpp build`
    over a folder, then the package manager.
-7. **Iterators, `defer`, tagged unions**, then the debugger (DAP) and REPL.
+7. `defer`, iterators, tagged unions, the REPL and the debugger (DAP) done.
 8. Concurrency, FFI, macros/comptime, LLVM.

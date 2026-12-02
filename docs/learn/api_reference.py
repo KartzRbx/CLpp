@@ -107,6 +107,20 @@ post(fixed)''',
 post(isfreeze(values))
 freeze(values)
 post(isfreeze(values))''',
+    "assert": '''number lives = 3
+assert(lives > 0, "the player has lives")
+try {
+    assert(lives > 5, "more than five lives")
+} catch (e) {
+    post(e)
+}''',
+    "assertEqual": '''assertEqual(2 + 2, 4)
+assertEqual({ 1, 2 }, { 1, 2 })
+try {
+    assertEqual("hp: " .: 9, "hp: 10")
+} catch (e) {
+    post(e)
+}''',
 }
 
 BUILTIN_NOTES = {
