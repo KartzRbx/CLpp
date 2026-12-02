@@ -119,14 +119,19 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="private_and_public.html">CL++ Private and Public</a>
 <a href="operators_on_defs.html">CL++ Operators on Defs</a>
 <a href="value_defs.html">CL++ Value Defs</a>
+<a href="vectors.html">CL++ Vectors</a>
+<a href="collections.html">CL++ Collections</a>
+<a href="iterators.html">CL++ Iterators</a>
 <a href="inheritance.html">CL++ Inheritance</a>
 <a href="abstract_and_final_defs.html">CL++ Abstract and Final</a>
 <a href="enums.html">CL++ Enums</a>
+<a href="enums_with_data.html">CL++ Enums with Data</a>
 <a href="generics.html">CL++ Generics</a>
 <a href="optional.html">CL++ Optional</a>
 <h4>Errors</h4>
 <a href="exceptions.html">CL++ Exceptions</a>
 <a class="on" href="typed_errors.html">CL++ Typed Errors</a>
+<a href="defer.html">CL++ Defer</a>
 <h4>Modules and Library</h4>
 <a href="modules.html">CL++ Modules</a>
 <a href="exporting_types.html">CL++ Exporting Types</a>
@@ -138,6 +143,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="compile_and_run.html">CL++ Compile and Run</a>
 <a href="editor.html">CL++ Editor</a>
 <a href="editor_productivity.html">CL++ Editor Productivity</a>
+<a href="debugging.html">CL++ Debugging</a>
 <h4>Examples</h4>
 <a href="example_hello_game_loop.html">Game Loop</a>
 <a href="example_inventory.html">Inventory</a>
@@ -180,7 +186,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Typed Errors</h1><div class="pager"><a href="exceptions.html">&#10094; Previous</a><span></span><a href="modules.html">Next &#10095;</a></div><hr>
+<main><h1>Typed Errors</h1><div class="pager"><a href="exceptions.html">&#10094; Previous</a><span></span><a href="defer.html">Next &#10095;</a></div><hr>
 <p><code>report</code> can raise an object of a def instead of text. A <code>catch</code> with a type only takes errors of that def, or of a def that inherits from it, so one <code>try</code> can treat each kind of problem its own way.</p>
 <div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">GameError</span> {
     <span class="ty">string</span> <span class="name">Message</span>
@@ -220,7 +226,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 unknown item bow
 need 30 more coins</pre></div></div>
 <ul><li><strong>Order matters:</strong> clauses are tried from the top; put the most specific defs first and <code>catch (e)</code> last.</li><li><strong>No matching clause:</strong> the error goes on to the next <code>try</code> outside, object included.</li><li><strong>Runtime errors</strong> (index out of range, division by zero) are text, not objects: only an untyped <code>catch (e)</code> takes them.</li><li><strong>Message:</strong> <code>catch (e)</code> on an object gives <code>&quot;NotFound: no such item&quot;</code> (the def name and its <code>Message</code> field).</li><li><code>catch</code> without parentheses takes everything and ignores the details.</li></ul>
-<hr><div class="pager"><a href="exceptions.html">&#10094; Previous</a><span></span><a href="modules.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="exceptions.html">&#10094; Previous</a><span></span><a href="defer.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}}

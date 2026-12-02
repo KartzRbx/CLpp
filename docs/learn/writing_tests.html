@@ -119,14 +119,19 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="private_and_public.html">CL++ Private and Public</a>
 <a href="operators_on_defs.html">CL++ Operators on Defs</a>
 <a href="value_defs.html">CL++ Value Defs</a>
+<a href="vectors.html">CL++ Vectors</a>
+<a href="collections.html">CL++ Collections</a>
+<a href="iterators.html">CL++ Iterators</a>
 <a href="inheritance.html">CL++ Inheritance</a>
 <a href="abstract_and_final_defs.html">CL++ Abstract and Final</a>
 <a href="enums.html">CL++ Enums</a>
+<a href="enums_with_data.html">CL++ Enums with Data</a>
 <a href="generics.html">CL++ Generics</a>
 <a href="optional.html">CL++ Optional</a>
 <h4>Errors</h4>
 <a href="exceptions.html">CL++ Exceptions</a>
 <a href="typed_errors.html">CL++ Typed Errors</a>
+<a href="defer.html">CL++ Defer</a>
 <h4>Modules and Library</h4>
 <a href="modules.html">CL++ Modules</a>
 <a href="exporting_types.html">CL++ Exporting Types</a>
@@ -138,6 +143,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="compile_and_run.html">CL++ Compile and Run</a>
 <a href="editor.html">CL++ Editor</a>
 <a href="editor_productivity.html">CL++ Editor Productivity</a>
+<a href="debugging.html">CL++ Debugging</a>
 <h4>Examples</h4>
 <a href="example_hello_game_loop.html">Game Loop</a>
 <a href="example_inventory.html">Inventory</a>
@@ -181,7 +187,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
 <main><h1>Writing Tests</h1><div class="pager"><a href="example_shapes.html">&#10094; Previous</a><span></span><a href="type_error_tests.html">Next &#10095;</a></div><hr>
-<p>A test is a CL++ program that calls <code>report</code> when something is wrong. <code>clpp-boot test tests</code> runs every <code>.clp</code> file in the <code>tests</code> folder and shows PASS or FAIL for each one.</p>
+<p>Tests check that code does what you expect. CL++ has two built-ins for it: <code>assert(condition, message)</code> fails with the message when the condition is false, and <code>assertEqual(actual, expected)</code> fails showing both values. When everything is right they print nothing.</p>
 <div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="call">Clamp</span>(<span class="ty">number</span> <span class="var">value</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">low</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">high</span>) {
     <span class="kw">if</span> (<span class="var">value</span> <span class="oper">&lt;</span> <span class="var">low</span>) {
         <span class="kw">return</span> <span class="var">low</span>
@@ -192,24 +198,37 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
     <span class="kw">return</span> <span class="var">value</span>
 }
 
-<span class="ty">void</span> <span class="call">Expect</span>(<span class="ty">bool</span> <span class="var">condition</span><span class="punct">,</span> <span class="ty">string</span> <span class="var">what</span>) {
-    <span class="kw">if</span> (<span class="kw">not</span> <span class="var">condition</span>) {
-        <span class="fn">report</span>(<span class="str">&quot;failed: &quot;</span> <span class="op">.:</span> <span class="var">what</span>)
-    }
-}
-
-<span class="call">Expect</span>(<span class="call">Clamp</span>(<span class="num">5</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">10</span>) <span class="oper">==</span> <span class="num">5</span><span class="punct">,</span> <span class="str">&quot;value inside the range&quot;</span>)
-<span class="call">Expect</span>(<span class="call">Clamp</span>(<span class="oper">-</span><span class="num">3</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">10</span>) <span class="oper">==</span> <span class="num">0</span><span class="punct">,</span> <span class="str">&quot;value below the range&quot;</span>)
-<span class="call">Expect</span>(<span class="call">Clamp</span>(<span class="num">99</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">10</span>) <span class="oper">==</span> <span class="num">10</span><span class="punct">,</span> <span class="str">&quot;value above the range&quot;</span>)
+<span class="call">assertEqual</span>(<span class="call">Clamp</span>(<span class="num">5</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">10</span>)<span class="punct">,</span> <span class="num">5</span>)
+<span class="call">assertEqual</span>(<span class="call">Clamp</span>(<span class="oper">-</span><span class="num">3</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">10</span>)<span class="punct">,</span> <span class="num">0</span>)
+<span class="call">assert</span>(<span class="call">Clamp</span>(<span class="num">99</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">10</span>) <span class="oper">&lt;=</span> <span class="num">10</span><span class="punct">,</span> <span class="str">&quot;never above the range&quot;</span>)
 <span class="fn">post</span>(<span class="str">&quot;clamp tests passed&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>clamp tests passed</pre></div></div>
-<h2>A failing test</h2>
-<div class="example"><h3>Example with an error</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">void</span> <span class="call">Expect</span>(<span class="ty">bool</span> <span class="var">condition</span><span class="punct">,</span> <span class="ty">string</span> <span class="var">what</span>) {
-    <span class="kw">if</span> (<span class="kw">not</span> <span class="var">condition</span>) {
-        <span class="fn">report</span>(<span class="str">&quot;failed: &quot;</span> <span class="op">.:</span> <span class="var">what</span>)
-    }
+<h2>Test functions and clpp-boot test</h2>
+<p>Put tests in functions whose names start with <code>Test</code> and take no parameters. <code>clpp-boot test tests</code> runs every <code>.clp</code> file in the folder: first the file&#x27;s top level (shared setup), then each test function on its own, with its own PASS or FAIL. One failing test does not stop the others.</p>
+<div class="syntax"><pre><code><span class="comment">&lt;&lt; tests/clamp_test.clp</span>
+<span class="ty">number</span> <span class="call">Clamp</span>(<span class="ty">number</span> <span class="var">value</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">low</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">high</span>) { <span class="op">..</span><span class="punct">.</span> }
+
+<span class="ty">void</span> <span class="call">TestInside</span>() {
+    <span class="call">assertEqual</span>(<span class="call">Clamp</span>(<span class="num">5</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">10</span>)<span class="punct">,</span> <span class="num">5</span>)
 }
 
-<span class="call">Expect</span>(<span class="num">2</span> <span class="oper">+</span> <span class="num">2</span> <span class="oper">==</span> <span class="num">5</span><span class="punct">,</span> <span class="str">&quot;arithmetic&quot;</span>)</code></pre></div><div class="output bad"><span>Error</span><pre>error: failed: arithmetic</pre></div></div>
+<span class="ty">void</span> <span class="call">TestBelow</span>() {
+    <span class="call">assertEqual</span>(<span class="call">Clamp</span>(<span class="oper">-</span><span class="num">3</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">10</span>)<span class="punct">,</span> <span class="num">1</span>)
+}</code></pre></div>
+<div class="syntax"><pre><code><span class="oper">&gt;</span> <span class="var">clpp</span><span class="oper">-</span><span class="var">boot</span> <span class="var">test</span> <span class="var">tests</span>
+<span class="oper">==</span> <span class="var">tests</span><span class="oper">/</span><span class="var">clamp_test</span><span class="punct">.</span><span class="prop">clp</span>
+   <span class="const">PASS</span> <span class="name">TestInside</span>
+   <span class="const">FAIL</span> <span class="name">TestBelow</span>
+        <span class="var">error</span><span class="oper">:</span> <span class="var">assertEqual</span> <span class="var">failed</span>
+          <span class="var">expected</span><span class="oper">:</span> <span class="num">1</span>
+          <span class="var">got</span><span class="oper">:</span>      <span class="num">0</span>
+          <span class="oper">--&gt;</span> <span class="var">tests</span><span class="oper">/</span><span class="var">clamp_test</span><span class="punct">.</span><span class="prop">clp</span><span class="oper">:</span><span class="num">8</span>
+
+<span class="num">1</span> <span class="var">passed</span><span class="punct">,</span> <span class="num">1</span> <span class="var">failed</span><span class="punct">,</span> <span class="num">2</span> <span class="var">total</span></code></pre></div>
+<table class="ref"><tr><th>Command</th><th>What it runs</th></tr><tr><td><code>clpp-boot test</code></td><td>every file under <code>tests</code></td></tr><tr><td><code>clpp-boot test tests/clamp_test.clp</code></td><td>one file</td></tr><tr><td><code>clpp-boot test tests Below</code></td><td>only test functions whose name contains <code>Below</code> (other files are not run)</td></tr></table>
+<p>A file without test functions is one test: it passes when it runs to the end without an error.</p>
+<h2>What a failure shows</h2>
+<p><code>assertEqual</code> shows the expected value, then what the code gave. Text is shown in quotes, so <code>&quot;5&quot;</code> and <code>5</code> look different. For text with several lines it points at the first line that differs. Arrays and dictionaries compare by contents; objects are equal when they are the same object, or a <code>value def</code> with the same fields.</p>
+<div class="example"><h3>Example with an error</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="call">assertEqual</span>(<span class="str">&quot;line 1\nline 2&quot;</span><span class="punct">,</span> <span class="str">&quot;line 1\nline two&quot;</span>)</code></pre></div><div class="output bad"><span>Error</span><pre>error: assertEqual failed at line 2 of 2</pre></div></div>
 <h2>Testing that an error happens</h2>
 <div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">bool</span> <span class="call">Fails</span>(<span class="ty">number</span> <span class="var">divisor</span>) {
     <span class="kw">try</span> {
@@ -220,10 +239,11 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
     <span class="kw">return</span> <span class="const">false</span>
 }
 
-<span class="fn">post</span>(<span class="call">Fails</span>(<span class="num">0</span>))
-<span class="fn">post</span>(<span class="call">Fails</span>(<span class="num">2</span>))</code></pre></div><div class="output "><span>Output</span><pre>true
-5
-false</pre></div></div>
+<span class="call">assert</span>(<span class="call">Fails</span>(<span class="num">0</span>)<span class="punct">,</span> <span class="str">&quot;dividing by zero fails&quot;</span>)
+<span class="call">assert</span>(<span class="kw">not</span> <span class="call">Fails</span>(<span class="num">2</span>)<span class="punct">,</span> <span class="str">&quot;dividing by two works&quot;</span>)
+<span class="fn">post</span>(<span class="str">&quot;error tests passed&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>5
+error tests passed</pre></div></div>
+<ul><li>The checker looks at the arguments: <code>assert</code> needs a bool condition and a text message, and <code>assertEqual(1, &quot;1&quot;)</code> is an error because a number and a string can never be equal.</li><li>Golden tests (see the next pages) compare a whole program&#x27;s output instead.</li></ul>
 <hr><div class="pager"><a href="example_shapes.html">&#10094; Previous</a><span></span><a href="type_error_tests.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

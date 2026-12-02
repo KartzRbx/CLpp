@@ -119,14 +119,19 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="private_and_public.html">CL++ Private and Public</a>
 <a href="operators_on_defs.html">CL++ Operators on Defs</a>
 <a href="value_defs.html">CL++ Value Defs</a>
+<a href="vectors.html">CL++ Vectors</a>
+<a href="collections.html">CL++ Collections</a>
+<a href="iterators.html">CL++ Iterators</a>
 <a href="inheritance.html">CL++ Inheritance</a>
 <a href="abstract_and_final_defs.html">CL++ Abstract and Final</a>
 <a href="enums.html">CL++ Enums</a>
+<a href="enums_with_data.html">CL++ Enums with Data</a>
 <a href="generics.html">CL++ Generics</a>
 <a href="optional.html">CL++ Optional</a>
 <h4>Errors</h4>
 <a href="exceptions.html">CL++ Exceptions</a>
 <a href="typed_errors.html">CL++ Typed Errors</a>
+<a href="defer.html">CL++ Defer</a>
 <h4>Modules and Library</h4>
 <a href="modules.html">CL++ Modules</a>
 <a href="exporting_types.html">CL++ Exporting Types</a>
@@ -138,6 +143,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="compile_and_run.html">CL++ Compile and Run</a>
 <a href="editor.html">CL++ Editor</a>
 <a class="on" href="editor_productivity.html">CL++ Editor Productivity</a>
+<a href="debugging.html">CL++ Debugging</a>
 <h4>Examples</h4>
 <a href="example_hello_game_loop.html">Game Loop</a>
 <a href="example_inventory.html">Inventory</a>
@@ -180,11 +186,12 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Editor Productivity</h1><div class="pager"><a href="editor.html">&#10094; Previous</a><span></span><a href="example_hello_game_loop.html">Next &#10095;</a></div><hr>
+<main><h1>Editor Productivity</h1><div class="pager"><a href="editor.html">&#10094; Previous</a><span></span><a href="debugging.html">Next &#10095;</a></div><hr>
 <p>What the CL++ language server does while you type in VS Code (or any editor that speaks LSP).</p>
-<table class="ref"><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Completion</td><td>type a name, <code>obj.</code>, <code>@</code>, <code>Enum::</code>, or inside <code>Type { }</code> for the fields still missing (inherited ones too)</td></tr><tr><td>Auto-import</td><td>type <code>Math</code>, <code>Regex</code> or a file&#x27;s name and press Enter: the <code>link</code> line is added at the top</td></tr><tr><td>Imported names</td><td>type <code>Hero</code> (exported by heroes.clp) and the completion writes <code>Heroes.Hero</code> and adds the link</td></tr><tr><td>Link underline</td><td>a working <code>link</code> is underlined; Ctrl+click opens the file or the module&#x27;s documentation</td></tr><tr><td>Errors while typing</td><td>the same checks as <code>clpp-boot check</code>, with the suggested fix</td></tr><tr><td>Hover</td><td>the type, signature and doc comment of what is under the cursor</td></tr><tr><td>Go to definition</td><td>F12 on a name, also across linked files</td></tr><tr><td>Format Document</td><td>Shift+Alt+F lays out the file the standard way</td></tr></table>
+<table class="ref"><tr><th>Feature</th><th>How to use it</th></tr><tr><td>Completion</td><td>type a name, <code>obj.</code>, <code>@</code>, <code>Enum::</code>, or inside <code>Type { }</code> for the fields still missing (inherited ones too)</td></tr><tr><td>Auto-import</td><td>type <code>Math</code>, <code>Regex</code> or a file&#x27;s name and press Enter: the <code>link</code> line is added at the top</td></tr><tr><td>Imported names</td><td>type <code>Hero</code> (exported by heroes.clp) and the completion writes <code>Heroes.Hero</code> and adds the link</td></tr><tr><td>Link underline</td><td>a working <code>link</code> is underlined; Ctrl+click opens the file or the module&#x27;s documentation</td></tr><tr><td>Errors while typing</td><td>the same checks as <code>clpp-boot check</code>, with the suggested fix</td></tr><tr><td>Hover</td><td>the type, signature and doc comment of what is under the cursor</td></tr><tr><td>Go to definition</td><td>F12 on a name, also across linked files</td></tr><tr><td>Format Document</td><td>Shift+Alt+F lays out the file the standard way</td></tr><tr><td>Find all references</td><td>Shift+F12 on a name: every use of that declaration, in this file and in the project&#x27;s files (a local or a parameter only in its function)</td></tr><tr><td>Rename symbol</td><td>F2 on a name: renames the declaration and every use, across files; keywords and invalid names are refused, and built-ins and standard modules cannot be renamed</td></tr><tr><td>Signature help</td><td>type <code>(</code> or <code>,</code> in a call: the signature appears with the current parameter in bold (functions, methods, <code>Math.sqrt</code>, built-ins, <code>Shape::Circle(...)</code>)</td></tr><tr><td>Quick fixes</td><td>Ctrl+. on an error: &quot;Change to &#x27;health&#x27;&quot; from a did-you-mean, &quot;Add &#x27;link @clpp.math as Math&#x27;&quot; for a standard module, <code>nil</code> to <code>null</code>, <code>True</code> to <code>true</code></td></tr><tr><td>Inlay hints</td><td><code>auto total = Clamp(1, 2, 3)</code> shows <code>: number</code> after the name, and <code>for (auto x in ...)</code> the item type</td></tr></table>
 <p>Completion offers every type too: typing <code>f</code> lists <code>f16</code>, <code>f32</code>, <code>f64</code>, <code>float</code> and <code>func</code>; <code>u</code> lists the unsigned types.</p>
-<hr><div class="pager"><a href="editor.html">&#10094; Previous</a><span></span><a href="example_hello_game_loop.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<p>Names bound by a <code>match</code> case (<code>Shape::Circle(radius) =&gt;</code>) are offered inside that case only.</p>
+<hr><div class="pager"><a href="editor.html">&#10094; Previous</a><span></span><a href="debugging.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}}

@@ -119,14 +119,19 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="private_and_public.html">CL++ Private and Public</a>
 <a href="operators_on_defs.html">CL++ Operators on Defs</a>
 <a href="value_defs.html">CL++ Value Defs</a>
+<a href="vectors.html">CL++ Vectors</a>
+<a href="collections.html">CL++ Collections</a>
+<a href="iterators.html">CL++ Iterators</a>
 <a href="inheritance.html">CL++ Inheritance</a>
 <a href="abstract_and_final_defs.html">CL++ Abstract and Final</a>
 <a href="enums.html">CL++ Enums</a>
+<a href="enums_with_data.html">CL++ Enums with Data</a>
 <a href="generics.html">CL++ Generics</a>
 <a href="optional.html">CL++ Optional</a>
 <h4>Errors</h4>
 <a href="exceptions.html">CL++ Exceptions</a>
 <a href="typed_errors.html">CL++ Typed Errors</a>
+<a href="defer.html">CL++ Defer</a>
 <h4>Modules and Library</h4>
 <a href="modules.html">CL++ Modules</a>
 <a href="exporting_types.html">CL++ Exporting Types</a>
@@ -138,6 +143,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a class="on" href="compile_and_run.html">CL++ Compile and Run</a>
 <a href="editor.html">CL++ Editor</a>
 <a href="editor_productivity.html">CL++ Editor Productivity</a>
+<a href="debugging.html">CL++ Debugging</a>
 <h4>Examples</h4>
 <a href="example_hello_game_loop.html">Game Loop</a>
 <a href="example_inventory.html">Inventory</a>
@@ -182,8 +188,28 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="exercises.html">CL++ Exercises</a></aside>
 <main><h1>Compile and Run</h1><div class="pager"><a href="files.html">&#10094; Previous</a><span></span><a href="editor.html">Next &#10095;</a></div><hr>
 <p>During development, <code>clpp-boot</code> runs a file directly. To ship a program, compile it to bytecode and run it on the virtual machine.</p>
-<table class="ref"><tr><th>Command</th><th>What it does</th></tr><tr><td><code>clpp-boot game.clp</code></td><td>run in the interpreter</td></tr><tr><td><code>clpp-boot check game.clp</code></td><td>find errors without running</td></tr><tr><td><code>clpp-boot build game.clp</code></td><td>type check and compile to <code>game.clpb</code></td></tr><tr><td><code>clpp-vm game.clpb</code></td><td>run the bytecode</td></tr><tr><td><code>clpp-boot fmt game.clp</code></td><td>format the file</td></tr></table>
+<table class="ref"><tr><th>Command</th><th>What it does</th></tr><tr><td><code>clpp-boot game.clp</code></td><td>run in the interpreter</td></tr><tr><td><code>clpp-boot check game.clp</code></td><td>find errors without running</td></tr><tr><td><code>clpp-boot build game.clp</code></td><td>type check and compile to <code>game.clpb</code></td></tr><tr><td><code>clpp-vm game.clpb</code></td><td>run the bytecode</td></tr><tr><td><code>clpp-boot fmt game.clp</code></td><td>format the file</td></tr><tr><td><code>clpp-boot test tests</code></td><td>run the tests (see Writing Tests)</td></tr><tr><td><code>clpp-boot repl</code></td><td>type code and see each result right away</td></tr></table>
 <p>The compiler is written in CL++. <code>clpp-boot bootstrap</code> compiles the compiler with itself and checks that the result is identical.</p>
+<h2>The REPL</h2>
+<p><code>clpp-boot repl</code> (or the command CL++: Open REPL in VS Code) reads code line by line. An expression shows its value; variables, functions, defs and links stay for the whole session; a line that opens <code>{</code> or <code>(</code> continues until it is closed. Each entry is type checked with everything typed before it, and an entry with an error does not run.</p>
+<div class="syntax"><pre><code><span class="var">clp</span><span class="oper">&gt;</span> <span class="num">1</span> <span class="oper">+</span> <span class="num">2</span> <span class="oper">*</span> <span class="num">3</span>
+<span class="num">7</span>
+<span class="var">clp</span><span class="oper">&gt;</span> <span class="ty">number</span> <span class="var">hp</span> <span class="oper">=</span> <span class="num">40</span>
+<span class="var">clp</span><span class="oper">&gt;</span> <span class="ty">number</span> <span class="call">Heal</span>(<span class="ty">number</span> <span class="var">amount</span>) {
+<span class="op">..</span><span class="punct">.</span>      <span class="kw">return</span> <span class="var">hp</span> <span class="oper">+</span> <span class="var">amount</span>
+<span class="op">..</span><span class="punct">.</span>  }
+<span class="var">clp</span><span class="oper">&gt;</span> <span class="call">Heal</span>(<span class="num">15</span>)
+<span class="num">55</span>
+<span class="var">clp</span><span class="oper">&gt;</span> <span class="str">&quot;hp: &quot;</span> <span class="op">.:</span> <span class="var">hp</span>
+<span class="str">&quot;hp: 40&quot;</span>
+<span class="var">clp</span><span class="oper">&gt;</span> <span class="ty">string</span> <span class="var">name</span> <span class="oper">=</span> <span class="num">5</span>
+<span class="var">error</span><span class="oper">:</span> <span class="str">&#x27;name&#x27;</span><span class="oper">:</span> <span class="var">expected</span> <span class="ty">string</span><span class="punct">,</span> <span class="var">got</span> <span class="ty">number</span>
+<span class="var">clp</span><span class="oper">&gt;</span> <span class="oper">:</span><span class="var">vars</span>
+<span class="call">Heal</span> (<span class="var">function</span> <span class="name">Heal</span>)
+<span class="call">hp</span> (<span class="ty">number</span>)
+<span class="var">clp</span><span class="oper">&gt;</span> <span class="oper">:</span><span class="var">quit</span></code></pre></div>
+<table class="ref"><tr><th>Command</th><th>What it does</th></tr><tr><td><code>:vars</code></td><td>the names declared so far</td></tr><tr><td><code>:reset</code></td><td>forget everything</td></tr><tr><td><code>:help</code></td><td>the list of commands</td></tr><tr><td><code>:quit</code></td><td>leave (also Ctrl+Z on Windows, Ctrl+D elsewhere)</td></tr></table>
+<p>Writing a function or variable again replaces it, so you can fix a definition and try again. A runtime error is shown and the session goes on.</p>
 <hr><div class="pager"><a href="files.html">&#10094; Previous</a><span></span><a href="editor.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

@@ -119,14 +119,19 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="private_and_public.html">CL++ Private and Public</a>
 <a href="operators_on_defs.html">CL++ Operators on Defs</a>
 <a href="value_defs.html">CL++ Value Defs</a>
+<a href="vectors.html">CL++ Vectors</a>
+<a href="collections.html">CL++ Collections</a>
+<a href="iterators.html">CL++ Iterators</a>
 <a href="inheritance.html">CL++ Inheritance</a>
 <a href="abstract_and_final_defs.html">CL++ Abstract and Final</a>
 <a href="enums.html">CL++ Enums</a>
+<a href="enums_with_data.html">CL++ Enums with Data</a>
 <a class="on" href="generics.html">CL++ Generics</a>
 <a href="optional.html">CL++ Optional</a>
 <h4>Errors</h4>
 <a href="exceptions.html">CL++ Exceptions</a>
 <a href="typed_errors.html">CL++ Typed Errors</a>
+<a href="defer.html">CL++ Defer</a>
 <h4>Modules and Library</h4>
 <a href="modules.html">CL++ Modules</a>
 <a href="exporting_types.html">CL++ Exporting Types</a>
@@ -138,6 +143,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="compile_and_run.html">CL++ Compile and Run</a>
 <a href="editor.html">CL++ Editor</a>
 <a href="editor_productivity.html">CL++ Editor Productivity</a>
+<a href="debugging.html">CL++ Debugging</a>
 <h4>Examples</h4>
 <a href="example_hello_game_loop.html">Game Loop</a>
 <a href="example_inventory.html">Inventory</a>
@@ -180,7 +186,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Generics</h1><div class="pager"><a href="enums.html">&#10094; Previous</a><span></span><a href="optional.html">Next &#10095;</a></div><hr>
+<main><h1>Generics</h1><div class="pager"><a href="enums_with_data.html">&#10094; Previous</a><span></span><a href="optional.html">Next &#10095;</a></div><hr>
 <p>A generic def has type parameters in <code>&lt; &gt;</code>. Each use picks the types.</p>
 <div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Box</span><span class="oper">&lt;</span><span class="name">T</span><span class="oper">&gt;</span> {
     <span class="name">T</span> <span class="name">Value</span>
@@ -239,7 +245,7 @@ Ada first</pre></div></div>
 <span class="name">Box</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">count</span> <span class="oper">=</span> <span class="name">Box</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> { <span class="name">Value</span> <span class="oper">=</span> <span class="num">1</span> }
 <span class="ty">string</span> <span class="var">text</span> <span class="oper">=</span> <span class="var">count</span><span class="punct">.</span><span class="prop">Value</span></code></pre></div><div class="output bad"><span>Error</span><pre>error: &#x27;text&#x27;: expected string, got number
 help: turn the number into text with .: &quot;&quot; or Text.format(&quot;{}&quot;, value)</pre></div></div>
-<hr><div class="pager"><a href="enums.html">&#10094; Previous</a><span></span><a href="optional.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="enums_with_data.html">&#10094; Previous</a><span></span><a href="optional.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}}

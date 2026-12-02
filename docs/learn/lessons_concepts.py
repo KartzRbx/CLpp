@@ -788,24 +788,51 @@ match (shapes[1]) {
     Shape::Rect(_, h) => post("height " .: h)
     _ => post("not a rect")
 }'''),
-    ("h2", "Results and events"),
-    ("p", "Enums with data describe \"one of these, with its details\": the result of an operation, a message, a game event. The checker makes sure every case is handled."),
+    ("h2", "A function that returns a Result"),
+    ("p", "Enums with data describe \"one of these, with its details\": the result of an operation, a message, a game event. A common use is a `Result`: the function says in its return type that it gives back either a value or an error, and whoever calls it handles each case with `match`. The checker makes sure no case is forgotten."),
+    ("p", "Three steps: declare the enum, write the function that creates its variants (`return Result::Ok(...)` or `return Result::Err(...)`), and take the answer apart with `match`, where `value` and `message` get the fields."),
     ("example", '''enum class Result {
     Ok(number value),
-    Failed(string reason)
+    Err(string message),
+    Pending
 }
 
 Result Divide(number a, number b) {
     if (b == 0) {
-        return Result::Failed("division by zero")
+        return Result::Err("divisão por zero")
     }
     return Result::Ok(a / b)
 }
 
-for (number b in { 5, 0 }) {
-    match (Divide(20, b)) {
-        Result::Ok(value) => post("ok: " .: value)
-        Result::Failed(reason) => post("error: " .: reason)
+match (Divide(84, 2)) {
+    Result::Ok(value) => post("deu " .: value)
+    Result::Err(message) => post("erro: " .: message)
+    Result::Pending => post("ainda calculando")
+}
+
+match (Divide(1, 0)) {
+    Result::Ok(value) => post("deu " .: value)
+    Result::Err(message) => post("erro: " .: message)
+    Result::Pending => post("ainda calculando")
+}'''),
+    ("list", [
+        "`Ok(number value)` carries a number, `Err(string message)` a text, and `Pending` nothing: each variant has its own fields, or none.",
+        "The function's return type is the enum (`Result Divide(...)`), so every `return` must give one of its variants.",
+        "Leaving out a case (say `Result::Pending`) is an error: `match does not cover Result::Pending`. Write `_ => ...` to handle the rest at once.",
+    ]),
+    ("h2", "Events"),
+    ("example", '''enum class Event {
+    Hit(string target, number damage),
+    Heal(number amount),
+    Quit
+}
+
+array<Event> turn = { Event::Hit("slime", 12), Event::Heal(5), Event::Quit }
+for (Event e in turn) {
+    match (e) {
+        Event::Hit(target, damage) => post(target .: " took " .: damage)
+        Event::Heal(amount) => post("healed " .: amount)
+        Event::Quit => post("bye")
     }
 }'''),
     ("error", '''enum class Shape {

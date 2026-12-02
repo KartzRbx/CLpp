@@ -119,14 +119,19 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="private_and_public.html">CL++ Private and Public</a>
 <a href="operators_on_defs.html">CL++ Operators on Defs</a>
 <a href="value_defs.html">CL++ Value Defs</a>
+<a href="vectors.html">CL++ Vectors</a>
+<a href="collections.html">CL++ Collections</a>
+<a href="iterators.html">CL++ Iterators</a>
 <a href="inheritance.html">CL++ Inheritance</a>
 <a href="abstract_and_final_defs.html">CL++ Abstract and Final</a>
 <a href="enums.html">CL++ Enums</a>
+<a href="enums_with_data.html">CL++ Enums with Data</a>
 <a href="generics.html">CL++ Generics</a>
 <a href="optional.html">CL++ Optional</a>
 <h4>Errors</h4>
 <a href="exceptions.html">CL++ Exceptions</a>
 <a href="typed_errors.html">CL++ Typed Errors</a>
+<a href="defer.html">CL++ Defer</a>
 <h4>Modules and Library</h4>
 <a href="modules.html">CL++ Modules</a>
 <a href="exporting_types.html">CL++ Exporting Types</a>
@@ -138,6 +143,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="compile_and_run.html">CL++ Compile and Run</a>
 <a href="editor.html">CL++ Editor</a>
 <a href="editor_productivity.html">CL++ Editor Productivity</a>
+<a href="debugging.html">CL++ Debugging</a>
 <h4>Examples</h4>
 <a href="example_hello_game_loop.html">Game Loop</a>
 <a href="example_inventory.html">Inventory</a>
@@ -182,7 +188,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="exercises.html">CL++ Exercises</a></aside>
 <main><h1>API: Built-in Functions</h1><div class="pager"><a href="writing_fast_cl.html">&#10094; Previous</a><span></span><a href="api_math.html">Next &#10095;</a></div><hr>
 <p>These functions are always available, without a <code>link</code>. The ones that change a collection (<code>push</code>, <code>pop</code>, <code>insert</code>, <code>remove</code>, <code>sort</code>) change it in place and fail on a frozen collection.</p>
-<table class="ref"><tr><th>Function</th><th>What it does</th></tr><tr><td><code>post</code></td><td>Prints a value and a line break to standard output.</td></tr><tr><td><code>warn</code></td><td>Prints a warning to standard error.</td></tr><tr><td><code>report</code></td><td>Raises an error. <code>try</code>/<code>catch</code> can catch it.</td></tr><tr><td><code>len</code></td><td>Number of characters, elements or entries.</td></tr><tr><td><code>push</code></td><td>Appends a value to the end of an array.</td></tr><tr><td><code>pop</code></td><td>Removes and returns the last element.</td></tr><tr><td><code>insert</code></td><td>Inserts a value at an index.</td></tr><tr><td><code>remove</code></td><td>Removes and returns the element at an index (or a dictionary key).</td></tr><tr><td><code>find</code></td><td>Index of a value, or -1. With a string, the index of a substring.</td></tr><tr><td><code>sort</code></td><td>Sorts numbers or strings in place.</td></tr><tr><td><code>args</code></td><td>Command-line arguments passed after the file name.</td></tr><tr><td><code>freeze</code></td><td>Makes an array, dictionary or object read-only and returns it. Changing it afterwards is an error.</td></tr><tr><td><code>unfreeze</code></td><td>Makes a frozen array, dictionary or object writable again and returns it.</td></tr><tr><td><code>isfreeze</code></td><td>Whether an array, dictionary or object is frozen.</td></tr></table>
+<table class="ref"><tr><th>Function</th><th>What it does</th></tr><tr><td><code>post</code></td><td>Prints a value and a line break to standard output.</td></tr><tr><td><code>warn</code></td><td>Prints a warning to standard error.</td></tr><tr><td><code>report</code></td><td>Raises an error. <code>try</code>/<code>catch</code> can catch it.</td></tr><tr><td><code>len</code></td><td>Number of characters, elements or entries.</td></tr><tr><td><code>push</code></td><td>Appends a value to the end of an array.</td></tr><tr><td><code>pop</code></td><td>Removes and returns the last element.</td></tr><tr><td><code>insert</code></td><td>Inserts a value at an index.</td></tr><tr><td><code>remove</code></td><td>Removes and returns the element at an index (or a dictionary key).</td></tr><tr><td><code>find</code></td><td>Index of a value, or -1. With a string, the index of a substring.</td></tr><tr><td><code>sort</code></td><td>Sorts numbers or strings in place.</td></tr><tr><td><code>args</code></td><td>Command-line arguments passed after the file name.</td></tr><tr><td><code>freeze</code></td><td>Makes an array, dictionary or object read-only and returns it. Changing it afterwards is an error.</td></tr><tr><td><code>unfreeze</code></td><td>Makes a frozen array, dictionary or object writable again and returns it.</td></tr><tr><td><code>isfreeze</code></td><td>Whether an array, dictionary or object is frozen.</td></tr><tr><td><code>assert</code></td><td>Raises an error with the message when the condition is false. For tests (see clpp-boot test).</td></tr><tr><td><code>assertEqual</code></td><td>Raises an error showing the expected and the actual value when they differ. Arrays and dictionaries compare by contents.</td></tr></table>
 <h2>post</h2>
 <p><code>void post(any value)</code>: Prints a value and a line break to standard output.</p>
 <div class="tip"><strong>Tip:</strong> Arrays, dictionaries and objects are printed with their contents. Use it for program output; use <code>warn</code> for diagnostics.</div>
@@ -302,6 +308,26 @@ true</pre></div></div>
 <span class="call">freeze</span>(<span class="var">values</span>)
 <span class="fn">post</span>(<span class="call">isfreeze</span>(<span class="var">values</span>))</code></pre></div><div class="output "><span>Output</span><pre>false
 true</pre></div></div>
+<h2>assert</h2>
+<p><code>void assert(bool condition, string message)</code>: Raises an error with the message when the condition is false. For tests (see clpp-boot test).</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">lives</span> <span class="oper">=</span> <span class="num">3</span>
+<span class="call">assert</span>(<span class="var">lives</span> <span class="oper">&gt;</span> <span class="num">0</span><span class="punct">,</span> <span class="str">&quot;the player has lives&quot;</span>)
+<span class="kw">try</span> {
+    <span class="call">assert</span>(<span class="var">lives</span> <span class="oper">&gt;</span> <span class="num">5</span><span class="punct">,</span> <span class="str">&quot;more than five lives&quot;</span>)
+} <span class="kw">catch</span> (<span class="var">e</span>) {
+    <span class="fn">post</span>(<span class="var">e</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>assertion failed: more than five lives</pre></div></div>
+<h2>assertEqual</h2>
+<p><code>void assertEqual(T actual, T expected)</code>: Raises an error showing the expected and the actual value when they differ. Arrays and dictionaries compare by contents.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="call">assertEqual</span>(<span class="num">2</span> <span class="oper">+</span> <span class="num">2</span><span class="punct">,</span> <span class="num">4</span>)
+<span class="call">assertEqual</span>({ <span class="num">1</span><span class="punct">,</span> <span class="num">2</span> }<span class="punct">,</span> { <span class="num">1</span><span class="punct">,</span> <span class="num">2</span> })
+<span class="kw">try</span> {
+    <span class="call">assertEqual</span>(<span class="str">&quot;hp: &quot;</span> <span class="op">.:</span> <span class="num">9</span><span class="punct">,</span> <span class="str">&quot;hp: 10&quot;</span>)
+} <span class="kw">catch</span> (<span class="var">e</span>) {
+    <span class="fn">post</span>(<span class="var">e</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>assertEqual failed
+  expected: &quot;hp: 10&quot;
+  got:      &quot;hp: 9&quot;</pre></div></div>
 <hr><div class="pager"><a href="writing_fast_cl.html">&#10094; Previous</a><span></span><a href="api_math.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
