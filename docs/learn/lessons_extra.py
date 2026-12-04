@@ -70,7 +70,8 @@ number Score = 2
 const number MAX_SCORE = 100
 post(score .: " " .: Score .: " " .: MAX_SCORE)'''),
         ("h2", "Optional module name"),
-        ("p", "A file may start with `!as Name`. The name is used when another file links it without `as`. It is optional."),
+        ("p", "A file may start with `!as Name`. The name is used when another file links it without `as`. It is optional. "
+              "A file can also choose naming conventions with `!style`: both are explained in File Headers."),
         ("example", '''!as Greetings
 
 post("Hello from the Greetings module")'''),

@@ -19,10 +19,10 @@ Se o `clpp-boot.exe` estiver travado pelo VS Code, renomear antes de compilar.
 
 ## Etapas, em ordem
 
-> Progresso: etapas 1 a 13 prontas e verificadas em 02/12. Verificações: golden
+> Progresso: etapas 1 a 14 prontas e verificadas (02 e 03/12). Verificações: golden
 > `operators`, `value_defs`, `vectors`, `defer`, `iterators`, `enum_data`,
 > `collections` e `asserts` iguais no interpretador e na VM, 85 erros esperados,
-> bootstrap idêntico, 99 páginas do site, testes do LSP, do REPL, do depurador e da extensão; `selfcheck` com 86 de 86, pacotes com git e pasta. A próxima é a etapa 14.
+> bootstrap idêntico, 99 páginas do site, testes do LSP, do REPL, do depurador e da extensão; `selfcheck` com 86 de 86, pacotes com git e pasta, QA e benchmarks.
 
 ### 1. Operadores em defs — FEITO (02/12)
 - Sintaxe: `Vec2 operator +(Vec2 o) { ... }` para `+ - * / % == <`, e `operator -()` para o menos unário.
@@ -101,15 +101,16 @@ Se o `clpp-boot.exe` estiver travado pelo VS Code, renomear antes de compilar.
 - Mesma regra em `bootstrap/runtime/packages.rs` (interpretador, verificador Rust, LSP), no codegen em CL++ (`PackageFile`) e no verificador em CL++ (`linked.clp`).
 - Testes: `packages::tests` (repositório git local com tag + pasta), golden `packages.clp` com o projeto `tests/golden/clpp.toml` (a dependência `geometry` é a pasta `lib/geometry`). Aula "Packages".
 
-### 14. Fechamento
-- Especificação (gramática EBNF) em `docs/reference/`.
-- Benchmarks novos (`operators`, `iterators`) rodando o `python benchmarks/run.py`, com o `results.json` atualizado.
-- QA: um programa realista por etapa em `tests/golden/`. ROADMAP e site no ar.
+### 14. Fechamento — FEITO (03/12)
+- Especificação: `docs/reference/grammar.md` (gramática EBNF, precedência, palavras reservadas).
+- Benchmarks novos `operators` e `iterators`; `python benchmarks/run.py` com interpretador e VM concordando nos 8; `results.json` atualizado. O de iteradores achou e corrigiu um bug do verificador (tipo do item de `Items()`).
+- QA: `tests/golden/qa_arena.clp` usa tudo do plano num programa só. Parsers alinhados (palavras-chave não são nomes).
+- Site: tema escuro com azul, arquivos ligados dos exemplos agora aparecem na página, referência completa dos comandos. Publicar o site exige `git push` (não feito).
 
 ## Documentação pendente (pedido do usuário, 02/12)
-- Explicar os cabeçalhos de arquivo: `!as Nome` (hoje só uma frase na aula Syntax) e `!style` (convenções de nomes do verificador em CL++, sem documentação nenhuma), com exemplos que rodam.
+- FEITO: aula File Headers (`!as` e `!style`); de quebra, link sem `as` passou a usar o `!as` em todo lugar.
 - Varrer a linguagem atrás de tudo que existe e não está no site: diretivas, palavras-chave, comandos do `clpp-boot` (`selfcheck`, `debug`, `bootstrap`, `fmt`...), opções e mensagens. Cada item vira aula ou entrada da referência. Fazer junto com a etapa 14.
-- Reescrever `README.md` e `DEVELOPMENT.md` em português, com a sintaxe certa e exemplos que rodam (o conteúdo atual veio de outra ferramenta e tem `let`, `fn`, `x: number`...).
+- FEITO: `README.md` e `DEVELOPMENT.md` em português.
 - Versão do site em português (o usuário acha o inglês difícil); decidir antes de começar.
 
 ## Pendências que dependem do usuário
