@@ -137,8 +137,9 @@ Mesma "definição de pronto" de antes. Em ordem:
 ### 21. Parser tolerante a erros e Tree-sitter
 - O parser continua depois do primeiro erro (vários erros de sintaxe de uma vez); gramática Tree-sitter para Neovim, Zed e GitHub.
 
-### 22. Projeto
+### 22. Projeto — FEITO (04/12)
 - `CONTRIBUTING.md`, `CHANGELOG.md` e política de versões.
+- `CONTRIBUTING.md` (ciclo de uma mudança, definição de pronto, estilo, política de versões semver 0.x) e `CHANGELOG.md` (0.1.0 e tudo o que veio depois, em "Não lançado").
 
 ## Documentação pendente (pedido do usuário, 02/12)
 - FEITO: aula File Headers (`!as` e `!style`); de quebra, link sem `as` passou a usar o `!as` em todo lugar.

@@ -1,0 +1,40 @@
+# Changelog
+
+Todas as mudanças importantes da CL++ ficam aqui. O formato segue o
+[Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
+a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
+
+## Não lançado
+
+### Novidades
+- `@clpp.tasks`: tarefas cooperativas (`Scheduler`, um tick por vez, `Sleep`, `Stop`) e `Channel<T>` para lógica de jogo.
+- `typeof(variável)` e `typeof(variável.Campo)` como tipo, também em aliases (`def Vidas = typeof(vidas)`).
+- `clpp-boot doc`: páginas HTML do que cada módulo exporta, com os doc comments.
+- `clpp-boot build` e `clpp-boot run` sem arquivo compilam o projeto do `clpp.toml`.
+- `!style` no cabeçalho do arquivo: convenções de nomes viram avisos no `clpp-boot` e no editor.
+- Pacotes: `clpp.toml`, `clpp-boot install`, `clpp.lock` e links `pkg:nome/arquivo.clp`.
+- Verificador de tipos escrito em CL++ (`src/checker/`), comparado com o de Rust por `clpp-boot selfcheck`.
+- `defer`, iteradores (`Items()`), enums com dados, operadores em defs, value defs.
+- Biblioteca em CL++: `@clpp.vec` (Vec2/3/4) e `@clpp.collections` (Set, Queue, Stack, SortedMap).
+- Testes: `assert`, `assertEqual` e `clpp-boot test`.
+- Ferramentas: REPL, depurador (DAP), formatador, renomear, referências, ajuda de assinatura, inlay hints.
+- Gramática de referência em `docs/reference/grammar.md`; site de documentação com tema escuro.
+
+### Quebras
+- Palavras-chave (`defer`, `link`, `auto`...) não podem mais ser nomes, também no parser em Rust.
+- Um `link` sem `as` usa o nome `!as` do arquivo linkado (antes era sempre o nome do arquivo).
+
+### Correções
+- O tipo dos itens de `Items()` que devolve valores de enum vem do arquivo do def.
+
+## 0.1.0 - 2026-11-13
+
+Primeira versão pública.
+
+- Interpretador (`clpp-boot`), compilador de bytecode escrito em CL++ e VM de registradores (`clpp-vm`).
+- Auto-hospedagem: o compilador se compila em 3 estágios idênticos.
+- Verificador de tipos estático, `match`, lambdas, genéricos, tipos opcionais, template strings, herança.
+- Módulos `@clpp.math`, `text`, `table`, `fs`, `time`, `json`.
+- Servidor de linguagem e extensão do VS Code (`.vsix` por plataforma).
+- Tutorial em `docs/learn/` e benchmarks.
+

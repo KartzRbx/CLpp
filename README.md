@@ -69,11 +69,12 @@ code --install-extension editors/vscode/clpp-dev-0.1.0-win32-x64.vsix --force
 | Pasta | Conteúdo |
 | --- | --- |
 | `src/` | o compilador em CL++: lexer, parser, AST, gerador de bytecode e o verificador de tipos em CL++ |
-| `std/` | a biblioteca padrão escrita em CL++ (`@clpp.vec`, `@clpp.collections`) |
+| `std/` | a biblioteca padrão escrita em CL++ (`@clpp.vec`, `@clpp.collections`, `@clpp.tasks`) |
 | `bootstrap/` | o `clpp-boot` (interpretador, verificador, LSP, depurador) e o `clpp-vm`, em Rust |
 | `tests/` | testes golden, testes de erros de tipo e testes da biblioteca |
 | `docs/` | tutorial, referência, planos (`docs/plano-linguagem.md`) |
 | `editors/vscode/` | a extensão do VS Code |
 
-Para quem vai mexer no código da linguagem: veja `DEVELOPMENT.md`.
+Para quem vai mexer no código da linguagem: veja `DEVELOPMENT.md`; para propor mudanças, `CONTRIBUTING.md`.
+O que mudou em cada versão: `CHANGELOG.md`.
 O que está pronto e o que falta: `ROADMAP.md`.

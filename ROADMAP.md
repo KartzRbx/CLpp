@@ -166,9 +166,9 @@ syntax was kept in each case:
 | CI on Linux and Windows (`.github/workflows/ci.yml`) | done |
 | LICENSE (MIT) | done |
 | Tutorial site (`docs/learn`), reference pages (`docs/reference`) | done |
-| CONTRIBUTING guide | planned |
+| CONTRIBUTING guide | done | `CONTRIBUTING.md`: how to propose a change, the definition of done, style. |
 | Formal grammar (EBNF) and language specification | done (`docs/reference/grammar.md`) |
-| Versioning and stability policy, changelog | planned |
+| Versioning and stability policy, changelog | done | Semantic versioning for 0.x in `CONTRIBUTING.md`; `CHANGELOG.md`. |
 
 ## Suggested order
 
