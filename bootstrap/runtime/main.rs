@@ -11,6 +11,7 @@
 //!   clpp-boot install                install the dependencies of clpp.toml
 //!   clpp-boot lsp                    language server over stdio
 //!   clpp-boot build <f> [-o out] [--run]  type check, compile, run on clpp-vm
+//!   clpp-boot build / run [args...]  in a project: clpp.toml's entry -> build/<name>.clpb
 //!   clpp-boot bootstrap              the compiler compiles itself; stages must match
 //!   clpp-boot golden [dir]           interpreter vs compiled bytecode (default: tests/golden)
 
@@ -323,6 +324,34 @@ fn usage() -> ExitCode {
 
 /// `clpp-boot build <file.clp> [-o out.clpb] [--run [args...]]`: type check,
 /// compile with the self-hosted compiler, and optionally run on clpp-vm.
+/// `clpp-boot build` / `clpp-boot run` in a project: the entry of clpp.toml
+/// compiled to build/<name>.clpb (and run on the VM with `run`).
+fn project_build(options: &[String], run: bool) -> bool {
+    let here = std::env::current_dir().unwrap_or_default();
+    let (root, name, entry) = match packages::project(&here) {
+        Ok(p) => p,
+        Err(e) => {
+            eprintln!("error: {}", e);
+            return false;
+        }
+    };
+    if !entry.is_file() {
+        eprintln!("error: the entry file {} is not there: create it, or set entry = \"file.clp\" in [package]", entry.display());
+        return false;
+    }
+    let out_dir = root.join("build");
+    if let Err(e) = std::fs::create_dir_all(&out_dir) {
+        eprintln!("error: cannot create {}: {}", out_dir.display(), e);
+        return false;
+    }
+    let mut args = vec![entry.to_string_lossy().to_string(), "-o".to_string(), out_dir.join(format!("{}.clpb", name)).to_string_lossy().to_string()];
+    if run {
+        args.push("--run".into());
+    }
+    args.extend(options.iter().cloned());
+    build(&args)
+}
+
 fn build(argv: &[String]) -> bool {
     use std::process::Command;
     let Some(input) = argv.first() else {
@@ -522,6 +551,13 @@ fn real_main() -> ExitCode {
         Some("lsp") => ExitCode::from(lsp::run() as u8),
         Some("repl") => ExitCode::from(repl::run() as u8),
         Some("debug") => ExitCode::from(dap::run() as u8),
+        Some("run") => {
+            if project_build(&argv[1..], true) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
         Some("install") => {
             let here = std::env::current_dir().unwrap_or_default();
             match packages::install(&here) {
@@ -595,7 +631,10 @@ fn real_main() -> ExitCode {
             }
         }
         Some("build") => {
-            if build(&argv[1..]) {
+            // Without a file: the project of the nearest clpp.toml.
+            let options = &argv[1..];
+            let ok = if options.first().map(|a| a.starts_with('-')).unwrap_or(true) { project_build(options, false) } else { build(options) };
+            if ok {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE

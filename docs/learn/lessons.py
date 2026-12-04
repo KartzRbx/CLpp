@@ -1015,6 +1015,8 @@ post(Fs.read("notes.txt"))'''),
             ["`clpp-boot test [folder or file] [name]`", "run the tests (see Writing Tests)"],
             ["`clpp-boot repl`", "type code and see each result right away"],
             ["`clpp-boot install`", "install the dependencies of `clpp.toml` (see Packages)"],
+            ["`clpp-boot build` (no file)", "in a project: compile the `entry` of `clpp.toml` to `build/<name>.clpb`"],
+            ["`clpp-boot run [args...]`", "in a project: build, then run on the VM"],
         ]),
         ("h2", "Commands for working on CL++ itself"),
         ("table", [

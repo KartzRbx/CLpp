@@ -63,6 +63,18 @@ pub fn is_package_link(link: &str) -> bool {
     link.starts_with(PREFIX)
 }
 
+/// The project around `start`: its folder, `[package] name` and the file
+/// to build (`entry`, by default `main.clp`).
+pub fn project(start: &Path) -> Result<(PathBuf, String, PathBuf), String> {
+    let root = project_root(start).ok_or("no clpp.toml here or in a parent folder: give a file (clpp-boot build game.clp) or create a clpp.toml with [package] name")?;
+    let manifest = std::fs::read_to_string(root.join("clpp.toml")).map_err(|e| format!("cannot read clpp.toml: {}", e))?;
+    let SVal::Map(top) = crate::stdlib::parse_toml(&manifest)? else { return Err("clpp.toml: expected tables".into()) };
+    let Some(SVal::Map(package)) = field(&top, "package") else { return Err("clpp.toml needs a [package] table with name = \"...\"".into()) };
+    let name = text(package, "name").ok_or("clpp.toml: [package] needs name = \"...\"")?;
+    let entry = text(package, "entry").unwrap_or_else(|| "main.clp".to_string());
+    Ok((root.clone(), name, root.join(entry)))
+}
+
 /// One `[dependencies.<name>]` entry.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Dependency {
@@ -166,6 +178,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(&dir);
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    #[test]
+    fn project_name_and_entry() {
+        let base = temp("project");
+        std::fs::create_dir_all(base.join("src")).unwrap();
+        std::fs::write(base.join("clpp.toml"), "[package]
+name = \"game\"
+version = \"0.1.0\"
+entry = \"src/start.clp\"
+").unwrap();
+        let (root, name, entry) = project(&base.join("src")).unwrap();
+        assert_eq!(name, "game");
+        assert_eq!(root, base);
+        assert!(entry.ends_with("start.clp"));
+        std::fs::write(base.join("clpp.toml"), "[package]
+name = \"game\"
+").unwrap();
+        assert!(project(&base).unwrap().2.ends_with("main.clp"));
+        std::fs::write(base.join("clpp.toml"), "[package]
+version = \"1\"
+").unwrap();
+        assert!(project(&base).unwrap_err().contains("name"));
     }
 
     #[test]

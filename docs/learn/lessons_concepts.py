@@ -969,10 +969,11 @@ DEBUGGING = {"title": "Debugging", "menu": "CL++ Debugging", "blocks": [
 PACKAGES = {"title": "Packages", "menu": "CL++ Packages", "blocks": [
     ("p", "A package is a folder of CL++ files that another project uses: from a git repository, or from a folder on your machine. The project lists them in `clpp.toml`, `clpp-boot install` fetches them, and `link \"pkg:name/file.clp\"` links a file of a package."),
     ("h2", "clpp.toml"),
-    ("p", "Put it in the project's top folder. Each dependency is a table with `git` (and optionally `rev`, a tag, branch or commit) or `path`."),
+    ("p", "Put it in the project's top folder. `[package]` names the project; `entry` is the file it starts from (by default `main.clp`). Each dependency is a table with `git` (and optionally `rev`, a tag, branch or commit) or `path`."),
     ("syntax", '''[package]
 name = "game"
 version = "0.1.0"
+entry = "src/main.clp"
 
 [dependencies.utils]
 git = "https://github.com/someone/clpp-utils.git"
@@ -990,6 +991,11 @@ installed shared: ../shared (folder)'''),
         "`clpp.lock` records what each dependency resolved to (the commit of a git dependency).",
         "Add `clpp_packages/` to `.gitignore`: anyone can recreate it with `clpp-boot install`.",
     ]),
+    ("h2", "Build and run the project"),
+    ("p", "Inside a project, `clpp-boot build` needs no file: it type checks the `entry` and compiles it to `build/<name>.clpb`. `clpp-boot run` does the same and runs it on the VM; arguments after `run` go to the program's `args()`."),
+    ("syntax", '''> clpp-boot build
+built C:/games/game/build/game.clpb
+> clpp-boot run --level 3'''),
     ("h2", "Using a package"),
     ("syntax", '''link "pkg:utils/text.clp" as TextUtils
 link "pkg:shared/geometry.clp" as Geo

@@ -115,7 +115,8 @@ Mesma "definição de pronto" de antes. Em ordem:
 - `parse.rs` guarda os pares em `Program.styles` (com os erros do parser em CL++ para alvo/convenção desconhecidos ou repetidos); `analysis.rs` (`style_warnings`, `matches_convention`) dá os avisos para funções, métodos, variáveis (globais, locais, de laço, dentro de lambdas) e parâmetros. Teste `style_tests`.
 - O `clpp-boot check` e o editor dão os avisos de nome do `!style` (hoje só o verificador de nomes em CL++ lê a linha). Mesma mensagem: `naming style warning: functions name 'GetValue' should use camelCase`.
 
-### 16. Build de projeto
+### 16. Build de projeto — FEITO (04/12)
+- `packages::project` lê `name` e `entry`; `main.rs` (`project_build`) faz `build` sem arquivo e `run`. Teste `project_name_and_entry`; aulas Packages e Compile and Run.
 - `clpp-boot build` sem arquivo, numa pasta com `clpp.toml`: compila o `entry` do `[package]` (padrão `main.clp`) para `build/<nome>.clpb`; `clpp-boot run` compila e roda. Erro claro sem `clpp.toml`.
 
 ### 17. Gerador de documentação

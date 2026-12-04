@@ -90,7 +90,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | `clpp-boot golden`, `clpp-boot bootstrap` | done |
 | `clpp-boot lsp` | done |
 | Benchmarks (`benchmarks/run.py`) | done |
-| Project build (`clpp build` over a folder), incremental cache | planned |
+| Project build (`clpp build` over a folder), incremental cache | project build done (`clpp-boot build` / `run` use clpp.toml's entry); incremental cache planned |
 | Package manager (`clpp.toml`, lockfile, git dependencies) | done (`clpp-boot install`: git with `rev` and path dependencies, `clpp.lock`, `link "pkg:name/file.clp"` in the interpreter, compiler, checkers and editor) |
 | Test framework: `assert`, per-function discovery, failure diffs | done (`assert`, `assertEqual` with expected/got and the first differing line; `clpp-boot test` runs each `Test...` function on its own, filter by name) |
 | Doc generator from `<<{ }>>` | planned |
