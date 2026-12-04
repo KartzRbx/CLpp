@@ -1063,13 +1063,52 @@ number GetValue(number bad_name) {   << warning: functions name 'GetValue' shoul
     ]),
 ]}
 
+TYPEOF = {"title": "typeof", "menu": "CL++ typeof", "blocks": [
+    ("p", "`typeof(name)` is a type: the type that a variable was declared with. Write it where a type goes, and the variable follows that type. Change the original declaration and every `typeof` follows it."),
+    ("example", '''number lives = 3
+typeof(lives) extra = 2
+post(lives + extra)'''),
+    ("p", "A path with dots goes into fields: `typeof(hero.At)` is the type of the field `At` of `hero`."),
+    ("example", '''def Pos {
+    float X
+    float Y
+}
+def Hero {
+    string Name
+    Pos At
+}
+
+Hero ada = Hero { Name = "Ada", At = Pos { X = 1.0, Y = 2.0 } }
+typeof(ada.At) home = Pos { X = 0.0, Y = 0.0 }
+typeof(ada.Name) title = "the brave"
+post(ada.Name .: " " .: title .: " goes home to " .: home.X .: ", " .: home.Y)'''),
+    ("h2", "An alias of a type"),
+    ("p", "`def Name = typeof(path)` gives that type a name you can use anywhere, as with any alias."),
+    ("example", '''number score = 0
+def Score = typeof(score)
+
+Score Double(Score s) {
+    return s * 2
+}
+post(Double(21))'''),
+    ("h2", "Checked like the original"),
+    ("p", "A value of the wrong type is an error, exactly as if you had written the type itself:"),
+    ("error", '''number lives = 3
+typeof(lives) more = "five"'''),
+    ("list", [
+        "Inside `typeof(...)` goes a variable, or a variable followed by fields: `lives`, `hero.At`, `hero.At.X`. Calls and other expressions are not allowed.",
+        "The variable must be declared before it is used in `typeof`; otherwise it is an error (`'nothing' is not defined`).",
+        "`typeof` is only for the checker: when the program runs, the variable behaves as `auto`.",
+    ]),
+]}
+
 CONCEPT_INSERTS = [
     ("Methods", [VISIBILITY, OPERATORS, VALUE_DEFS, VECTORS, COLLECTIONS, ITERATORS]),
     ("Enums", [ENUM_DATA]),
     ("Inheritance", [ABSTRACT_FINAL]),
     ("Exceptions", [TYPED_ERRORS, DEFER]),
     ("Modules", [EXPORTING, PACKAGES, FILE_HEADERS]),
-    ("Type Conversion", [NUMBER_RULES]),
+    ("Type Conversion", [NUMBER_RULES, TYPEOF]),
     ("Table Functions", [COLLECTION_RULES]),
     ("Benchmarks", [PRACTICES, PERFORMANCE]),
     ("Editor", [EDITOR_MORE, DEBUGGING]),

@@ -1822,6 +1822,14 @@ impl<'a> Checker<'a> {
     /// a type parameter, a def/enum/alias/interface here, or `Module.Type`.
     fn check_type(&mut self, t: &TypeName, line: usize) {
         let name = t.base.as_str();
+        // `typeof(lives)`: the first name must exist.
+        if let Some(path) = name.strip_prefix("typeof:") {
+            let first = path.split('.').next().unwrap_or("");
+            if self.global(first).is_none() && !self.is_local(first) {
+                self.error_help(line, first, format!("'{}' is not defined", first), Some("typeof takes a variable declared before it".into()));
+            }
+            return;
+        }
         let builtin = matches!(
             name,
             "number" | "float" | "string" | "bool" | "void" | "auto" | "array" | "dictionary" | "optional" | "func" | "any" | "null"

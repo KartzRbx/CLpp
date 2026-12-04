@@ -56,7 +56,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | `defer` | done | Runs when its block ends (end, return, break, continue or error), last first, like Swift. Return value taken before; `return`/outer `break` inside a defer is an error. Interpreter and VM (inline code plus one TRY per defer). |
 | `if`, `while`, `do`, `for in`, `break`, `continue`, `guard`, `try`/`catch` | done | `break` outside a loop and a `guard` that does not leave are errors. |
 | `const`, `auto`, `export` | done | `const` cannot be assigned again (checker and interpreter). |
-| Structural types `def X = A & { F: T }`, `typeof(...)` | partial | Parsed and checked for duplicates; not used by the type checker. |
+| Structural types `def X = A & { F: T }`, `typeof(...)` | done | Intersections and `{ ... }` shapes are checked as interfaces; `typeof(lives)` and `typeof(hero.At)` are types, also in aliases (golden test `typeof`, lesson typeof). |
 | `public` / `private` | done | Enforced at runtime in `clpp-boot` interpreter (read and write). Private fields/methods are accessible only from methods of the same def or its subclasses. |
 | Interfaces / contracts | done | Structural: `def Named = { string Name }`, combined with `&`; any def with the members fits (golden test `interfaces`). |
 | Enums with data / tagged unions | done | `enum class Shape { Circle(float r), Point }`, `Shape::Circle(2.0)`, `match` binds fields (`Shape::Circle(r) =>`, `_` skips one). Checker: field count and types, bound names typed, exhaustiveness. Interpreter and VM. |

@@ -248,6 +248,21 @@ def TypingChecker {
         if (IsScalar(written)) {
             return written
         }
+        << `typeof:hero.At`: the type of a variable, then of each field.
+        if (len(written) > 7 and written[0 .. 7] == "typeof:") {
+            array<string> path = Text.split(written[7 .. len(written)], ".")
+            string current = @NameType(path[0])
+            number i = 1
+            while (i < len(path) and current != UNKNOWN) {
+                Found found = @Find(current, path[i])
+                if (found.Model < 0 or @Models[found.Model].Kinds[found.Member] != "field") {
+                    return UNKNOWN
+                }
+                current = @Resolve(@Models[found.Model].Written[found.Member], current, found.Model)
+                i += 1
+            }
+            return current
+        }
         number alias = find(@AliasNames, written)
         if (alias >= 0 and @AliasDepth < 16) {
             @AliasDepth += 1
@@ -1439,6 +1454,12 @@ def TypingChecker {
             Ast.NodeKind::Block => @Block(node)
             Ast.NodeKind::VariableDeclaration => {
                 string declared = node.TypeName
+                if (len(declared) > 7 and declared[0 .. 7] == "typeof:") {
+                    string first = Text.split(declared[7 .. len(declared)], ".")[0]
+                    if (not @IsLocal(first) and find(@GlobalNames, first) < 0) {
+                        @Error(node, "'" .: first .: "' is not defined")
+                    }
+                }
                 bool inferred = node.IsAuto or declared == "auto" or declared == ""
                 string target = UNKNOWN
                 if (not inferred) {
@@ -1830,6 +1851,20 @@ array<string> NativeParams(string signature) {
     return types
 }
 
+<< `lives`, `hero.At`: the path inside typeof(...); "" for other expressions.
+string TypeofPath(Ast.Node e) {
+    if (e.Kind == Ast.NodeKind::IdentifierExpression) {
+        return e.Name
+    }
+    if (e.Kind == Ast.NodeKind::MemberExpression and e.Name != "[]" and len(e.Children) > 0) {
+        string base = TypeofPath(e.Children[0])
+        if (base != "") {
+            return base .: "." .: e.Name
+        }
+    }
+    return ""
+}
+
 export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens, array<Linked.LinkedModule> linked, array<Linked.NativeModule> natives) {
     TypingChecker checker = TypingChecker {
         Tokens = tokens, Errors = {}, ScopeNames = {}, ScopeTypes = {},
@@ -1878,6 +1913,11 @@ export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens, a
             if (target.Kind == Ast.NodeKind::TypeReference and len(target.Children) == 0) {
                 push(checker.AliasNames, declaration.Name)
                 push(checker.AliasTargets, target.TypeName)
+            }
+            << `def Lives = typeof(lives)`
+            if (target.Kind == Ast.NodeKind::TypeofType and len(target.Children) == 1 and TypeofPath(target.Children[0]) != "") {
+                push(checker.AliasNames, declaration.Name)
+                push(checker.AliasTargets, "typeof:" .: TypeofPath(target.Children[0]))
             }
         }
     }

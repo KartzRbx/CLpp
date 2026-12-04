@@ -30,6 +30,15 @@ const NAME_KEYWORDS: &[&str] = &[
     "false", "for", "func", "guard", "if", "in", "link", "match", "not", "null", "or", "post", "private", "public",
     "report", "return", "shl", "shr", "template", "true", "try", "typename", "typeof", "warn", "while",
 ];
+/// `lives`, `hero.Pos`: the path `typeof(...)` names; None for other expressions.
+pub fn typeof_path(e: &Expr) -> Option<String> {
+    match &e.kind {
+        ExprKind::Ident(n) => Some(n.clone()),
+        ExprKind::Member(base, field) => Some(format!("{}.{}", typeof_path(base)?, field)),
+        _ => None,
+    }
+}
+
 const OPERATOR_WORDS: &[&str] = &["and", "or", "not", "in", "shl", "shr", "as", "true", "false", "null"];
 
 pub fn parse(tokens: Vec<Token>, file: &str, default_name: &str) -> PResult<Program> {
@@ -465,6 +474,23 @@ impl<'a> Parser<'a> {
         if t.text == "func" && t.kind == Tk::Ident && self.at(i + 1).kind == Tk::Ident {
             return true;
         }
+        // `typeof(lives) more = 4`: the closing ')' is followed by a name.
+        if t.text == "typeof" && t.kind == Tk::Ident && self.is_sym_at(i + 1, "(") {
+            let mut depth = 0i32;
+            let mut j = i + 1;
+            while !matches!(self.at(j).kind, Tk::Eof) {
+                if self.is_sym_at(j, "(") {
+                    depth += 1;
+                } else if self.is_sym_at(j, ")") {
+                    depth -= 1;
+                    if depth == 0 {
+                        return self.at(j + 1).kind == Tk::Ident && self.at(j + 1).line == self.at(j).line;
+                    }
+                }
+                j += 1;
+            }
+            return false;
+        }
         if t.kind != Tk::Ident
             || STATEMENT_WORDS.contains(&t.text.as_str())
             || OPERATOR_WORDS.contains(&t.text.as_str())
@@ -503,6 +529,17 @@ impl<'a> Parser<'a> {
         if self.eat_word("func") {
             return Ok(TypeName { base: "func".into(), args: Vec::new() });
         }
+        // `typeof(lives) more = 4`: the declared type of a global or of a
+        // field path, written as the type `typeof:lives`.
+        if self.is_word("typeof") && self.is_sym_at(self.pos + 1, "(") {
+            self.pos += 2;
+            let e = self.expr(0)?;
+            self.expect_sym(")")?;
+            return match typeof_path(&e) {
+                Some(path) => Ok(TypeName { base: format!("typeof:{}", path), args: Vec::new() }),
+                None => self.error("typeof takes a variable or a field path, such as typeof(lives) or typeof(hero.Pos)"),
+            };
+        }
         let mut base = self.expect_ident("type name")?;
         while self.is_sym(".") && self.at(self.pos + 1).kind == Tk::Ident {
             base.push('.');
@@ -531,9 +568,13 @@ impl<'a> Parser<'a> {
         loop {
             if self.eat_word("typeof") {
                 self.expect_sym("(")?;
-                self.expr(0)?;
+                let e = self.expr(0)?;
                 self.expect_sym(")")?;
-                shape = None;
+                // `def Lives = typeof(lives)`: an alias of that path's type.
+                match (typeof_path(&e), shape.as_mut()) {
+                    (Some(path), Some(s)) => s.parts.push(TypeName { base: format!("typeof:{}", path), args: Vec::new() }),
+                    _ => shape = None,
+                }
             } else if self.is_sym("{") {
                 let members = self.shape_members()?;
                 if let Some(s) = shape.as_mut() {

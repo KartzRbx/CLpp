@@ -20,7 +20,7 @@ fn esc(text: &str) -> String {
 
 /// `Vec2 __add(Vec2 other)` -> `Vec2 operator +(Vec2 other)`, as written.
 fn operators(signature: &str) -> String {
-    let mut out = signature.to_string();
+    let mut out = crate::ast::show_typeof(signature);
     for (inner, symbol) in [("__add(", "+("), ("__sub(", "-("), ("__mul(", "*("), ("__div(", "/("), ("__mod(", "%("), ("__eq(", "==("), ("__lt(", "<("), ("__neg(", "-(")] {
         out = out.replace(inner, &format!("operator {}", symbol));
     }

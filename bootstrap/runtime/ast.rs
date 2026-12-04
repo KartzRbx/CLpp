@@ -16,6 +16,22 @@ pub struct TypeName {
     pub args: Vec<TypeName>,
 }
 
+/// `typeof:hero.At more` -> `typeof(hero.At) more`: types as they were written,
+/// for hovers and generated docs.
+pub fn show_typeof(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(i) = rest.find("typeof:") {
+        out.push_str(&rest[..i]);
+        let after = &rest[i + 7..];
+        let end = after.find(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')).unwrap_or(after.len());
+        out.push_str(&format!("typeof({})", &after[..end]));
+        rest = &after[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
 impl TypeName {
     pub fn render(&self) -> String {
         if self.args.is_empty() {
@@ -235,4 +251,14 @@ pub struct Program {
     pub items: Vec<Item>,
     /// `!style functions=camelCase, ...`: (target, convention) pairs.
     pub styles: Vec<(String, String)>,
+}
+
+#[cfg(test)]
+mod typeof_tests {
+    #[test]
+    fn shows_typeof_as_written() {
+        assert_eq!(super::show_typeof("typeof:hero.At more"), "typeof(hero.At) more");
+        assert_eq!(super::show_typeof("array<typeof:x>"), "array<typeof(x)>");
+        assert_eq!(super::show_typeof("number n"), "number n");
+    }
 }

@@ -104,6 +104,34 @@ fn linked_alias(path: &str, name: &str) -> Option<(String, FileIndex)> {
 /// Canonical type of a type written in the file `ctx`.
 fn canon(written: &str, ctx: &FileIndex) -> String {
     let (base, args) = split_type(written.trim());
+    // `typeof:lives`, `typeof:hero.Pos`: the declared type of a global of this
+    // file, then of each field along the path.
+    if let Some(path) = base.strip_prefix("typeof:") {
+        if ALIAS_DEPTH.with(|d| d.get()) >= 8 {
+            return UNKNOWN.into();
+        }
+        let mut parts = path.split('.');
+        let first = parts.next().unwrap_or("");
+        let Some(var) = ctx.find(first).filter(|s| s.kind == SymKind::Variable) else { return UNKNOWN.into() };
+        let Some(mut ty) = var.ty.clone() else { return UNKNOWN.into() };
+        ALIAS_DEPTH.with(|d| d.set(d.get() + 1));
+        let mut current = canon(&ty, ctx);
+        for field in parts {
+            let name = current.split_once('@').map(|(n, _)| n.to_string()).unwrap_or_default();
+            match ctx.find(&name).filter(|s| s.kind == SymKind::Def).and_then(|d| d.children.iter().find(|c| c.name == field && c.kind == SymKind::Field)) {
+                Some(f) => {
+                    ty = f.ty.clone().unwrap_or_else(|| UNKNOWN.into());
+                    current = canon(&ty, ctx);
+                }
+                None => {
+                    current = UNKNOWN.into();
+                    break;
+                }
+            }
+        }
+        ALIAS_DEPTH.with(|d| d.set(d.get() - 1));
+        return current;
+    }
     let args: Vec<String> = args.iter().map(|a| canon(a, ctx)).collect();
     let base = match base.as_str() {
         _ if base.contains('@') => base, // already canonical (substituted type argument)

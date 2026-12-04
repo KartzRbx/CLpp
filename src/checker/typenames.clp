@@ -68,6 +68,10 @@ def TypeNameChecker {
 
     void Check(string written, number line) {
         for (string name in @Names(written)) {
+            << `typeof(lives)`: a variable, checked by the typing rules.
+            if (len(name) > 7 and name[0 .. 7] == "typeof:") {
+                continue
+            }
             number dot = Text.indexOf(name, ".")
             if (dot >= 0) {
                 string alias = name[0 .. dot]

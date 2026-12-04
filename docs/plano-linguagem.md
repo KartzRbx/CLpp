@@ -123,8 +123,9 @@ Mesma "definição de pronto" de antes. Em ordem:
 - `bootstrap/runtime/doc.rs`: `clpp-boot doc [arquivo|pasta] [-o saída]` usa o índice do verificador (assinaturas, `export`, tags `<<{ }>>`); membros públicos dos defs, operadores escritos como `operator +`. Teste `doc::tests`.
 - `clpp-boot doc <arquivo|pasta>`: uma página HTML por módulo com o que é exportado (assinaturas, `<<{ !desc ... }>>`, campos e métodos dos defs), no mesmo estilo do site.
 
-### 18. Tipos estruturais no verificador
+### 18. Tipos estruturais no verificador — FEITO (04/12)
 - `def X = A & { F: T }` e `typeof(...)` passam a valer como tipos (hoje só são lidos).
+- `typeof(variável)` e `typeof(variável.Campo...)` valem como tipo em declarações, parâmetros e aliases (`def Vidas = typeof(vidas)`), nos dois verificadores e nos dois parsers; em tempo de execução é `auto`. Interseções já eram checadas como interfaces. Golden `typeof`, casos em `errors.fail.clp`, aula typeof; hover mostra `typeof(...)`.
 
 ### 19. Concorrência
 - Tarefas e canais (`spawn`, `Channel<T>`) para lógica de jogo, cooperativos, iguais no interpretador e na VM.

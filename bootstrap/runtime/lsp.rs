@@ -365,7 +365,7 @@ pub fn initializer_at(prefix: &str) -> Option<(Vec<String>, Vec<String>)> {
 }
 
 pub fn hover_markdown(sym: &Sym) -> String {
-    let mut out = format!("```clpp\n{}\n```", sym.signature);
+    let mut out = format!("```clpp\n{}\n```", crate::ast::show_typeof(&sym.signature));
     let mut tags: Vec<(String, String)> = sym.docs.iter().filter(|(n, _)| n != "name").cloned().collect();
     tags.sort_by_key(|(n, _)| match n.as_str() {
         "value" => 0,

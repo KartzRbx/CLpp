@@ -377,6 +377,20 @@ export def Parser {
     }
 
     bool LooksLikeDeclaration(number index) {
+        << `typeof(lives) more = 4`: a name follows the closing ')'.
+        if (
+            index + 1 < len(@Tokens)
+            and @Text(index) == "typeof"
+            and @Tokens[index + 1].Kind == TokenModule.TokenKind::LeftParen
+        ) {
+            number close = index + 2;
+            while (close < len(@Tokens) and @Tokens[close].Kind != TokenModule.TokenKind::RightParen) {
+                close += 1;
+            }
+            return close + 1 < len(@Tokens)
+                and @Tokens[close + 1].Kind == TokenModule.TokenKind::Identifier
+                and @Tokens[close + 1].Line == @Tokens[close].Line;
+        }
         if (
             index >= len(@Tokens)
             or not @IsTypeWord(index)
@@ -421,6 +435,22 @@ export def Parser {
     }
 
     string ParseTypeName() {
+        << `typeof(hero.Pos)` is written as the type "typeof:hero.Pos".
+        if (
+            @Text(@Current) == "typeof"
+            and @Current + 1 < len(@Tokens)
+            and @Tokens[@Current + 1].Kind == TokenModule.TokenKind::LeftParen
+        ) {
+            @Current += 2;
+            string path = @Text(@Current);
+            @ExpectKind(TokenModule.TokenKind::Identifier, "a variable name in typeof(...)");
+            while (@MatchKind(TokenModule.TokenKind::MemberAccessOperator)) {
+                path = path .: "." .: @Text(@Current);
+                @ExpectKind(TokenModule.TokenKind::Identifier, "a field name in typeof(...)");
+            }
+            @ExpectKind(TokenModule.TokenKind::RightParen, "')' after typeof path");
+            return "typeof:" .: path;
+        }
         string typeName = @Text(@Current);
         if (not @IsTypeWord(@Current)) {
             report(

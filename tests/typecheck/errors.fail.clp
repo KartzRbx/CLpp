@@ -332,3 +332,22 @@ def Switches {
 for (Switch s in Switches { }) {
     post(s)
 }
+
+<< typeof(path): the declared type of a variable or of a field path
+def Tile {
+    float X
+    float Y
+}
+def Walker {
+    string Name
+    Tile At
+}
+number livesLeft = 3
+Walker walker = Walker { Name = "Ada", At = Tile { X = 1.0, Y = 2.0 } }
+def Lives = typeof(livesLeft)
+Lives moreLives = 4
+Lives fewerLives = "five"  << expect: 'fewerLives': expected number, got string
+typeof(livesLeft) flag = true  << expect: 'flag': expected number, got bool
+typeof(walker.At) spotted = 3  << expect: 'spotted': expected Tile, got number
+typeof(walker.Name) title = "hero"
+typeof(nowhere) missing = 1  << expect: 'nowhere' is not defined

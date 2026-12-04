@@ -1260,6 +1260,8 @@ impl Interp {
     }
 
     fn init_value(&mut self, frame: &mut Frame, ty: Option<&TypeName>, init: Option<&Expr>) -> R<Value> {
+        // `typeof(x)` only matters to the checker: at run time it is `auto`.
+        let ty = ty.filter(|t| !t.base.starts_with("typeof:"));
         match init {
             Some(e) => {
                 let v = self.eval_typed(frame, e, ty)?;
