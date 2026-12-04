@@ -1,6 +1,7 @@
 //! `clpp-vm <file.clpb> [args...]`: runs CL++ bytecode.
 
 mod cycles;
+mod dict;
 mod diag;
 mod frozen;
 mod json;

@@ -22,6 +22,7 @@ mod doc;
 mod packages;
 mod repl;
 mod cycles;
+mod dict;
 mod ast;
 mod diag;
 mod fmt;

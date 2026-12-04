@@ -93,6 +93,24 @@ const array<SymbolRule> SYMBOL_RULES = array<SymbolRule>(
     SymbolRule { Text = ";", Kind = TokenModule.TokenKind::Semicolon }
 );
 
+<< For each first character, the indexes of the rules that start with it, in
+<< the order of SYMBOL_RULES (longest first), so ScanSymbol tries only those.
+dictionary<string, array<number>> GroupSymbolRules() {
+    dictionary<string, array<number>> groups = {};
+    number index = 0;
+    while (index < len(SYMBOL_RULES)) {
+        string first = SYMBOL_RULES[index].Text[0];
+        if (not find(groups, first)) {
+            groups[first] = array<number>();
+        }
+        push(groups[first], index);
+        index += 1;
+    }
+    return groups;
+}
+
+const dictionary<string, array<number>> SYMBOLS_BY_FIRST = GroupSymbolRules();
+
 export def Lexer {
     string Source;
     number SourceLength;
@@ -538,8 +556,14 @@ export def Lexer {
     }
 
     void ScanSymbol(number startPosition, number startLine, number startColumn) {
-        number index = 0;
-        while (index < len(SYMBOL_RULES)) {
+        << Only rules that start with this character can match: comparing it
+        << first skips most of the rules without cutting the source.
+        string first = @Source[@Position];
+        array<number> candidates = {};
+        if (find(SYMBOLS_BY_FIRST, first)) {
+            candidates = SYMBOLS_BY_FIRST[first];
+        }
+        for (number index in candidates) {
             SymbolRule rule = SYMBOL_RULES[index];
             if (@Match(rule.Text)) {
                 while (@Position < startPosition + len(rule.Text)) {
@@ -553,7 +577,6 @@ export def Lexer {
                 }
                 return;
             }
-            index += 1;
         }
 
         report("unexpected character at " .: startLine .: ":" .: startColumn);

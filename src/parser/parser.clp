@@ -419,6 +419,8 @@ export def Parser {
                         cursor += 1;
                         break;
                     }
+                } else if (text != "," and text != "." and not @IsTypeWord(cursor)) {
+                    return false;
                 }
                 cursor += 1;
             }
@@ -1641,6 +1643,10 @@ export def Parser {
                     return cursor < len(@Tokens)
                         and @Tokens[cursor].Kind == TokenModule.TokenKind::LeftParen;
                 }
+            } else if (text != "," and text != "." and not @IsTypeWord(cursor)) {
+                << `i < len(items)`: not a type, stop here instead of
+                << looking for a '>' until the end of the file.
+                return false;
             }
             cursor += 1;
         }

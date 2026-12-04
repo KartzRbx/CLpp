@@ -29,6 +29,9 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 
 ### Desempenho
 - VM de 1,6x a 2,6x mais rápida nos benchmarks: atalhos para números, chamadas sem lista de argumentos, builtins de laço e `match`, tabela de operadores e molde de valores padrão por def.
+- Dicionários com índice de hash nos dois motores: busca, troca e `remove` deixam de percorrer todas as chaves (5.000 chaves: 1,55 s → 0,06 s na VM).
+- Interpretador de 1,2x a 2,2x mais rápido nos benchmarks: hash rápido para variáveis e atribuição sem alocar.
+- Compilador em CL++ compilando a si mesmo: 16,4 s → 1,8 s na VM e 20 s → 8,3 s no interpretador (índice e tamanho de texto sem varrer a string, lexer que só testa os símbolos com o primeiro caractere certo, parser que não olha até o fim do arquivo a cada `<`).
 
 ### Correções
 - `NaN <= x` e `NaN >= x` davam `true`; agora dão `false`, no interpretador e na VM.

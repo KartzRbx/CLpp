@@ -11,7 +11,42 @@ use crate::ast::*;
 use crate::stdlib::{self, SVal};
 use crate::{lex, parse};
 use std::cell::RefCell;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
+
+/// Variables are looked up by name all the time: a fast hash (FxHash) for
+/// these maps instead of the default one, which is built to resist attacks.
+type HashMap<K, V> = std::collections::HashMap<K, V, std::hash::BuildHasherDefault<FastHash>>;
+
+#[derive(Default, Clone, Copy)]
+pub struct FastHash(u64);
+
+impl std::hash::Hasher for FastHash {
+    fn write(&mut self, bytes: &[u8]) {
+        let mut chunks = bytes.chunks_exact(8);
+        for chunk in &mut chunks {
+            self.add(u64::from_le_bytes(chunk.try_into().unwrap()));
+        }
+        for &b in chunks.remainder() {
+            self.add(b as u64);
+        }
+    }
+    fn write_u8(&mut self, b: u8) {
+        self.add(b as u64);
+    }
+    fn write_usize(&mut self, n: usize) {
+        self.add(n as u64);
+    }
+    fn finish(&self) -> u64 {
+        self.0
+    }
+}
+
+impl FastHash {
+    #[inline]
+    fn add(&mut self, word: u64) {
+        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(0x51_7c_c1_b7_27_22_0a_95);
+    }
+}
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
@@ -82,7 +117,23 @@ impl crate::cycles::Node for RefCell<Vec<Value>> {
     }
 }
 
-impl crate::cycles::Node for RefCell<Vec<(Value, Value)>> {
+use crate::dict::Dict;
+
+impl crate::dict::Key for Value {
+    fn key_hash(&self) -> Option<u64> {
+        use crate::dict::{hash_number, hash_text, mix};
+        match self {
+            Value::Int(i) => Some(hash_number(Some(*i), None)),
+            Value::Float(f) => Some(hash_number(None, Some(*f))),
+            Value::Str(t) => Some(hash_text(&t.text)),
+            Value::Bool(b) => Some(mix(4, *b as u64)),
+            Value::Null => Some(5),
+            _ => None,
+        }
+    }
+}
+
+impl crate::cycles::Node for RefCell<Dict<Value>> {
     fn edges(&self, out: &mut Vec<usize>) -> bool {
         let Ok(entries) = self.try_borrow() else { return false };
         for (k, v) in entries.iter() {
@@ -255,7 +306,7 @@ pub enum Value {
     Float(f64),
     Str(Rc<Str>),
     Array(Rc<RefCell<Vec<Value>>>),
-    Dict(Rc<RefCell<Vec<(Value, Value)>>>),
+    Dict(Rc<RefCell<Dict<Value>>>),
     Object(Rc<Object>),
     Enum(Rc<EnumInfo>, usize, Vec<Value>),
     EnumType(Rc<EnumInfo>),
@@ -279,7 +330,7 @@ impl Value {
     }
 
     fn dict(entries: Vec<(Value, Value)>) -> Value {
-        Value::Dict(tracked(RefCell::new(entries)))
+        Value::Dict(tracked(RefCell::new(Dict::new(entries))))
     }
 
     fn type_name(&self) -> String {
@@ -537,7 +588,7 @@ struct Frame {
 
 impl Frame {
     fn new(module: Rc<Module>, this: Option<Rc<Object>>) -> Frame {
-        Frame { scopes: vec![HashMap::new()], types: HashMap::new(), this, module }
+        Frame { scopes: vec![HashMap::default()], types: HashMap::default(), this, module }
     }
 }
 
@@ -593,7 +644,7 @@ const MAX_CALL_DEPTH: usize = 20_000;
 
 impl Interp {
     pub fn new(args: Vec<String>) -> Interp {
-        Interp { captured: None, modules: HashMap::new(), loading: Vec::new(), args, depth: 0, debug: None, call_stack: Vec::new() }
+        Interp { captured: None, modules: HashMap::default(), loading: Vec::new(), args, depth: 0, debug: None, call_stack: Vec::new() }
     }
 
     /// A module that lives for a whole REPL session.
@@ -602,9 +653,9 @@ impl Interp {
             name: "repl".into(),
             path: path.to_path_buf(),
             shown: "<repl>".into(),
-            globals: RefCell::new(HashMap::new()),
+            globals: RefCell::new(HashMap::default()),
             exports: RefCell::new(HashSet::new()),
-            types: RefCell::new(HashMap::new()),
+            types: RefCell::new(HashMap::default()),
             consts: RefCell::new(HashSet::new()),
             returned: RefCell::new(None),
         });
@@ -702,9 +753,9 @@ impl Interp {
             name: program.module_name.clone(),
             path: canonical.clone(),
             shown: shown_path(&canonical),
-            globals: RefCell::new(HashMap::new()),
+            globals: RefCell::new(HashMap::default()),
             exports: RefCell::new(HashSet::new()),
-            types: RefCell::new(HashMap::new()),
+            types: RefCell::new(HashMap::default()),
             consts: RefCell::new(HashSet::new()),
             returned: RefCell::new(None),
         });
@@ -769,11 +820,11 @@ impl Interp {
                     (decl.name.clone(), Value::Func(decl.clone(), module.clone()), *exported)
                 }
                 Item::Def { decl, exported } => {
-                    let mut field_index = HashMap::new();
+                    let mut field_index = HashMap::default();
                     for (i, f) in decl.fields.iter().enumerate() {
                         field_index.insert(f.name.clone(), i);
                     }
-                    let mut methods = HashMap::new();
+                    let mut methods = HashMap::default();
                     for m in &decl.methods {
                         methods.insert(m.name.clone(), (m.clone(), module.clone()));
                     }
@@ -954,7 +1005,7 @@ impl Interp {
     // ================================================================ statements
 
     fn exec_block(&mut self, frame: &mut Frame, stmts: &[Stmt]) -> R<()> {
-        frame.scopes.push(HashMap::new());
+        frame.scopes.push(HashMap::default());
         let result = self.run_stmts(frame, stmts);
         frame.scopes.pop();
         result
@@ -1009,7 +1060,7 @@ impl Interp {
         if !Rc::ptr_eq(e, &info) || *i != index {
             return Ok(Some(None));
         }
-        let mut bound = HashMap::new();
+        let mut bound = HashMap::default();
         if let Some(names) = names {
             if names.len() != fields.len() {
                 return fail(format!("{}::{} has {} field(s), the pattern names {}", info.decl.name, variant, fields.len(), names.len()));
@@ -1085,11 +1136,10 @@ impl Interp {
                 }
                 scope.insert(name.clone(), value);
                 // A marker next to the name, so const-ness follows its scope.
-                let marker = const_marker(name);
                 if *is_const {
-                    scope.insert(marker, Value::Null);
+                    scope.insert(const_marker(name), Value::Null);
                 } else {
-                    scope.remove(&marker);
+                    with_const_marker(name, |marker| scope.remove(marker));
                 }
                 match ty.as_ref().filter(|t| stdlib::is_numeric_type(&t.base)) {
                     Some(t) => frame.types.insert(name.clone(), t.base.clone()),
@@ -1154,7 +1204,7 @@ impl Interp {
                     other => return fail(format!("cannot iterate over {}", other.type_name())),
                 };
                 for item in items {
-                    let mut scope = HashMap::new();
+                    let mut scope = HashMap::default();
                     scope.insert(name.clone(), item);
                     frame.scopes.push(scope);
                     let result = self.exec_block(frame, body);
@@ -1171,7 +1221,7 @@ impl Interp {
                 let value = self.eval(frame, subject)?;
                 for arm in arms {
                     let mut hit = false;
-                    let mut bound = HashMap::new();
+                    let mut bound = HashMap::default();
                     for pattern in &arm.patterns {
                         hit = match pattern {
                             None => true,
@@ -1225,7 +1275,7 @@ impl Interp {
                                 }
                             };
                             let Some(value) = bound else { continue };
-                            let mut scope = HashMap::new();
+                            let mut scope = HashMap::default();
                             if let Some(name) = &c.binding {
                                 scope.insert(name.clone(), value);
                             }
@@ -1331,21 +1381,27 @@ impl Interp {
     }
 
     fn assign_name(&self, frame: &mut Frame, name: &str, value: Value) -> R<()> {
-        let constant = match frame.scopes.iter().rev().find(|s| s.contains_key(name)) {
-            Some(scope) => scope.contains_key(&const_marker(name)),
+        let found = frame.scopes.iter().rposition(|s| s.contains_key(name));
+        let constant = match found {
+            Some(i) => with_const_marker(name, |marker| frame.scopes[i].contains_key(marker)),
             None => frame.module.consts.borrow().contains(name),
         };
         if constant {
             return fail(format!("'{}' is a const and cannot change", name));
         }
-        let in_scope = frame.scopes.iter().any(|s| s.contains_key(name));
-        let declared = if in_scope { frame.types.get(name).cloned() } else { frame.module.types.borrow().get(name).cloned() };
-        let value = match declared {
-            Some(t) => coerce_number(&t, value, false)?,
-            None => value,
+        let value = if found.is_some() {
+            match frame.types.get(name) {
+                Some(t) => coerce_number(t, value, false)?,
+                None => value,
+            }
+        } else {
+            match frame.module.types.borrow().get(name) {
+                Some(t) => coerce_number(t, value, false)?,
+                None => value,
+            }
         };
-        for scope in frame.scopes.iter_mut().rev() {
-            if let Some(slot) = scope.get_mut(name) {
+        if let Some(i) = found {
+            if let Some(slot) = frame.scopes[i].get_mut(name) {
                 *slot = value;
                 return Ok(());
             }
@@ -1526,24 +1582,24 @@ impl Interp {
                 Ok(Value::array(values))
             }
             ExprKind::DictLit(entries) => {
-                let mut values: Vec<(Value, Value)> = Vec::with_capacity(entries.len());
+                let mut values: Dict<Value> = Dict::new(Vec::with_capacity(entries.len()));
                 for (key, expr) in entries {
                     let k = match key {
                         DictKey::Name(n) => Value::str(n.clone()),
                         DictKey::Expr(k) => self.eval(frame, k)?,
                     };
                     let v = self.eval(frame, expr)?;
-                    if values.iter().any(|(existing, _)| values_equal(existing, &k)) {
+                    if values.position(&k, values_equal).is_some() {
                         return fail(format!("duplicate dictionary key {}", to_text(&k)));
                     }
-                    values.push((k, v));
+                    values.push(k, v);
                 }
-                Ok(Value::dict(values))
+                Ok(Value::Dict(tracked(RefCell::new(values))))
             }
             ExprKind::TypedCollection(ty, args) => self.typed_collection(frame, ty, args),
             ExprKind::Lambda(decl) => {
                 // Capture every visible local by value; objects stay shared.
-                let mut captured = HashMap::new();
+                let mut captured = HashMap::default();
                 for scope in &frame.scopes {
                     for (k, v) in scope {
                         captured.insert(k.clone(), v.clone());
@@ -1844,7 +1900,7 @@ impl Interp {
             for (name, value) in captured.borrow().iter() {
                 frame.scopes[0].insert(name.clone(), value.clone());
             }
-            frame.scopes.push(HashMap::new());
+            frame.scopes.push(HashMap::default());
         }
         let params_scope = frame.scopes.len() - 1;
         for (name, value) in decl.params.iter().zip(args) {
@@ -1999,8 +2055,8 @@ impl Interp {
                     }
                     (Value::Dict(d), key) => {
                         let mut entries = d.borrow_mut();
-                        match entries.iter().position(|(k, _)| values_equal(k, key)) {
-                            Some(p) => Ok(entries.remove(p).1),
+                        match entries.position(key, values_equal) {
+                            Some(p) => Ok(entries.remove_at(p).1),
                             None => fail(format!("key {} not found", to_text(key))),
                         }
                     }
@@ -2017,7 +2073,7 @@ impl Interp {
                         Some(byte) => s.text[..byte].chars().count() as i64,
                         None => -1,
                     })),
-                    (Value::Dict(d), key) => Ok(Value::Bool(d.borrow().iter().any(|(k, _)| values_equal(k, key)))),
+                    (Value::Dict(d), key) => Ok(Value::Bool(d.borrow().position(key, values_equal).is_some())),
                     _ => fail("find() expects (array, value), (string, string) or (dictionary, key)"),
                 }
             }
@@ -2071,9 +2127,9 @@ fn native_module(name: &str) -> Option<Rc<Module>> {
         name: short.into(),
         path: PathBuf::from(name),
         shown: name.into(),
-        globals: RefCell::new(HashMap::new()),
+        globals: RefCell::new(HashMap::default()),
         exports: RefCell::new(HashSet::new()),
-        types: RefCell::new(HashMap::new()),
+        types: RefCell::new(HashMap::default()),
         consts: RefCell::new(HashSet::new()),
         returned: RefCell::new(None),
     };
@@ -2278,8 +2334,8 @@ fn get_index(target: &Value, key: &Value) -> R<Value> {
             let (a, b) = range_of(*x, *y, s.char_len())?;
             Ok(Value::str(s.slice(a, b)))
         }
-        (Value::Dict(d), key) => match d.borrow().iter().find(|(k, _)| values_equal(k, key)) {
-            Some((_, v)) => Ok(v.clone()),
+        (Value::Dict(d), key) => match d.borrow().get(key, values_equal) {
+            Some(v) => Ok(v.clone()),
             None => fail(format!("key {} not found in dictionary", to_text(key))),
         },
         (t, k) => fail(format!("cannot index {} with {}", t.type_name(), k.type_name())),
@@ -2296,11 +2352,7 @@ fn set_index(target: &Value, key: Value, value: Value) -> R<()> {
             Ok(())
         }
         (Value::Dict(d), _) => {
-            let mut entries = d.borrow_mut();
-            match entries.iter_mut().find(|(k, _)| values_equal(k, &key)) {
-                Some(entry) => entry.1 = value,
-                None => entries.push((key, value)),
-            }
+            d.borrow_mut().set(key, value, values_equal);
             Ok(())
         }
         (Value::Str(_), _) => fail("strings are immutable"),
@@ -2435,6 +2487,21 @@ fn const_marker(name: &str) -> String {
     format!("\0const:{}", name)
 }
 
+thread_local! {
+    static MARKER: RefCell<String> = RefCell::new(String::new());
+}
+
+/// `f(&const_marker(name))` without making a new text each time.
+fn with_const_marker<T>(name: &str, f: impl FnOnce(&str) -> T) -> T {
+    MARKER.with(|m| {
+        let mut m = m.borrow_mut();
+        m.clear();
+        m.push_str("\0const:");
+        m.push_str(name);
+        f(&m)
+    })
+}
+
 #[cfg(test)]
 mod cycle_tests {
     use super::*;
@@ -2466,8 +2533,8 @@ mod cycle_tests {
         {
             let d = Value::dict(Vec::new());
             if let Value::Dict(rc) = &d {
-                rc.borrow_mut().push((Value::str("self"), d.clone()));
-                rc.borrow_mut().push((Value::str("kept"), kept.clone()));
+                rc.borrow_mut().push(Value::str("self"), d.clone());
+                rc.borrow_mut().push(Value::str("kept"), kept.clone());
             }
         }
         assert_eq!(collect_cycles(), 1);
