@@ -24,6 +24,12 @@ const STATEMENT_WORDS: &[&str] = &[
     "if", "else", "while", "do", "for", "guard", "try", "catch", "break", "continue", "return",
     "link", "export", "def", "enum", "const", "auto", "match", "func", "defer",
 ];
+/// Keywords of src/lexer/lexer.clp (types are reported separately).
+const NAME_KEYWORDS: &[&str] = &[
+    "and", "as", "auto", "break", "catch", "class", "const", "continue", "def", "defer", "do", "else", "enum", "export",
+    "false", "for", "func", "guard", "if", "in", "link", "match", "not", "null", "or", "post", "private", "public",
+    "report", "return", "shl", "shr", "template", "true", "try", "typename", "typeof", "warn", "while",
+];
 const OPERATOR_WORDS: &[&str] = &["and", "or", "not", "in", "shl", "shr", "as", "true", "false", "null"];
 
 pub fn parse(tokens: Vec<Token>, file: &str, default_name: &str) -> PResult<Program> {
@@ -124,6 +130,11 @@ impl<'a> Parser<'a> {
         // rejected by the self-hosted compiler too.
         if matches!(self.tok().text.as_str(), "number" | "float" | "string" | "bool" | "void") && self.tok().kind == Tk::Ident {
             return self.error(&format!("'{}' is a type and cannot be used as a {}", self.tok().text, what));
+        }
+        // The keywords of the self-hosted lexer (src/lexer/lexer.clp) are not
+        // names there either: `bool defer` or `Node link` must fail here too.
+        if NAME_KEYWORDS.contains(&self.tok().text.as_str()) && self.tok().kind == Tk::Ident {
+            return self.error(&format!("'{}' is a keyword and cannot be used as a {}", self.tok().text, what));
         }
         Ok((self.expect_ident(what)?, pos))
     }
@@ -406,7 +417,7 @@ impl<'a> Parser<'a> {
         if !self.is_sym(")") {
             loop {
                 param_types.push(self.type_name()?);
-                params.push(self.expect_ident("parameter name")?);
+                params.push(self.ident_at("parameter name")?.0);
                 if !self.eat_sym(",") {
                     break;
                 }
@@ -558,7 +569,7 @@ impl<'a> Parser<'a> {
                 let mut list = Vec::new();
                 while !self.is_sym(")") {
                     let pt = self.type_name()?;
-                    let pn = self.expect_ident("parameter name")?;
+                    let pn = self.ident_at("parameter name")?.0;
                     list.push((pt, pn));
                     if !self.eat_sym(",") {
                         break;
@@ -740,7 +751,7 @@ impl<'a> Parser<'a> {
                     // `(e)` or `(NotFound e)` / `(Errors.NotFound e)`.
                     let untyped = self.tok().kind == Tk::Ident && self.is_sym_at(self.pos + 1, ")");
                     let ty = if untyped { None } else { Some(self.type_name()?) };
-                    let name = self.expect_ident("error name in catch")?;
+                    let name = self.ident_at("error name in catch")?.0;
                     self.expect_sym(")")?;
                     (ty, Some(name))
                 } else {
@@ -1198,7 +1209,7 @@ impl<'a> Parser<'a> {
                     if !self.is_sym(")") {
                         loop {
                             param_types.push(self.type_name()?);
-                            params.push(self.expect_ident("parameter name")?);
+                            params.push(self.ident_at("parameter name")?.0);
                             if !self.eat_sym(",") {
                                 break;
                             }
@@ -1347,4 +1358,22 @@ pub fn operator_call(op: &str) -> Option<(&'static str, bool, bool)> {
         ">=" => ("__lt", false, true),
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod name_tests {
+    fn parses(source: &str) -> bool {
+        let tokens = crate::lex::lex(source, "<test>").unwrap();
+        super::parse(tokens, "<test>", "test").is_ok()
+    }
+
+    #[test]
+    fn keywords_of_the_self_hosted_lexer_are_not_names() {
+        assert!(!parses("bool defer = true\n"));
+        assert!(!parses("void Run(string link) {\n}\n"));
+        assert!(!parses("number auto = 1\n"));
+        assert!(!parses("string number = \"x\"\n"));
+        // Contextual words stay usable.
+        assert!(parses("number value = 1\nnumber final = 2\nnumber operator = 3\n"));
+    }
 }

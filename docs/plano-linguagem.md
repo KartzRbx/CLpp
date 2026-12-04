@@ -94,7 +94,7 @@ Se o `clpp-boot.exe` estiver travado pelo VS Code, renomear antes de compilar.
   - `typing.clp`: inferência conservadora (escalares, defs, enums, arrays, dicionários, `func`, `optional` com estreitamento, genéricos, apelidos, arquivos ligados, nativos) com declarações, atribuições, retornos, condições, operadores (inclusive `operator` de defs), chamadas, built-ins, membros, `!private`, `abstract`, `value def`, padrões de campos, variantes, `match`, índices, `for-in` e literais decimais em tipos inteiros.
   - `linked.clp`: lê os arquivos do `link`, a pasta `std/` e as assinaturas nativas de `std/natives.txt` (gerado por `clpp-boot signatures`; um teste Rust garante que está em dia).
 - Fora do escopo desta etapa: avisos (código inalcançável, divisão inteira em float...) não são comparados; o compilador ainda usa o verificador Rust (`clpp-boot build`), trocar é uma decisão à parte.
-- Achado: o parser Rust aceita palavras-chave como nomes (`bool defer`, `Ast.Node link`, `bool auto`), o parser em CL++ não. Alinhar na etapa 14.
+- Achado e corrigido (03/12): o parser Rust aceitava palavras-chave como nomes (`bool defer`, `Ast.Node link`, `bool auto`); agora recusa as mesmas do lexer em CL++ (`NAME_KEYWORDS` em `parse.rs`, teste `name_tests`).
 
 ### 13. Pacotes — FEITO (02/12)
 - `clpp.toml` com `[dependencies.nome]` (`git` + `rev` opcional, ou `path`), `clpp-boot install` (clona em `clpp_packages/nome/`, grava `clpp_packages/nome.path` para pasta local, escreve `clpp.lock`) e `link "pkg:nome/arquivo.clp"`, resolvido a partir do `clpp.toml` mais próximo acima do arquivo.
