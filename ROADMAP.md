@@ -63,7 +63,8 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Typed errors | done | `report(NotFound { ... })` + `catch (NotFound e)`; see the core table above. `Result<T, E>` + `?` is not planned. |
 | Iterator protocol | done | `for (T x in obj)` over a def with `array<T> Items()` (called once when the loop starts); generics and inheritance; the checker types the loop variable. Interpreter and VM. |
 | Concurrency | done | `@clpp.tasks`: cooperative `Scheduler` (tasks run one tick at a time, `Sleep`, `Stop`) and `Channel<T>`, written in CL++ (golden test `tasks`, lesson Tasks). No threads. |
-| Operator overloading, attributes, macros/comptime, FFI | planned | Proposals in section 6. |
+| Operator overloading | done | `__add`, `__sub`, `__mul`, `__div`, `__mod`, `__eq`, `__lt`, `__neg` methods in a def (lesson Operators on Defs). |
+| Attributes, macros/comptime, FFI | planned | Proposals in section 6. |
 
 ## 2. Compiler and runtimes
 
@@ -90,11 +91,11 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | `clpp-boot golden`, `clpp-boot bootstrap` | done |
 | `clpp-boot lsp` | done |
 | Benchmarks (`benchmarks/run.py`) | done |
-| Project build (`clpp build` over a folder), incremental cache | project build done (`clpp-boot build` / `run` use clpp.toml's entry); incremental cache planned |
+| Project build (`clpp build` over a folder), incremental cache | done (`clpp-boot build` / `run` use clpp.toml's entry; the `.clpb` is reused while the program, what it links and the compiler are unchanged, `--force` to rebuild) |
 | Package manager (`clpp.toml`, lockfile, git dependencies) | done (`clpp-boot install`: git with `rev` and path dependencies, `clpp.lock`, `link "pkg:name/file.clp"` in the interpreter, compiler, checkers and editor) |
 | Test framework: `assert`, per-function discovery, failure diffs | done (`assert`, `assertEqual` with expected/got and the first differing line; `clpp-boot test` runs each `Test...` function on its own, filter by name) |
 | Doc generator from `<<{ }>>` | done (`clpp-boot doc`: one page per module with what it exports and its doc comments) |
-| Debugger (Debug Adapter Protocol), profiler | debugger done (`clpp-boot debug`: breakpoints, step over/into/out, call stack, locals/globals, hover values); profiler planned |
+| Debugger (Debug Adapter Protocol), profiler | done (`clpp-boot debug`: breakpoints, step over/into/out, call stack, locals/globals, hover values; `clpp-vm --profile`: instructions and calls per function, instructions per kind) |
 | Online playground (VM in WebAssembly) | planned |
 
 ## 4. Editor (VS Code + language server)

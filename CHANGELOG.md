@@ -7,6 +7,9 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- `clpp-vm --profile` (e `clpp-boot build --profile --run`): instruções e chamadas por função e por tipo de instrução, sem custo quando desligado.
+- `clpp-boot build` reaproveita o `.clpb` quando nada mudou (o programa, o que ele linka, o compilador): `up to date`; `--force` compila de novo.
+- `clpp-boot --help` lista todos os comandos.
 - O parser continua depois de um erro de sintaxe: `clpp-boot check` e o editor mostram todos (até 20).
 - Gramática Tree-sitter em `editors/tree-sitter-clpp` (Neovim, Helix, Zed, GitHub).
 - `CONTRIBUTING.md`, este `CHANGELOG.md` e a política de versões.

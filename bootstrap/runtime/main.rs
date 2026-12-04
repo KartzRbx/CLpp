@@ -320,7 +320,7 @@ fn bootstrap() -> bool {
 
 fn usage() -> ExitCode {
     eprintln!(
-        "usage:\n  clpp-boot <file.clp> [args...]\n  clpp-boot test [dir or file] [name]\n  clpp-boot check <file.clp>...\n  clpp-boot repl\n  clpp-boot lsp"
+        "usage:\n  clpp-boot <file.clp> [args...]        type check and run\n  clpp-boot --no-check <file.clp>       run without type checking\n  clpp-boot check <file.clp>...         find errors without running\n  clpp-boot build <file.clp> [-o out.clpb] [--force] [--profile] [--run [args...]]\n  clpp-boot build | run [args...]       the project of clpp.toml\n  clpp-boot test [dir or file] [name]\n  clpp-boot fmt [--check] <file.clp>...\n  clpp-boot doc [file or dir] [-o out]\n  clpp-boot install\n  clpp-boot repl | debug | lsp\n  clpp-boot golden | bootstrap | selfcheck | signatures   (working on CL++ itself)"
     );
     ExitCode::from(2)
 }
@@ -358,14 +358,24 @@ fn project_build(options: &[String], run: bool) -> bool {
 fn build(argv: &[String]) -> bool {
     use std::process::Command;
     let Some(input) = argv.first() else {
-        eprintln!("usage: clpp-boot build <file.clp> [-o out.clpb] [--run [args...]]");
+        eprintln!("usage: clpp-boot build <file.clp> [-o out.clpb] [--force] [--profile] [--run [args...]]");
         return false;
     };
     let mut output = Path::new(input).with_extension("clpb").to_string_lossy().to_string();
     let mut run_args: Option<Vec<String>> = None;
+    let mut force = false;
+    let mut profile = false;
     let mut i = 1;
     while i < argv.len() {
         match argv[i].as_str() {
+            "--force" => {
+                force = true;
+                i += 1;
+            }
+            "--profile" => {
+                profile = true;
+                i += 1;
+            }
             "-o" if i + 1 < argv.len() => {
                 output = argv[i + 1].clone();
                 i += 2;
@@ -421,18 +431,85 @@ fn build(argv: &[String]) -> bool {
         eprintln!("compiler sources (src/clpp.clp) not found");
         return false;
     };
-    let compiled = Command::new(&exe).arg("--no-check").arg(&compiler).arg(input).arg(&output).status();
-    if !matches!(compiled, Ok(s) if s.success()) {
-        eprintln!("build failed while compiling {}", input);
-        return false;
+    // Nothing changed since the last build (the program, the files it links,
+    // the compiler, this binary): the bytecode is reused.
+    let stamp = build_stamp(Path::new(input), &compiler, &exe);
+    let stamp_file = stamp_path(&output);
+    if !force && stamp_file.as_ref().and_then(|f| std::fs::read_to_string(f).ok()) == Some(stamp.clone() + &output_marker(&output)) {
+        println!("up to date {}", output);
+    } else {
+        let compiled = Command::new(&exe).arg("--no-check").arg(&compiler).arg(input).arg(&output).status();
+        if !matches!(compiled, Ok(s) if s.success()) {
+            eprintln!("build failed while compiling {}", input);
+            return false;
+        }
+        if let Some(f) = &stamp_file {
+            let _ = std::fs::create_dir_all(f.parent().unwrap());
+            let _ = std::fs::write(f, stamp + &output_marker(&output));
+        }
+        println!("built {}", output);
     }
-    println!("built {}", output);
     // 3. Optionally run it.
     if let Some(args) = run_args {
         let vm = exe.with_file_name(if cfg!(windows) { "clpp-vm.exe" } else { "clpp-vm" });
-        return matches!(Command::new(vm).arg(&output).args(args).status(), Ok(s) if s.success());
+        let mut command = Command::new(vm);
+        if profile {
+            command.arg("--profile");
+        }
+        return matches!(command.arg(&output).args(args).status(), Ok(s) if s.success());
     }
     true
+}
+
+/// What a build depends on, as one hash: the program and every file it links,
+/// the compiler sources, the standard library written in CL++, and this binary.
+fn build_stamp(input: &Path, compiler: &Path, exe: &Path) -> String {
+    use dict::{hash_text, mix};
+    let loader = |p: &Path| std::fs::read_to_string(p).ok();
+    let mut files = analysis::linked_files(input, &loader);
+    let mut dirs: Vec<PathBuf> = compiler.parent().map(|d| d.to_path_buf()).into_iter().collect();
+    dirs.extend(stdlib::std_dir());
+    while let Some(dir) = dirs.pop() {
+        let Ok(entries) = std::fs::read_dir(&dir) else { continue };
+        for entry in entries.flatten() {
+            let path = entry.path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().map(|e| e == "clp").unwrap_or(false) {
+                if let Some(text) = loader(&path) {
+                    files.push((path, text));
+                }
+            }
+        }
+    }
+    files.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut h = 0u64;
+    for (path, text) in &files {
+        h = mix(mix(h, hash_text(&path.to_string_lossy())), hash_text(text));
+    }
+    format!("{:016x} {}\n", h, file_marker(exe))
+}
+
+/// Size and modification time: enough to see that a file was replaced.
+fn file_marker(path: &Path) -> String {
+    match std::fs::metadata(path) {
+        Ok(m) => {
+            let modified = m.modified().ok().and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_nanos()).unwrap_or(0);
+            format!("{} {}", m.len(), modified)
+        }
+        Err(_) => "missing".into(),
+    }
+}
+
+fn output_marker(output: &str) -> String {
+    file_marker(Path::new(output))
+}
+
+/// Where the stamp of a build output is kept (outside the project).
+fn stamp_path(output: &str) -> Option<PathBuf> {
+    // Not canonicalize: it fails before the first build, and the key must not change.
+    let full = std::env::current_dir().ok()?.join(output);
+    Some(std::env::temp_dir().join("clpp-build").join(format!("{:016x}", dict::hash_text(&full.to_string_lossy()))))
 }
 
 /// `check --expect`: every `<< expect: text` comment must match an error on

@@ -147,6 +147,10 @@ Mesma "definição de pronto" de antes. Em ordem:
 - `CONTRIBUTING.md`, `CHANGELOG.md` e política de versões.
 - `CONTRIBUTING.md` (ciclo de uma mudança, definição de pronto, estilo, política de versões semver 0.x) e `CHANGELOG.md` (0.1.0 e tudo o que veio depois, em "Não lançado").
 
+### Depois da fase 2 (04/12): o que estava "planned" no ROADMAP
+- FEITO: profiler (`clpp-vm --profile`, `execute::<PROFILE>` compilado duas vezes para não custar nada desligado) e cache incremental do build (hash do programa, dos links, do compilador e da std; carimbo em `%TEMP%/clpp-build`, nada no projeto).
+- Falta (decisão do usuário): playground em WebAssembly, atributos, `comptime`, macros, FFI; site em português.
+
 ## Documentação pendente (pedido do usuário, 02/12)
 - FEITO: aula File Headers (`!as` e `!style`); de quebra, link sem `as` passou a usar o `!as` em todo lugar.
 - Varrer a linguagem atrás de tudo que existe e não está no site: diretivas, palavras-chave, comandos do `clpp-boot` (`selfcheck`, `debug`, `bootstrap`, `fmt`...), opções e mensagens. Cada item vira aula ou entrada da referência. Fazer junto com a etapa 14.

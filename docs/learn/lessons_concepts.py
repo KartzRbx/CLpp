@@ -305,7 +305,21 @@ PERFORMANCE = {"title": "Writing Fast CL++", "menu": "CL++ Performance", "blocks
         "**Join text once:** collect pieces in an array and `Text.join`; `.:` in a loop copies the text every time.",
         "**Keep values in locals** inside hot loops instead of reading `a.b.c` repeatedly.",
         "**Measure with `Time.clock()`** around the part you change; guesses about speed are often wrong.",
+        "**Dictionaries are hashed:** looking up, changing or removing a key does not walk the other keys, also with thousands of them (text, number and bool keys; object keys are compared one by one).",
     ]),
+    ("h2", "Find the slow part: --profile"),
+    ("p", "`clpp-vm --profile` runs the program and then prints, on the error output, how many instructions each function ran, its share of the total and how many times it was called. Start with the function at the top: that is where the time goes. The program's own output is unchanged, and without `--profile` nothing is counted."),
+    ("syntax", '''> clpp-boot build game.clp --profile --run
+
+profile: 26,514,987 instructions in 2.672s
+   instructions   share       calls  function
+      3,938,340   14.9%     196,627  lexer$Lexer.Advance
+      2,317,753    8.7%      32,051  lexer$Lexer.SkipTrivia
+      ...
+          count   share  instruction
+      5,096,801   19.2%  GETF
+      3,971,255   15.0%  BIN'''),
+    ("p", "This is how the CL++ compiler got 9 times faster: the profile showed the lexer trying every symbol rule for each character and the parser looking ahead to the end of the file. The instruction table says what kind of work it is: many `GETF` means field reads (keep them in locals), many `CALLM` means small method calls."),
     ("example", '''link @clpp.time as Time
 link @clpp.text as Text
 
@@ -1002,7 +1016,7 @@ installed shared: ../shared (folder)'''),
         "Add `clpp_packages/` to `.gitignore`: anyone can recreate it with `clpp-boot install`.",
     ]),
     ("h2", "Build and run the project"),
-    ("p", "Inside a project, `clpp-boot build` needs no file: it type checks the `entry` and compiles it to `build/<name>.clpb`. `clpp-boot run` does the same and runs it on the VM; arguments after `run` go to the program's `args()`."),
+    ("p", "Inside a project, `clpp-boot build` needs no file: it type checks the `entry` and compiles it to `build/<name>.clpb`. `clpp-boot run` does the same and runs it on the VM; arguments after `run` go to the program's `args()`. If no file of the project changed since the last build, the bytecode is reused (`up to date`); `--force` compiles again."),
     ("syntax", '''> clpp-boot build
 built C:/games/game/build/game.clpb
 > clpp-boot run --level 3'''),

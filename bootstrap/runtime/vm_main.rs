@@ -15,10 +15,15 @@ fn main() {
             std::env::set_var("CLPP_STD", dir);
         }
     }
-    let argv: Vec<String> = std::env::args().skip(1).collect();
+    let mut argv: Vec<String> = std::env::args().skip(1).collect();
+    // `--profile` before the file: instructions and calls per function on stderr.
+    let profile = argv.first().map(|a| a == "--profile").unwrap_or(false);
+    if profile {
+        argv.remove(0);
+    }
     let Some(file) = argv.first() else {
-        eprintln!("usage: clpp-vm <file.clpb> [args...]");
+        eprintln!("usage: clpp-vm [--profile] <file.clpb> [args...]");
         std::process::exit(2);
     };
-    std::process::exit(vm::run_file(file, argv[1..].to_vec()));
+    std::process::exit(vm::run_file_with(file, argv[1..].to_vec(), profile));
 }

@@ -164,6 +164,26 @@ fn syntax_diags(tokens: &[Token], stem: &str) -> Vec<Diag> {
         .collect()
 }
 
+/// `path` and every file it links, directly or through other files, with
+/// their text (for the build cache). Files that cannot be read are skipped.
+pub fn linked_files(path: &Path, loader: &dyn Fn(&Path) -> Option<String>) -> Vec<(PathBuf, String)> {
+    let mut found: Vec<(PathBuf, String)> = Vec::new();
+    let mut queue = vec![path.to_path_buf()];
+    while let Some(file) = queue.pop() {
+        if found.iter().any(|(p, _)| *p == file) {
+            continue;
+        }
+        let Some(text) = loader(&file) else { continue };
+        let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string();
+        if let (_, Some(program), _) = parse_text(&text, &stem) {
+            queue.extend(build_index(&file, &program, &text).links.iter().filter(|l| !l.native).map(|l| l.target.clone()));
+        }
+        found.push((file, text));
+    }
+    found.sort_by(|a, b| a.0.cmp(&b.0));
+    found
+}
+
 fn parse_text(text: &str, stem: &str) -> (Vec<Token>, Option<Program>, Option<Diag>) {
     let (tokens, lex_error) = tokens_for(text);
     if lex_error.is_some() {
