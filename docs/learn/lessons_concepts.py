@@ -1051,7 +1051,7 @@ number GetValue(number bad_name) {   << warning: functions name 'GetValue' shoul
     return bad_name                  << warning: parameters name 'bad_name' should use PascalCase
 }'''),
     ("list", [
-        "**Who reads it today:** the naming checker written in CL++ (`src/checker/naming.clp`, used by the compiler's own tests). `clpp-boot` accepts the line and ignores it, so `clpp-boot check` and the editor do not show these warnings yet.",
+        "**Where the warnings show:** `clpp-boot check` and running a file print them, and the editor underlines the name. The naming checker written in CL++ (`src/checker/naming.clp`) follows the same rules.",
         "Each target may appear once; an unknown target or convention is an error (`unknown naming target 'classes'; expected functions, variables, or parameters`).",
         "Without `!style`, any of these conventions is fine; the standard style of the documentation is PascalCase for functions, defs and fields, and camelCase for variables and parameters.",
     ]),

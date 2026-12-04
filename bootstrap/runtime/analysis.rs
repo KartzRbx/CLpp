@@ -237,6 +237,7 @@ pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
     };
     let mut index = build_index(path, &program, text);
     analysis.diags.extend(annotations(text));
+    analysis.diags.extend(style_warnings(&program));
 
     for link in &index.links {
         if link.native {
@@ -814,6 +815,142 @@ fn native_index(name: &Path) -> FileIndex {
 // ==================================================================== index
 
 /// Removes `.` and resolves `..` without touching the file system.
+/// Does `name` follow a `!style` convention? (src/checker/naming.clp)
+pub fn matches_convention(name: &str, convention: &str) -> bool {
+    let Some(first) = name.chars().next() else { return false };
+    let upper_start = matches!(convention, "PascalCase" | "UPPERCASE" | "UPPER_SNAKE_CASE");
+    if (convention == "camelCase" && !first.is_ascii_lowercase()) || (upper_start && !first.is_ascii_uppercase()) {
+        return false;
+    }
+    let chars: Vec<char> = name.chars().collect();
+    let mut previous_separator = false;
+    for (i, c) in chars.iter().enumerate() {
+        match convention {
+            "UPPERCASE" => {
+                if !(c.is_ascii_uppercase() || c.is_ascii_digit()) {
+                    return false;
+                }
+            }
+            "UPPER_SNAKE_CASE" => {
+                if *c == '_' {
+                    if i == 0 || i == chars.len() - 1 || previous_separator {
+                        return false;
+                    }
+                    previous_separator = true;
+                } else {
+                    if !(c.is_ascii_uppercase() || c.is_ascii_digit()) {
+                        return false;
+                    }
+                    previous_separator = false;
+                }
+            }
+            _ => {
+                if !c.is_ascii_alphanumeric() {
+                    return false;
+                }
+            }
+        }
+    }
+    true
+}
+
+/// Warnings for names that break the file's `!style`: functions and methods,
+/// variables (global, local, loop) and parameters (of lambdas too).
+fn style_warnings(program: &Program) -> Vec<Diag> {
+    let mut out = Vec::new();
+    if program.styles.is_empty() {
+        return out;
+    }
+    let rule = |target: &str| program.styles.iter().find(|(t, _)| t == target).map(|(_, c)| c.clone());
+    let mut check = |target: &str, name: &str, line: usize, out: &mut Vec<Diag>| {
+        if let Some(convention) = rule(target) {
+            if !matches_convention(name, &convention) {
+                out.push(Diag {
+                    line,
+                    col: 0,
+                    len: 0,
+                    severity: Severity::Warning,
+                    message: format!("naming style warning: {} name '{}' should use {}", target, name, convention),
+                    help: None,
+                });
+            }
+        }
+    };
+    fn walk(stmts: &[Stmt], vars: &mut Vec<(String, usize)>) {
+        for s in stmts {
+            match &s.kind {
+                StmtKind::Var { name, .. } => vars.push((name.clone(), s.line)),
+                StmtKind::ForIn { name, body, .. } => {
+                    vars.push((name.clone(), s.line));
+                    walk(body, vars);
+                }
+                StmtKind::If(_, a, b) => {
+                    walk(a, vars);
+                    if let Some(b) = b {
+                        walk(b, vars);
+                    }
+                }
+                StmtKind::While(_, b) | StmtKind::DoWhile(b, _) | StmtKind::Guard(_, b) | StmtKind::Block(b) | StmtKind::Defer(b) => walk(b, vars),
+                StmtKind::Try { body, catches } => {
+                    walk(body, vars);
+                    for c in catches {
+                        walk(&c.body, vars);
+                    }
+                }
+                StmtKind::Match(_, arms) => {
+                    for a in arms {
+                        walk(&a.body, vars);
+                    }
+                }
+                _ => {}
+            }
+        }
+    }
+    let mut vars = Vec::new();
+    let mut top = Vec::new();
+    for item in &program.items {
+        match item {
+            Item::Function { decl, .. } => {
+                check("functions", &decl.name, decl.line, &mut out);
+                for p in &decl.params {
+                    check("parameters", p, decl.line, &mut out);
+                }
+                walk(&decl.body, &mut vars);
+            }
+            Item::Def { decl, .. } => {
+                for m in &decl.methods {
+                    check("functions", &m.name, m.line, &mut out);
+                    for p in &m.params {
+                        check("parameters", p, m.line, &mut out);
+                    }
+                    walk(&m.body, &mut vars);
+                }
+            }
+            Item::Global { stmt, .. } | Item::Stmt(stmt) => top.push(stmt.clone()),
+            _ => {}
+        }
+    }
+    walk(&top, &mut vars);
+    // Lambdas anywhere: their parameters and the variables inside them.
+    let mut lambdas: Vec<std::rc::Rc<FnDecl>> = Vec::new();
+    each_expr(program, &mut |e| {
+        if let ExprKind::Lambda(decl) = &e.kind {
+            lambdas.push(decl.clone());
+        }
+    });
+    for l in &lambdas {
+        for p in &l.params {
+            check("parameters", p, l.line, &mut out);
+        }
+        walk(&l.body, &mut vars);
+    }
+    for (name, line) in vars {
+        check("variables", &name, line, &mut out);
+    }
+    out.sort_by_key(|d| d.line);
+    out
+}
+
 /// The `!as Name` a file starts with (after blank lines and comments).
 pub fn module_name_in(text: &str) -> Option<String> {
     let mut in_block = false;
@@ -3248,4 +3385,22 @@ pub fn member_owner(member: &Sym) -> Option<String> {
     let qualified = head.rsplit(' ').next()?;
     let (owner, _) = qualified.rsplit_once('.')?;
     Some(owner.to_string())
+}
+
+#[cfg(test)]
+mod style_tests {
+    use super::*;
+
+    #[test]
+    fn style_directive_gives_naming_warnings() {
+        let text = "!style functions=camelCase, variables=UPPER_SNAKE_CASE, parameters=PascalCase\n\nnumber GetValue(number bad_name) {\n    number wrong_name = bad_name\n    return wrong_name\n}\nnumber MAX_HP = 3\npost(GetValue(MAX_HP))\n";
+        let a = analyze(Path::new("C:/x/style.clp"), text, &|_: &Path| None);
+        let warnings: Vec<&str> = a.diags.iter().filter(|d| d.severity == Severity::Warning).map(|d| d.message.as_str()).collect();
+        assert!(warnings.contains(&"naming style warning: functions name 'GetValue' should use camelCase"), "{:?}", warnings);
+        assert!(warnings.contains(&"naming style warning: parameters name 'bad_name' should use PascalCase"), "{:?}", warnings);
+        assert!(warnings.contains(&"naming style warning: variables name 'wrong_name' should use UPPER_SNAKE_CASE"), "{:?}", warnings);
+        assert!(!warnings.iter().any(|w| w.contains("MAX_HP")), "{:?}", warnings);
+        assert!(matches_convention("MAX_HP", "UPPER_SNAKE_CASE") && !matches_convention("MAX__HP", "UPPER_SNAKE_CASE"));
+        assert!(matches_convention("itemCount", "camelCase") && !matches_convention("ItemCount", "camelCase"));
+    }
 }

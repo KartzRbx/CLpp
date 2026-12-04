@@ -233,4 +233,6 @@ pub struct Shape {
 pub struct Program {
     pub module_name: String,
     pub items: Vec<Item>,
+    /// `!style functions=camelCase, ...`: (target, convention) pairs.
+    pub styles: Vec<(String, String)>,
 }

@@ -162,12 +162,34 @@ impl<'a> Parser<'a> {
             module_name = self.expect_ident("module name after '!as'")?;
             self.eat_sym(";");
         }
-        // `!style` directives only matter to the self-hosted checker.
+        // `!style functions=camelCase, variables=UPPER_SNAKE_CASE`: naming
+        // conventions the checker warns about (same rules as src/checker/naming.clp).
+        let mut styles: Vec<(String, String)> = Vec::new();
         while self.is_sym("!") && self.is_word_at(self.pos + 1, "style") {
             let line = self.tok().line;
+            self.pos += 2;
             while !self.at_end() && self.tok().line == line {
-                self.pos += 1;
+                let target = self.expect_ident("naming target")?;
+                if !matches!(target.as_str(), "functions" | "variables" | "parameters") {
+                    return self.error(&format!("unknown naming target '{}'; expected functions, variables, or parameters", target));
+                }
+                self.expect_sym("=")?;
+                let convention = self.expect_ident("naming convention")?;
+                if !matches!(convention.as_str(), "UPPERCASE" | "camelCase" | "PascalCase" | "UPPER_SNAKE_CASE") {
+                    return self.error(&format!(
+                        "unknown naming convention '{}'; expected UPPERCASE, camelCase, PascalCase, or UPPER_SNAKE_CASE",
+                        convention
+                    ));
+                }
+                if styles.iter().any(|(t, _)| *t == target) {
+                    return self.error(&format!("duplicate naming target '{}'", target));
+                }
+                styles.push((target, convention));
+                if !self.eat_sym(",") {
+                    break;
+                }
             }
+            self.eat_sym(";");
         }
 
         let mut items = Vec::new();
@@ -177,7 +199,7 @@ impl<'a> Parser<'a> {
             }
             items.push(self.item()?);
         }
-        Ok(Program { module_name, items })
+        Ok(Program { module_name, items, styles })
     }
 
     fn item(&mut self) -> PResult<Item> {

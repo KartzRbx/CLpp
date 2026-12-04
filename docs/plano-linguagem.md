@@ -111,7 +111,8 @@ Se o `clpp-boot.exe` estiver travado pelo VS Code, renomear antes de compilar.
 
 Mesma "definição de pronto" de antes. Em ordem:
 
-### 15. `!style` de verdade
+### 15. `!style` de verdade — FEITO (04/12)
+- `parse.rs` guarda os pares em `Program.styles` (com os erros do parser em CL++ para alvo/convenção desconhecidos ou repetidos); `analysis.rs` (`style_warnings`, `matches_convention`) dá os avisos para funções, métodos, variáveis (globais, locais, de laço, dentro de lambdas) e parâmetros. Teste `style_tests`.
 - O `clpp-boot check` e o editor dão os avisos de nome do `!style` (hoje só o verificador de nomes em CL++ lê a linha). Mesma mensagem: `naming style warning: functions name 'GetValue' should use camelCase`.
 
 ### 16. Build de projeto
