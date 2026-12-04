@@ -1,0 +1,1305 @@
+@05d0b22502 Tutorial de CL++
+@be74a9d78c CL++ Início
+@8e046ce309 CL++ Introdução
+@479c4c3094 CL++ Primeiros Passos
+@97d3902d76 CL++ Sintaxe
+@cac663240d CL++ Saída
+@bb623619f8 CL++ Comentários
+@bedafcd6e9 Variáveis e Tipos
+@3f152c6b83 CL++ Variáveis
+@22501dceb9 CL++ Constantes
+@dfae0ef96f CL++ Escopo
+@b7ad1a1fd9 CL++ Tipos de Dados
+@2e16c37ef5 CL++ Números
+@f74a756ef1 CL++ Números com Tamanho
+@1928a0b0cc CL++ Booleanos
+@b7f8006932 CL++ Strings
+@1fd1cd4d74 CL++ Template Strings
+@9677d1e8fe CL++ Valores Tipados
+@cf82146a67 CL++ Conversão de Tipos
+@5f0eeecea4 CL++ Regras dos Números
+@78e10ca2a7 CL++ typeof
+@340cc149d0 Operadores e Matemática
+@d6b0f02ed8 CL++ Operadores
+@ab4961b226 CL++ Precedência
+@06a50f4325 CL++ Matemática
+@4722c5ea64 Controle de Fluxo
+@6438db077d CL++ If...Else
+@33bb6e6bcb CL++ Match
+@5b62c567fd CL++ Laço While
+@a30dabaa01 CL++ Laço For
+@520643d465 CL++ Break/Continue
+@1ff33d93f9 CL++ Guard
+@4bbb632f02 Coleções
+@d2946129ec CL++ Arrays
+@d3c62ff60b CL++ Arrays a Fundo
+@5733f7a860 CL++ Dicionários
+@6f7a51814c CL++ Funções de Tabela
+@dbd7f11b81 CL++ Regras das Coleções
+@2b961dea1d Funções
+@cf58e7838b CL++ Funções
+@ff7493d423 CL++ Recursão
+@7c5a269735 CL++ Argumentos
+@109a80e0d2 CL++ Lambdas
+@b94bd14d46 Defs
+@750b865882 CL++ Defs
+@45fd83c631 CL++ Métodos
+@bc41507d49 CL++ Private e Public
+@361a5d4914 CL++ Operadores em Defs
+@0b10d0244c CL++ Value Defs
+@c441637c03 CL++ Vetores
+@3a1685c189 CL++ Coleções
+@1830fca814 CL++ Iteradores
+@2e32c29f83 CL++ Tarefas e Canais
+@ea514dcbc9 CL++ Herança
+@d37cc1062d CL++ Abstract e Final
+@51363ae356 CL++ Enums
+@64fa96fdaf CL++ Enums com Dados
+@1b2cd8aea7 CL++ Genéricos
+@8c07cc45e1 CL++ Optional
+@805e86a8cb Erros
+@6bae673fb0 CL++ Exceções
+@d0f9282e5f CL++ Erros Tipados
+@d71d373b06 CL++ Defer
+@967c7aeddb Módulos e Biblioteca
+@3657aacb92 CL++ Módulos
+@a2cfb0683a CL++ Exportando Tipos
+@6728f1708d CL++ Pacotes
+@dc9693dfe7 CL++ Cabeçalhos de Arquivo
+@ba40e23517 CL++ Texto
+@20e4d87838 CL++ Tempo
+@9e73f214dc CL++ JSON
+@512597e294 CL++ Arquivos
+@4fa8cc860c Ferramentas
+@f94b80db1b CL++ Compilar e Rodar
+@b258383769 CL++ Editor
+@3017b3773a CL++ Produtividade no Editor
+@874bb68ef9 CL++ Depuração
+@eb01bf04c9 Exemplos
+@edc8c0459c Laço de Jogo
+@300d29fd5f Inventário
+@6d391e1333 Conta Bancária
+@563a35816c Números Primos
+@378e9e163b Ordenação
+@9f90fe7d21 Estatísticas de Texto
+@487666d770 Salvar e Carregar
+@b1985e3874 Formas
+@39fdec1194 Testes
+@ba0e9312c8 Escrevendo Testes
+@e0d74d7e53 Testes de Erros de Tipo
+@2cf40790f3 Testes Golden
+@63c9045599 Desempenho
+@4f46ac72b3 Benchmarks
+@17c269f112 CL++ Boas Práticas
+@891b7c3a32 CL++ Desempenho
+@b276f94cd8 Referência da API
+@1ac6516933 Funções embutidas
+@8b9dd812c8 Funções de matemática
+@f1cfe6dce5 Funções de texto
+@e3389dafb8 Funções de tabela
+@a6a4546fd8 Funções de tempo
+@bc988cb374 Funções de JSON
+@7b2ba06031 Funções de arquivo
+@1a8bcbb31a Funções de ambiente
+@d3e0774934 Funções de caminho
+@2cc76dd613 Funções de processo
+@6983171b90 Funções de sistema
+@08700412f5 Funções de entrada e saída
+@6c4b6bccfd Funções de URL
+@8569189538 Funções de regex
+@e825ad6a3d Funções de criptografia
+@768b8ff9da Funções de aleatoriedade
+@0c7a7dda87 Funções de codificação
+@19599b5cef Funções de semver
+@6575834afd Funções de rede
+@1ca332794a Funções de HTTPS
+@db1c784524 Referência
+@87afbfda17 CL++ Referência
+@d1b65610f5 Como a CL++ É Feita
+@48a31bc140 CL++ Exercícios
+@70f8bb9a8a Início
+@f3a557b074 CL++ é uma linguagem pequena, com tipos estáticos, para jogos, ferramentas e scripts. Os programas se parecem com C++ sem o excesso: sem ponto e vírgula, sem arquivos de cabeçalho e sem função `main()`.
+@c7f8990eba Aprendendo com exemplos
+@786fa06e41 Cada aula traz uma explicação curta e depois exemplos. Cada exemplo foi executado quando este site foi gerado, e a caixa abaixo dele mostra exatamente o que ele imprimiu.
+@a1cd562813 Comece pela **Introdução** ou vá direto para qualquer aula pelo menu à esquerda.
+@2473e96bc6 Introdução
+@f71adb4359 O que é CL++?
+@c1a3b23a60 CL++ é uma linguagem com sintaxe no estilo C, tipos estáticos e um compilador escrito na própria CL++. Os arquivos de código terminam em `.clp`. Eles rodam num interpretador enquanto você desenvolve, ou são compilados para bytecode da máquina virtual `clpp-vm`.
+@ce8b847643 Por que CL++?
+@e310eff170 **Legível:** a quebra de linha termina um comando, então o `;` é opcional.
+@fdc089731b **Tipada:** `number`, `float`, `string`, números com tamanho como `u8` e `f16`, genéricos e `optional<T>`.
+@3d08ccde87 **Verificada antes de rodar:** tipos errados, nomes desconhecidos e casos faltando são apontados com uma sugestão.
+@604f42f98a **Prática:** matemática, texto, tabelas, tempo, JSON e arquivos já vêm embutidos.
+@09aae2990e **Boas ferramentas:** uma extensão do VS Code com erros enquanto você digita, hover, autocompletar e formatação.
+@bd2cb05177 Primeiros Passos
+@ee7a6369fa Instale a extensão do VS Code (ela traz o interpretador, o compilador e a VM), crie um arquivo chamado `hello.clp` e aperte **Ctrl+F5** para rodá-lo.
+@f208e2a05b Pelo terminal
+@8901895fb1 Comando
+@ca032b5844 O que faz
+@03af9831ce Roda o arquivo no interpretador.
+@45ca75cabd Mostra os erros sem rodar.
+@30b5b294fa Verifica os tipos, compila para bytecode e roda na `clpp-vm`.
+@263485e35f Formata o arquivo.
+@028d3293da Um programa começa no topo do arquivo e roda comando por comando. Não existe `main()`.
+@17c7ba7676 Sintaxe
+@6c8f96ad5f Esta aula explica cada regra de como um arquivo CL++ é escrito. Leia uma vez; o resto do tutorial parte daqui.
+@8f87cf10a3 Um programa é uma lista de comandos
+@fd23499e47 Um arquivo `.clp` roda da primeira à última linha. Cada linha tem um **comando**: uma declaração (`number x = 1`), uma atribuição (`x = 2`), uma chamada (`post(x)`) ou um comando de controle (`if`, `while`...). Funções, defs e enums podem ser declarados em qualquer lugar do nível de cima e usados de qualquer ponto do arquivo.
+@cba3f7927b Comandos terminam no fim da linha
+@11309996ae Uma quebra de linha termina um comando, então o `;` que você conhece do C++ é **opcional**. Use `;` só para pôr dois comandos na mesma linha.
+@7846b6742b Quando um comando continua na próxima linha
+@48a0d4fefc Um comando continua na próxima linha quando a linha termina dentro de parênteses, colchetes ou chaves abertos `( [ {`, termina com um operador, ou a próxima linha começa com um operador.
+@914b4f691b O `(` de uma chamada precisa estar na mesma linha que o nome da função: `post(x)`, e não `post` com `(x)` na linha seguinte.
+@54c45c033f Blocos
+@00113de1fb Chaves `{ }` agrupam comandos num **bloco**. `if`, `while`, `for`, funções, defs e os braços de `match` usam blocos. A `{` de abertura fica na mesma linha do comando dono do bloco.
+@2b7c08c3ab Nomes
+@ac2f51bf80 Um nome começa com uma letra ou `_`, seguida de letras, dígitos ou `_`: `score`, `player2`, `_temp`.
+@56e1bfceff Nomes **diferenciam maiúsculas de minúsculas**: `score` e `Score` são diferentes.
+@561868cb3c Palavras-chave (`if`, `def`, `match`, ...) não podem ser usadas como nomes.
+@2bb3b1d703 Convenção: `camelCase` para variáveis, `PascalCase` para funções, defs, campos e métodos, `UPPER_CASE` para constantes.
+@86e0aa373c Nome de módulo opcional
+@f9bd4fcb38 Um arquivo pode começar com `!as Nome`. Esse nome é usado quando outro arquivo o linka sem `as`. É opcional. Um arquivo também pode escolher convenções de nomes com `!style`: os dois são explicados em Cabeçalhos de Arquivo.
+@12b71c3e0f Resumo
+@78e1790e29 Regra
+@0f01ed56a1 Exemplo
+@1e53a78a69 um comando por linha
+@629ea389b9 `;` só para juntar comandos numa linha
+@92a594c422 blocos entre chaves, `{` na mesma linha
+@3d79c74e39 strings em `"..."`, `'...'` ou `` `...` ``
+@5a42df726a comentários começam com `<<`
+@1ac55a19dd sem `main()`: o arquivo roda de cima para baixo
+@4bed336194 Saída
+@ef8a746440 `post(valor)` imprime um valor e uma quebra de linha. Junte valores num texto com `.:`.
+@8aa4c4587b Coleções também são impressas
+@eae8e42ea2 `+` só soma números. Use `.:` para juntar texto.
+@fce06e20e5 Comentários
+@ea5f141145 Comentários são anotações para pessoas. O programa os ignora. A CL++ tem três tipos.
+@e00ac23f2a Tipo
+@d92853b354 Como se escreve
+@29d50c0b93 Termina em
+@d4c4e7b0c2 Use para
+@6374b1b523 Comentário de linha
+@9bb8261f27 no fim da linha
+@a3fee8f43f notas curtas
+@a06bbda0ea Comentário de bloco
+@d03ec0bd03 no primeiro `]>>`
+@24b34bd667 explicações longas, desligar código
+@0c2b132758 Comentário de documentação
+@07b566b3dc no primeiro `}>>`
+@128d1b1b0c descrever a declaração logo abaixo
+@e532f4beb8 Comentários de linha: <<
+@e0446b2880 Tudo do `<<` até o fim da linha é ignorado. Um comentário de linha pode ficar sozinho ou depois do código.
+@9a30080c52 Esta linha inteira é um comentário
+@e23797691f o resto desta linha também é comentário
+@c720e07d17 Comentários de bloco: <<[ ... ]>>
+@ad46b60058 Um comentário de bloco pode ocupar várias linhas. Ele começa em `<<[` e termina no primeiro `]>>`.
+@312780fef1 Desligando código
+@5c4e1a40cf Envolva código num comentário de bloco para desativá-lo sem apagar.
+@3cc18b672e Comentários de bloco **não** se aninham: o primeiro `]>>` termina o comentário, mesmo dentro de outro `<<[`.
+@09462baab7 Comentários dentro de strings são texto
+@e2ebb63044 Comentários de documentação: <<{ ... }>>
+@4606a2920c Um comentário de documentação descreve a função, variável, def ou enum logo **abaixo** dele. Cada linha dentro dele é uma tag: `!tag = "valor"`. No VS Code, passar o mouse sobre o nome mostra essas tags.
+@982963c1c4 Tag
+@19cd7d185c Significado
+@1933cbb801 o nome declarado; precisa ser exatamente igual
+@235cc5e25d o que faz
+@2af9a32c21 os parâmetros
+@f2f5ad663d o que retorna
+@bda84139af um exemplo curto de uso
+@49c88e2452 por que não usar mais, e o que usar no lugar
+@a2a0d1e9c7 declarações relacionadas
+@553d44a98f Os valores ficam entre aspas: `!desc = "texto"`.
+@8e21ffad34 Cada tag pode aparecer uma vez por comentário.
+@b4bda3842a Um comentário de documentação precisa vir antes de uma declaração, e não de um comando como `post(...)`.
+@4bbbab4eba Tags desconhecidas como `!author` são apontadas como erro pelo compilador da CL++.
+@25a3916880 Notas para depois: TODO e FIXME
+@985c01ca58 Escreva `TODO`, `FIXME`, `BUG`, `HACK` ou `XXX` em qualquer comentário. O editor destaca e lista no painel Problems, para que o trabalho pela metade não seja esquecido.
+@d26a73a40e TODO: ler o volume do arquivo de configurações
+@a6337b18d0 FIXME: volume acima de 10 fica alto demais
+@806a333168 No VS Code, `Ctrl+/` comenta ou descomenta as linhas selecionadas com `<<`.
+@ac018db1f7 Variáveis
+@7d3bdb61ad Declare uma variável com o tipo e um nome. Dê um valor a ela com `=`.
+@316bd8e2fd Mudar um valor
+@0d612c12d2 auto
+@e906573b16 `auto` pega o tipo do valor.
+@e034cbbe2b Valores padrão
+@de4602ace4 Uma variável sem valor começa em zero, num texto vazio ou numa coleção vazia.
+@0f386d7e78 Constantes
+@5071aa53a1 `const` cria um valor que nunca muda. Constantes costumam ser escritas em maiúsculas.
+@4f775c4a82 Uma constante precisa de um valor quando é declarada.
+@4651a34e4d Escopo
+@57eaed7ade O **escopo** de uma variável é a parte do programa onde o nome dela pode ser usado.
+@70ae8e14e7 Variáveis globais
+@2d0361e1d3 Uma variável declarada no nível de cima de um arquivo é **global**: todas as funções do arquivo podem usá-la.
+@573faf1882 Variáveis locais
+@131df58041 Uma variável declarada dentro de chaves só existe até a chave que fecha.
+@fc874916a1 O mesmo nome num bloco interno
+@b8595eb809 Um bloco interno pode reaproveitar um nome. Dentro do bloco, a variável nova esconde a de fora.
+@c18842877f Tipos de Dados
+@3deb745651 Tipo
+@b1c8168d6a Guarda
+@fd62a71d67 números inteiros (64 bits)
+@cc0020d1cb números decimais (64 bits)
+@372ea08cab texto
+@af07cffc7f `true` ou `false`
+@00320b4522 uma lista de valores
+@211be9ff96 chaves com valores
+@44b187eab2 um valor ou `null`
+@675f4ab2b8 nenhum valor (funções)
+@a32664e318 Os tipos são verificados
+@341802e889 Pôr numa variável um valor do tipo errado é um erro, encontrado antes de o programa rodar.
+@7e53821f70 Números
+@d2ba16c002 `number` guarda números inteiros e `float` guarda decimais. Dividir dois valores `number` dá um número inteiro.
+@4c8b7f6d15 Escrevendo números
+@fa640dce6b Inteiros viram floats
+@7166714466 Um `number` pode ir onde se espera um `float`. O contrário precisa de `Math.floor`, `Math.round` ou `Math.trunc`.
+@d20a5b9cd4 Números com Tamanho
+@2ee6ae7e7e `number` e `float` usam 64 bits, o que basta para quase tudo. **Números com tamanho** deixam você escolher exatamente o quão grande um número pode ser. Eles descrevem os dados com precisão (um canal de cor vai de 0 a 255) e deixam o computador guardar muitos números em menos memória.
+@e57ac2dbf2 Inteiros com sinal: i8, i16, i32, i64
+@78d3d35158 `i` quer dizer *integer* (inteiro): positivo, negativo ou zero. O número é o tamanho em bits.
+@a36a25a1cc Bits
+@c513b86922 Menor
+@7cf7e8e599 Maior
+@cc14b8c8d5 Bom para
+@3d21447355 deslocamentos pequenos, contadores minúsculos
+@50c6d3e8d6 coordenadas de tiles, amostras de áudio
+@7b7d286cbf contadores, pontuações, a maioria dos inteiros
+@9cd8c88a4b timestamps, ids; o mesmo que `number`
+@32502f238d Inteiros sem sinal: u8, u16, u32, u64
+@d8d3c19451 `u` quer dizer *unsigned* (sem sinal): zero ou positivo. Com o mesmo número de bits, chega ao dobro.
+@ffae9f6a9e bytes, canais de cor RGBA
+@a2b873f8a3 portas, ids pequenos
+@4e364e762e ids de entidades, tamanhos, máscaras de bits
+@0d52a50f6f 9 223 372 036 854 775 807 (por enquanto)
+@061f21d067 ids grandes
+@2e81c86e3f Ponto flutuante: f16, f32, f64
+@9b9e5fed78 Floats guardam decimais usando o padrão IEEE 754. Menos bits significam menos dígitos corretos.
+@b31426e9a5 Dígitos corretos
+@43e13b95c5 cerca de 3
+@5cf9c4d202 cores, pesos, dados enviados pela rede
+@c5fc9ceb2f cerca de 7
+@d900b61321 cerca de 3,4 × 10³⁸
+@6d7bf012d1 posições, física, gráficos
+@b4243f867d cerca de 15 a 17
+@dae8235914 cerca de 1,8 × 10³⁰⁸
+@0588514ff6 dinheiro, ciência; o mesmo que `float`
+@3647ae5d5a Declarando números com tamanho
+@44b28ef617 Regra 1: um literal precisa caber
+@abac38421e Um número escrito direto no código (um **literal**) precisa caber no tipo. Senão é um erro, encontrado antes de o programa rodar.
+@d74b5a17d1 Regra 2: valores calculados dão a volta
+@1a739c0fc8 Quando uma conta guardada numa variável com tamanho passa do limite, ela **dá a volta**, exatamente como a CPU faz: depois do maior valor vem o menor. Isso se chama *overflow*.
+@45724e3d59 Por que `4`? `250 + 10` é `260`, e um `u8` só conta até `255`: `260 - 256 = 4`. Por que `254`? `3 - 5` é `-2`, que dá a volta para `256 - 2`.
+@5eed9a2a75 Dar a volta é útil para hashes, geradores de números aleatórios e ângulos em passos. Se isso for um bug, use um tipo maior ou confira o valor antes.
+@a51b344bfb Regra 3: inteiros viram floats, nunca o contrário
+@0590f1492b Um inteiro pode ser guardado em qualquer tipo float. Um decimal não pode ser guardado num tipo inteiro: você precisa decidir como arredondar com `Math.floor`, `Math.round` ou `Math.trunc`.
+@17d247360a Precisão dos floats
+@1fa73c7eea `0.1` não pode ser guardado exatamente em binário. Quanto menos bits, mais longe fica o valor guardado.
+@d0da8a2ac0 `2049` virou `2048`: acima de `2048`, um `f16` só consegue guardar números pares. Use `f16` só para valores que não precisam de muitos dígitos.
+@8f62ed5e67 Misturando tamanhos
+@70b9199f33 As contas são feitas com números completos de 64 bits. O resultado só é convertido quando é guardado numa variável ou campo com tamanho.
+@517c17059b Campos com tamanho
+@cc67247091 Os campos de um def seguem as mesmas regras toda vez que mudam.
+@4afee75380 Escolhendo um tipo exato com (Tipo valor)
+@30f6fed844 Situação
+@5faa59d4bc Resultado
+@5f469b15d1 o literal cabe
+@68d35a6cd3 guardado como foi escrito
+@c12fe39a30 o literal não cabe
+@120c844f68 erro antes de rodar
+@669ae0f483 o valor calculado não cabe
+@7408c4c12a dá a volta
+@957e13647e inteiro num tipo float
+@8fc9c27287 convertido
+@678b709572 decimal num tipo inteiro
+@e26fa06686 erro: use `Math.round` e afins
+@eff2db5b17 arredondados para a precisão deles
+@0786cdff94 Booleanos
+@ff55617746 Um `bool` é `true` ou `false`. Comparações produzem booleanos. Combine-os com `and`, `or` e `not`.
+@991e26a5a3 Condições precisam ser `bool`: escreva `if (count != 0)`, e não `if (count)`.
+@3816c4beac Strings
+@27c83a5eb7 Uma `string` guarda texto. Escreva entre aspas duplas, aspas simples ou crases (veja **Template Strings**).
+@f48a02d4af Tamanho e caracteres
+@4c9f5763cb `len` conta caracteres, inclusive letras acentuadas e emoji. As posições começam em 0. `text[i]` é uma string de um caractere.
+@a455933ba1 Fatias
+@46dedca385 `text[inicio .. fim]` pega os caracteres de `inicio` até `fim`, sem incluir `fim`.
+@38a9ba81e0 Juntando texto
+@73d088ff06 `.:` junta dois valores como texto. Números, booleanos e coleções são convertidos automaticamente.
+@6d7f25adbd Caracteres de escape
+@4b17ae1180 Uma barra invertida começa uma sequência de escape dentro das aspas.
+@b4cfe1f435 Escape
+@e453d1d3e4 nova linha
+@e974602114 tabulação
+@5554bff0e5 aspas duplas
+@44817ac90b aspas simples
+@3853072116 barra invertida
+@82a52a64d1 caractere nulo
+@5663686214 Comparando strings
+@abd06cc94a `==` compara o texto. `<` e `>` comparam em ordem alfabética (Unicode).
+@ac44ca1c7d Strings não podem ser alteradas no lugar: `text[0] = "x"` é um erro. Monte uma string nova.
+@761d08a66d A aula **Texto** cobre `split`, `trim`, `replace`, `upper`, `format` e mais.
+@9c0db32c4d Template Strings
+@f9883c0991 Texto entre crases pode conter `${expressão}`. O valor da expressão é colocado no texto.
+@f1a6f1eb6e Escreva `\${` para mostrar os caracteres `${` literalmente.
+@47fefefc70 Valores Tipados
+@a10e88ef88 `(Tipo valor)` torna um valor exatamente desse tipo. Números são convertidos; outros valores precisam já ter o tipo.
+@f79acdc227 Ponha um espaço depois do tipo: `(len(x) > 1)` é uma chamada, não um valor tipado.
+@5c4a87da27 O tipo no próprio número
+@2b752a5463 Um literal numérico pode levar o tipo como sufixo: `255u8` quer dizer `(u8 255)`, `-128i8` é o menor `i8`, `0.5f32` é um float de precisão simples. Um valor que não cabe no tipo é um erro. Os sufixos são `i8 i16 i32 i64 u8 u16 u32 u64 f16 f32 f64`; um literal hexadecimal só aceita os de `i`/`u`, porque `f` é um dígito hexadecimal.
+@5e15739534 Conversão de Tipos
+@413d545c12 A CL++ nunca muda o tipo de um valor sozinha quando isso pode perder informação. Converta explicitamente.
+@3f66052a10 De
+@ae79ea1e9c Para
+@0c81abc87b Como
+@d421247999 `valor .: ""` ou um template `` `${valor}` ``
+@d88d87ad8a automático: `float f = 3`
+@0dbe123225 qualquer número
+@56dac1d259 um tipo com tamanho
+@2b9dfd6f90 Regras dos Números
+@c885ce1ea4 Estas regras decidem todo resultado numérico. Elas são as mesmas no interpretador e na VM.
+@c9126a0425 inteiros `+ - *`
+@2863eee842 continuam inteiros; um tipo com tamanho dá a volta no overflow
+@fe885828ec `u8 x = 250` e depois `x += 10` dá `4`
+@1427ddcfb8 inteiro `/` inteiro
+@e260a3c532 resultado inteiro, arredondado em direção a zero (como em C, Rust, Java)
+@9b6f3ef0a5 `7 / 2` é `3`, `-7 / 2` é `-3`
+@9b2d7a4b1c resto com o sinal do lado esquerdo
+@d469cc5385 `-7 % 3` é `-1`, `7 % -3` é `1`
+@ad80efedad inteiro e float juntos
+@dae6c84e7f a conta é feita em float
+@8eae4f834e `7 / 2.0` é `3.5`
+@0a70ed3f1e `f16`/`f32` numa conta
+@f031b4a41e calculado em 64 bits, arredondado ao ser guardado numa variável `f16`/`f32`
+@e14d8fbcdb `f32 x = 0.1` e depois `post(x)` dá `0.1`
+@54c0a238fb float num tipo inteiro
+@abfb97681c nunca automático: use `Math.floor`, `round` ou `trunc`
+@8a1ff470f0 literal fora do intervalo
+@475d5771e3 erro antes de o programa rodar
+@d3f9977b5b divisão inteira por zero
+@151759434c erro durante a execução
+@0a22cd0aab divisão de float por zero
+@1367457fe4 infinito ou NaN (IEEE 754)
+@8ef78575f7 NaN em comparações
+@a44f2d4bd7 toda comparação é falsa, `!=` é verdadeira
+@65c523e394 `Math.nan == Math.nan` é `false`
+@8680abfad2 NaN no `sort`
+@261219bff4 fica depois de todos os números
+@a45cf4bb85 `{3.0, NaN, 1.0}` ordena para `{1.0, 3.0, NaN}`
+@a3e8c99ab7 Um aviso que você vai encontrar
+@d4799cf0fa Guardar num float a divisão de dois inteiros perde a fração antes de o float existir. O verificador avisa:
+@2bd83e5d44 `float half = total / 2` gera um aviso e o valor 3.0; escreva `total / 2.0` ou `(float total) / 2`.
+@1bcc59b324 typeof
+@894926cc0b `typeof(nome)` é um tipo: o tipo com que uma variável foi declarada. Escreva onde vai um tipo, e a variável segue esse tipo. Mude a declaração original e todo `typeof` acompanha.
+@03354b618b Um caminho com pontos entra nos campos: `typeof(hero.At)` é o tipo do campo `At` de `hero`.
+@280f7f9c56 Um alias de um tipo
+@b915e5066e `def Nome = typeof(caminho)` dá a esse tipo um nome que você pode usar em qualquer lugar, como qualquer alias.
+@ecd599342e Verificado como o original
+@7a84cbf0d5 Um valor do tipo errado é um erro, exatamente como se você tivesse escrito o próprio tipo:
+@07d78c7e0c Dentro de `typeof(...)` vai uma variável, ou uma variável seguida de campos: `lives`, `hero.At`, `hero.At.X`. Chamadas e outras expressões não são permitidas.
+@7633fe8b7a A variável precisa ser declarada antes de ser usada em `typeof`; senão é um erro (`'nothing' is not defined`).
+@19bdf9cc5f `typeof` é só para o verificador: quando o programa roda, a variável se comporta como `auto`.
+@e90414358d Operadores
+@d0e687b079 Operador
+@18ca194aa0 aritmética
+@a30a68866d `7 % 3` é `1`
+@a17d54b209 juntar como texto
+@4d04521b65 comparação
+@2c684987c5 lógica
+@f26b63d628 atribuição
+@e11c0b96b4 somar ou subtrair um
+@0569ae912e bits
+@91314bcb67 escolher um valor
+@874c476285 intervalo de a até b
+@5ab53f8310 Precedência de Operadores
+@9288fcce04 Quando uma expressão tem vários operadores, os que estão mais acima nesta tabela rodam primeiro. Use parênteses para escolher a ordem você mesmo.
+@1d75774c0f Ordem
+@dcb3ea3959 1 (primeiro)
+@2500b53dfe chamadas `f()`, membros `.`, `::`, índices `[ ]`, `++` `--` depois de um nome
+@776f530171 11 (último)
+@3edf0df499 Matemática
+@b4972f2ed6 Linke o módulo `@clpp.math` para usar constantes como `Math.pi` e funções como `Math.sqrt`.
+@905cc37924 Arredondamento
+@a4d5141b18 Trigonometria e mais
+@aa759b82b4 Números aleatórios
+@ea7945ff10 Referência completa de Math
+@6853c98a6f Membro
+@55f8ebc805 Descrição
+@596c1e2ff1 π, 2π e o número de Euler
+@58df3a8e8b infinito, not-a-number, precisão do float
+@dafb009fbe maior e menor `number`
+@ef911335b7 valor absoluto, -1 / 0 / 1
+@8037a75b0f arredondamento
+@245354346b potências e logaritmos
+@64807b731f trigonometria (radianos)
+@a197ff2e31 funções hiperbólicas, comprimento de (x, y)
+@306877baa2 limites e interpolação
+@8e9ea3e5af converter radianos e graus
+@b8dd101bcb testar floats especiais
+@3d2d483c70 números aleatórios
+@13d17ae1c4 If Else
+@01d2685b3c `if` roda um bloco quando a condição é `true`. Acrescente `else if` e `else` para os outros casos.
+@6410fa3e9a Forma curta
+@1599699960 O operador `? :` escolhe entre dois valores.
+@0335207f5e Match
+@b33ae4e82c `match` compara um valor com vários casos. O primeiro caso igual roda. `_` aceita qualquer coisa.
+@ba6ddc2962 Match com enums
+@c981fcd8f4 Com um enum, todos os casos precisam ser cobertos, ou precisa haver um caso `_`. Um caso esquecido é um erro.
+@617a0e189d Laço While
+@7b989d35b5 `while` repete um bloco enquanto a condição for `true`.
+@19fda7d783 do while
+@c099e6d276 `do ... while` roda o bloco uma vez antes de conferir a condição.
+@e912161603 Laço For
+@129c67e96b `for` passa por cada elemento de um array, cada chave de um dicionário, cada caractere de uma string, ou por um intervalo.
+@0d82fe1698 Contando com um intervalo
+@31807a96ed `a .. b` conta de `a` até `b`, sem incluir `b`.
+@36f400473c Caracteres e chaves
+@fbb1681991 Break e Continue
+@a08040aa12 `break` sai de um laço. `continue` pula para a próxima volta.
+@6e66568583 Guard
+@0ef164cf28 `guard (condição) else { ... }` confere algo que precisa ser verdade. Quando é falso, o bloco `else` precisa sair: `return`, `break`, `continue` ou `report`.
+@b90cc9bfd2 Arrays
+@04a697e953 Um `array<T>` é uma lista em ordem. Os índices começam em 0.
+@80ed224d97 Adicionando e removendo
+@bdeb791d54 Buscando e ordenando
+@6e8b9335fe Ler um índice que não existe é um erro. Os índices válidos vão de 0 a `len(array) - 1`.
+@536cc85869 Arrays a Fundo
+@776c42de81 Formas de criar um array
+@ebd3bb5894 Arrays de arrays
+@379020df03 Arrays são compartilhados
+@8d4f1fe2d6 Como os objetos, um array atribuído a outra variável é o mesmo array.
+@51b0613ac0 Dicionários
+@b23590eaa9 Um `dictionary<K, V>` liga chaves a valores. Atribuir a uma chave nova a adiciona.
+@e5651c683f Chaves
+@e196a1e34c Um nome solto como `Apples` é o texto "Apples". Use aspas para chaves com espaços e colchetes para chaves calculadas.
+@6492791a74 Congelando uma tabela
+@7d435f6d21 `freeze(t)` deixa um array, dicionário ou objeto somente leitura e o devolve, como o `table.freeze` do Luau. Ler continua funcionando; qualquer mudança é um erro. `unfreeze(t)` permite mudar de novo e `isfreeze(t)` diz em que estado ele está. O congelamento é raso: tabelas dentro de uma tabela congelada ainda podem mudar.
+@df09a7ddfd Funções de Tabela
+@21bdfbccd1 O módulo `@clpp.table` trabalha com arrays e dicionários. As funções dele devolvem coleções novas.
+@f1e410ad14 Função
+@75719660ab dicionários
+@cf82996401 arrays novos
+@de94f8210c busca
+@02e25f1d5f resumos
+@cf6b258f73 montar arrays
+@6bf08cc781 Regras das Coleções
+@fb11933c99 Como arrays e dicionários se comportam nas situações que surpreendem quem vem de outras linguagens.
+@8224b245fc `a == b` em arrays, dicionários, objetos
+@cd10da8f4c o mesmo objeto (referência), como em Lua e Java; compare o conteúdo você mesmo
+@4b039b2a26 `a == b` em números, texto, bools, enums
+@b6156c2fb1 o mesmo valor
+@bf589ccd7d atribuir um array ou objeto
+@d1150d4529 compartilha; use `Table.copy` para uma cópia independente
+@8686e8aab8 intervalos `a .. b`
+@c5e6b1ecff incluem `a`, excluem `b`; `3 .. 0` é vazio
+@0c6b7b1ffd fatias `items[a .. b]`
+@de745e8cd6 mesmos limites dos intervalos; fora do intervalo é erro, como no índice
+@9a075359b2 ordem do dicionário
+@48e06e0e9c ordem de inserção; uma chave removida e adicionada de novo vai para o fim
+@462db0d7f3 mudar um dicionário dentro do `for`
+@1f75dfee5b o laço visita as chaves como estavam quando ele começou
+@90c8cd7e61 raso: a tabela fica somente leitura, as tabelas dentro dela não
+@2c46da36de Uma função tem um tipo de retorno, um nome e parâmetros. `void` quer dizer que ela não retorna nada.
+@8f1975a7de Recursão
+@2aaf36aaf2 Os argumentos são verificados
+@b98ade40dd Uma função que chama a si mesma é **recursiva**. Ela precisa de um caso de parada, ou nunca termina.
+@167aeb991e Uma recursão profunda demais para com "call depth limit exceeded": prefira um laço para sequências longas.
+@bbfab97586 Argumentos da Linha de Comando
+@ac40995944 `args()` devolve as palavras escritas depois do nome do arquivo: `clpp-boot tool.clp a b`.
+@ba9dfe5041 Lambdas
+@9d1c3f610e `func (parâmetros) -> tipo { ... }` cria um valor de função. Ele pode ser guardado, passado e chamado.
+@9fdc2cfe37 Callbacks
+@c1502574bf Variáveis capturadas
+@eb96e2a060 Uma lambda guarda uma cópia das variáveis em volta dela, feita quando a lambda é criada. Arrays e objetos são compartilhados, porque são referências.
+@eb8946c4f8 O estado que uma lambda guarda
+@99a6b67291 As cópias pertencem à lambda: o que uma chamada muda continua lá na próxima chamada. Use um objeto quando duas lambdas precisarem compartilhar um valor.
+@2d365ed294 Funções são valores
+@ae87fe5d40 Uma função com nome pode ser guardada e passada como uma lambda. O tipo de qualquer valor de função é `func`; dê um nome a ele com um alias (`def Handler = func`). Um parâmetro `func` só aceita funções, então passar um número ou texto ali é um erro.
+@57ec5204c3 Um `def` descreve um tipo de objeto: os campos dele e seus valores padrão. Crie um objeto com `Tipo { Campo = valor }`.
+@ad0a2f4591 Objetos são compartilhados
+@e24ae7522a Atribuir um objeto a outra variável não o copia; os dois nomes apontam para o mesmo objeto.
+@854e2dd3ca Criando a partir do tipo declarado
+@9d9d120480 Quando a variável já diz o tipo, `{ }` basta: `Player p = { Name = "Ada" }` cria um Player, e `Player p = {}` cria um com todos os campos no valor padrão. O mesmo vale para valores padrão de campos e para campos preenchidos dentro de outro objeto.
+@7e4ac6803c Métodos
+@813787b94b Funções dentro de um `def` são métodos. Dentro de um método, `@this` é o objeto, e `@Nome` é a forma curta de `@this.Nome`.
+@a9f5e37859 Private e Public
+@504b6da7ac Os membros de um def são públicos a menos que marcados. `!private` os esconde do código fora do def: só os métodos do def, e dos defs que herdam dele, podem ler, mudar ou chamar esses membros. O verificador aponta qualquer outro uso antes de o programa rodar, e o editor não oferece membros privados fora do def.
+@e9e97f170c Duas formas de escrever
+@d70628e5a9 **Uma seção:** `!private` sozinho numa linha torna privado cada membro abaixo dele, até um `!public`.
+@abd7acbffe **Um membro:** `!private number Pin = 0` numa linha marca só aquele membro.
+@d8dd4d67f3 Criando objetos
+@3e67799ccc Um campo privado não pode ser preenchido em `Tipo { ... }` de fora: ele começa com o valor padrão e só muda pelos métodos do def. É isso que mantém verdadeiras regras como "o saldo nunca fica abaixo de zero".
+@eaa519c7b3 **Quando usar:** estado com regras (saldos, vida, inventários), funções auxiliares que não fazem parte do que o def oferece.
+@dfb5ebbb10 **Quando não usar:** simples portadores de dados (um ponto, uma configuração), em que todo campo é feito para ser lido e escrito.
+@93f352745c Defs que herdam enxergam os membros privados, como o `protected` de C# e Java; não existe um nível mais restrito.
+@f91d572ee2 Operadores em Defs
+@8d3f1eefa7 Um def pode dar significado a `+ - * / % == <` e ao `-` unário declarando um método chamado `operator` seguido do símbolo. Aí `a + b` chama o `operator +` de `a` com `b`.
+@fd9cafc893 Os operadores derivados
+@27818e945a Declare `==` e `<`; os outros vêm junto: `a != b` é `not (a == b)`, `a > b` é `b < a`, `a <= b` é `not (b < a)` e `a >= b` é `not (a < b)`. `+=` e as outras atribuições compostas usam os mesmos métodos.
+@d569fc87fc **Quando usar:** valores com aritmética de verdade: vetores, dinheiro, versões, frações, cores.
+@087d20add3 **Quando não usar:** quando a operação não fica óbvia pelo símbolo: um método com nome (`Merge`, `Apply`) se lê melhor.
+@02300d762a `==` num def sem `operator ==` compara identidade (o mesmo objeto); comparar com `null` nunca chama o método.
+@ebc6993180 Os filhos herdam os operadores da base.
+@0613682cff Value Defs
+@596214c343 `value def` declara um tipo cujos objetos nunca mudam depois de criados, e cujo `==` compara os campos. Um value se comporta como um número: passá-lo adiante nunca deixa outra pessoa mudar a sua cópia. Vetores, cores, dinheiro e datas são values.
+@16257aee10 os campos mudam
+@fb360f9c09 sim
+@022bf4c135 não: crie um valor novo (um método como `WithX` ajuda)
+@16f88c3c88 o mesmo objeto
+@dfbf8e6438 os mesmos campos
+@4b62b9365a `b = a` e depois mudar
+@b25e139a9e os dois nomes veem a mudança
+@fee1b2be2c não há o que mudar: `a = a + d` cria um valor novo
+@c50c5c83bc use para
+@8c71980d25 coisas com identidade: um jogador, uma conta
+@08eb80c565 valores simples: uma posição, uma cor, uma quantia
+@0a48f22617 **Desempenho:** hoje um value ainda é alocado como qualquer objeto; guardar values sem alocação está planejado para a VM (veja o roadmap).
+@821cd8f825 Value defs combinam bem com métodos `operator` (veja Operadores em Defs).
+@c4d8fa69b5 Vetores
+@77539165a3 `link @clpp.vec` traz `Vec2`, `Vec3` e `Vec4`: posições, direções, velocidades e cores. Eles são value defs com operadores, então `a + b` soma dois vetores e `a == b` compara os campos. O módulo é escrito na própria CL++ (`std/vec.clp`): abra para ver como funciona.
+@c911dfb55f Sem `as`, o link se chama `Vec`. `Vec.V2(x, y)`, `Vec.V3(x, y, z)` e `Vec.V4(x, y, z, w)` são formas curtas de criar um; `Vec.Vec2 { X = 1.0, Y = 2.0 }` também funciona.
+@b7bb50a956 Movendo coisas
+@faf7a3fb6c Um vetor nunca muda. `p += speed` guarda um vetor novo em `p`, e qualquer outra variável com o antigo continua com ele. Isso torna os vetores seguros para passar adiante e guardar como campos.
+@b46372661b A meio caminho entre dois pontos.
+@540c75a587 Vec2
+@efb4c474b3 Vec3
+@f8eca818e0 Vec4
+@e0e00b7286 soma ou subtrai campo a campo
+@461e1dfac7 só `*`
+@d526ec9663 escala por um float
+@fd12863535 não
+@908db18c0c a direção oposta
+@fc79d046fb mesmos campos (value def)
+@2b560498f0 produto escalar: `1` mesma direção, `0` perpendicular (para vetores unitários)
+@685e803661 float
+@9f5901162d 2D: o z do produto vetorial 3D (positivo quando `b` está à esquerda); 3D: o vetor perpendicular
+@5239aa883e o tamanho
+@6880f8cea7 o comprimento de `b - a`
+@16ea2f4632 mesma direção, comprimento 1 (um vetor zero continua zero)
+@fd6a4cbf11 o ponto a uma fração `t` do caminho até `b`
+@adcdf634c5 o ângulo em radianos a partir do eixo +X
+@6ba105ffa9 girado em `r` radianos
+@7fbee7dc72 texto como `(3.0, 4.0)`
+@0aa8d3ec7b **Os campos são fixos:** para mudar uma coordenada, crie um vetor novo: `Vec.V2(5.0, p.Y)`.
+@e4ef3d7bc6 **Onde o arquivo fica:** o `clpp-boot` encontra `std/` ao lado dele (ou na pasta da variável de ambiente `CLPP_STD`). O verificador, o editor e o compilador leem esse arquivo, então o autocompletar e o hover mostram os métodos dos vetores.
+@71e8a6bd7c O editor adiciona o link para você: digite `Vec` e aperte Enter.
+@f7e51cc014 `link @clpp.collections` traz quatro contêineres genéricos: `Set`, `Queue`, `Stack` e `SortedMap`. Crie um com `{}` e os tipos dos elementos entre `< >`. Cada um tem `Items()`, então um laço `for` passa por ele. O módulo é escrito em CL++ (`std/collections.clp`).
+@448ab73ba1 Set
+@b8af7746d5 Valores sem repetição, na ordem em que foram adicionados pela primeira vez. `Add` diz se o valor era novo.
+@0e626af5e1 Queue e Stack
+@e2efdaec58 Uma `Queue` (fila) devolve os valores na ordem em que chegaram (o primeiro a entrar é o primeiro a sair): turnos, mensagens, uma busca em largura. Uma `Stack` (pilha) devolve o mais novo primeiro (o último a entrar é o primeiro a sair): desfazer, colchetes aninhados, uma busca em profundidade. `Pop` numa vazia é um erro; confira `IsEmpty()` antes.
+@24dd71ea54 SortedMap
+@bcbeea3ba6 Um dicionário cujas chaves ficam ordenadas (números ou strings). Um laço sobre ele dá as chaves, da menor para a maior.
+@1cb449c112 Membros
+@1efb4de2b7 `Add(v)` -> bool, `Has(v)`, `Remove(v)` -> bool, `Count()`, `IsEmpty()`, `Clear()`, `Items()`, `Union(s)`, `Intersect(s)`, `Difference(s)`
+@b66cbbbead `Push(v)`, `Pop()` (da frente), `Peek()`, `Count()`, `IsEmpty()`, `Clear()`, `Items()` (da frente para o fim)
+@85aa99e774 `Push(v)`, `Pop()` (do topo), `Peek()`, `Count()`, `IsEmpty()`, `Clear()`, `Items()` (do topo para a base)
+@bddbcf71af `Set(k, v)`, `Get(k)`, `GetOr(k, fallback)`, `Has(k)`, `Remove(k)` -> bool, `Count()`, `IsEmpty()`, `First()`, `Last()`, `Keys()`, `ValuesInOrder()`, `Items()` (chaves)
+@430d32076e Operação
+@64ae43e8fe Custo
+@c23131317c uma busca no dicionário
+@2ab6ae5faa constante (a fila descarta a parte já usada de vez em quando)
+@9d0cf2c870 `SortedMap.Set` de uma chave nova, `Remove`
+@619bba982e uma busca binária mais mover as chaves depois dela
+@f4cc3beb54 **Os tipos dos elementos são verificados:** `Collections.Set<number>` recusa `Add("seven")`, e a variável de um laço precisa ter o tipo do elemento.
+@489f76545f **Como campo,** crie o contêiner: `Level { Enemies = {} }`. Um campo cujo tipo é um def começa como `null`.
+@45cc93a36c Arrays e dicionários continuam sendo a escolha certa para a maioria das listas e buscas (veja Regras das Coleções); use estes quando a ordem de tirar os valores é o que importa.
+@909a5f0dfd Iteradores
+@23984d0667 Um laço `for (T x in valor)` também funciona com os seus próprios defs. Dê ao def um método `array<T> Items()` que devolve os valores a percorrer: o laço o chama uma vez, quando começa, e passa pelo que ele devolveu.
+@2f28558268 O def decide o que um laço vê. `Items()` pode filtrar, ordenar ou calcular os valores, e o código que percorre não precisa saber como eles são guardados:
+@c72072e412 Dentro do def, genéricos e herança
+@45b05699d0 Um método pode percorrer `@this`. Um def genérico devolve `array<T>`, então a variável do laço recebe o tipo certo, e um def filho herda `Items()` como qualquer método.
+@91d3774d50 **O verificador** lê o tipo de `Items()`: `for (string x in inventory)` é verificado como um laço sobre `array<string>`. Um def sem `Items()`, ou cujo `Items()` não devolve um array, é um erro.
+@8044ddc7e9 **`break`, `continue` e `defer`** funcionam como em qualquer laço. Laços aninhados sobre o mesmo valor chamam `Items()` uma vez cada.
+@e5d7a216d2 **Custo:** uma chamada de método quando o laço começa; o laço em si é o laço normal de array.
+@090ec5f560 Tarefas
+@2dd56633c9 `link @clpp.tasks` traz tarefas cooperativas para a lógica de jogo: muitas coisas acontecendo "ao mesmo tempo" (inimigos andando, timers, uma porta abrindo) sem threads. Um `Tasks.Scheduler` roda as tarefas um **tick** por vez. Uma tarefa é uma função `func () -> bool`: a cada tick ela faz um pouco de trabalho e devolve `true` para continuar, ou `false` quando terminou. O módulo é escrito em CL++ (`std/tasks.clp`).
+@6f70629927 As tarefas rodam na ordem em que foram criadas, e só uma roda por vez, então elas nunca brigam por uma variável. Uma tarefa criada durante um tick começa no próximo. `Run(limite)` roda ticks até todas as tarefas terminarem ou passarem `limite` ticks; num laço de jogo, chame `Tick()` uma vez por quadro.
+@93557dc650 Tarefas como objetos
+@36022e1f64 As globais são compartilhadas com as lambdas, mas uma lambda captura as variáveis locais de uma função por valor. Para uma tarefa com estado próprio, guarde o estado num objeto e deixe a lambda chamar um método dele:
+@33d3063284 Esperando
+@cf4d663f7c Dentro de uma tarefa, `Sleep(ticks)` pula essa quantidade de ticks antes de ela rodar de novo. `Stop(nome)` termina uma tarefa de fora, `Has(nome)` diz se ela ainda está rodando, e `Count()` quantas faltam. `Current` é o nome da tarefa que está rodando agora.
+@18e03e2a37 Canais
+@638bd19f5c Um `Tasks.Channel<T>` leva valores de uma tarefa para outra, na ordem em que foram enviados. `Send` põe um valor; `HasValue()` diz se há algum esperando e `Receive()` pega o mais antigo. `ReceiveAll()` pega todos os que estão esperando. Receber de um canal vazio é um erro, então confira `HasValue()` antes.
+@7c1a2a174d O verificador conhece o tipo dos elementos de um canal, então enviar um valor do tipo errado é um erro:
+@a20c2df48f **Scheduler:** `Spawn(string name, func step)`, `Tick() -> bool`, `Run(number limit) -> number`, `Sleep(number ticks)`, `Stop(string name) -> bool`, `Has(string name) -> bool`, `Count() -> number`, campos `Now` (ticks rodados) e `Current` (tarefa rodando).
+@fe7785df00 **Channel<T>:** `Send(T value)`, `HasValue() -> bool`, `Receive() -> T`, `ReceiveAll() -> array<T>`, `Count() -> number`, `IsEmpty() -> bool`, `Items()` (os valores esperando, sem tirá-los).
+@a9bac2fdb7 As tarefas são cooperativas: uma tarefa que nunca retorna trava todas as outras. Faça um passo pequeno e retorne.
+@fdaddb9ce3 Herança
+@88a0c28a0f `def Filho:Base` recebe todos os campos e métodos de `Base`. O filho pode acrescentar membros e substituir métodos.
+@5304676858 Um `Dog` pode ser usado onde se espera um `Animal`, mas não o contrário.
+@dea4de5419 Defs Abstract e Final
+@cedc32e65e Duas palavras mudam para que um def pode ser usado. `abstract def` é só uma base e um tipo: descreve o que todo filho tem, mas ninguém o cria diretamente. `final def` está completo como está: nenhum def pode herdar dele.
+@a2f8ae83ff abstract def
+@5fd77d5d58 Um def abstrato pode ser o tipo de uma variável, parâmetro ou array, e os métodos dele podem chamar métodos que os filhos substituem. Criá-lo (`Shape { }` ou `Shape s = { }`) é um erro, encontrado pelo verificador antes de o programa rodar.
+@555589b462 final def
+@23d09ade9c Um def final pode ser criado e usado normalmente; herdar dele é um erro. Use quando um def tem regras que um filho poderia quebrar (uma moeda, um id, um valor com limites conferidos).
+@86d99a47aa Pode ser criado
+@f78dea7919 Pode ser herdado
+@d8c446c145 a maioria dos tipos
+@c06f2e369f uma base comum: formas, entidades, comandos
+@c4455bfcd6 tipos completos cujas regras não podem mudar
+@b1bb9fd0ed **Um def tem uma base.** Para pedir membros de vários defs, escreva uma interface: `def Both = A & B` (veja Herança).
+@a5283860a9 `abstract final def` é um erro: ele nunca poderia ser usado.
+@614aecdd81 **Quando não usar abstract:** se a base faz sentido como objeto sozinha, deixe-a como um def comum.
+@f3104dd457 Enums
+@3c7ac63f71 `enum class` lista valores com nome. Use com `Nome::Valor`.
+@3365279507 Enums com Dados
+@5671fc2536 Uma variante de enum pode levar campos, escritos como parâmetros: `Circle(float r)`. Cada valor diz qual variante é e guarda os campos dessa variante. Outras linguagens chamam isso de tagged union (enums de Rust, enums de Swift com valores associados).
+@a87b74d2c4 `match` desmonta um valor. `Shape::Circle(r) =>` roda quando o valor é um Circle, e `r` guarda o campo dele, com o tipo do campo. Escreva `_` para um campo de que não precisa. Uma variante sozinha, `Shape::Circle =>`, aceita qualquer Circle.
+@d34a82c1a4 Uma função que devolve um Result
+@523aea1255 Enums com dados descrevem "um destes, com seus detalhes": o resultado de uma operação, uma mensagem, um evento do jogo. Um uso comum é um `Result`: a função diz no tipo de retorno que devolve ou um valor ou um erro, e quem a chama trata cada caso com `match`. O verificador garante que nenhum caso fique esquecido.
+@047bdc6a5f Três passos: declare o enum, escreva a função que cria as variantes (`return Result::Ok(...)` ou `return Result::Err(...)`) e desmonte a resposta com `match`, onde `value` e `message` recebem os campos.
+@d1d6c5d520 `Ok(number value)` leva um número, `Err(string message)` um texto, e `Pending` nada: cada variante tem os próprios campos, ou nenhum.
+@312383c9b0 O tipo de retorno da função é o enum (`Result Divide(...)`), então todo `return` precisa dar uma das variantes dele.
+@498432fea3 Deixar um caso de fora (digamos `Result::Pending`) é um erro: `match does not cover Result::Pending`. Escreva `_ => ...` para tratar o resto de uma vez.
+@c5497bca58 Eventos
+@05d7a433ac **Criando:** `Shape::Circle(2.0)` precisa de um valor por campo, do tipo do campo. Uma variante sem campos é escrita sem `( )`.
+@1dc3c42458 **Igualdade:** `==` compara a variante e todos os campos.
+@933b437a92 **Exaustivo:** um `match` sem `_` precisa cobrir todas as variantes (`match does not cover Shape::Point`).
+@e997e1761b **Os nomes pertencem ao caso:** `r` em `Shape::Circle(r) =>` só existe naquele caso. Um caso que dá nome a campos tem um só padrão (nada de `A(x), B =>`).
+@ede23e2915 **Os campos são lidos pelo `match`:** não existe `s.r`; assim todo uso de um campo fica dentro de uma conferência da variante.
+@d57757cfbf Enums podem ser exportados e usados de outros arquivos: `Results.Outcome::Ok(value) =>` (veja Exportando Tipos).
+@80dadd8617 Genéricos
+@7c850ad8f5 Um def genérico tem parâmetros de tipo entre `< >`. Cada uso escolhe os tipos.
+@a459b8c1a2 Aqui também o tipo declarado basta: `Box<number> count = {}` cria uma `Box<number>` vazia.
+@e15cebc2e0 Herdando de um def genérico
+@80702be1aa Dê os tipos à base: em `def Player:Pair<number, string>`, o `Key` herdado é um número e o `Value` é uma string. Sem os tipos (`def Player:Pair`), o editor avisa que `K` e `V` ficam em aberto.
+@37f5365cdb Funções genéricas
+@0c6c4102d4 Optional
+@a9cd42143b `optional<T>` guarda um valor ou `null`. Confira com `!= null` antes de usar; dentro do `if`, ele é um valor normal.
+@a54713e450 Um optional como condição
+@50e1289dc2 Um optional pode ser a própria condição: `if (player)` quer dizer `if (player != null)`, e `not player` quer dizer `player == null`. Funciona com `and`/`or` também. Depois de `if (not player) { return }`, o resto da função sabe que `player` não é nulo. Números, texto e arrays ainda precisam de uma comparação: `if (count != 0)`.
+@cd3dfbe79f Exceções
+@4a1ce09f6d `report(mensagem)` lança um erro. `try { ... } catch (error) { ... }` o captura; `error` é a mensagem.
+@1b33e75c12 Erros de execução também podem ser capturados
+@2a880fcf35 Erros não capturados
+@8cce408604 Um erro que ninguém captura para o programa e mostra a linha, um marcador e uma sugestão.
+@4152f20a33 Erros Tipados
+@b37c56ff09 `report` pode lançar um objeto de um def em vez de texto. Um `catch` com tipo só pega erros daquele def, ou de um def que herda dele, então um único `try` pode tratar cada tipo de problema do seu jeito.
+@9c127ae29d **A ordem importa:** as cláusulas são testadas de cima para baixo; ponha os defs mais específicos primeiro e `catch (e)` por último.
+@0b779bbd0b **Nenhuma cláusula serve:** o erro segue para o próximo `try` de fora, com o objeto.
+@1e23b4af55 **Erros de execução** (índice fora do intervalo, divisão por zero) são texto, não objetos: só um `catch (e)` sem tipo os pega.
+@39f8df4031 **Mensagem:** `catch (e)` com um objeto dá `"NotFound: no such item"` (o nome do def e o campo `Message` dele).
+@e5534ae306 `catch` sem parênteses pega tudo e ignora os detalhes.
+@c4357816d3 Defer
+@3c4400744a `defer` agenda código para rodar quando o bloco atual termina, seja como for: na `}` que fecha, num `return`, `break` ou `continue`, ou por causa de um erro. Escreva a limpeza logo ao lado da preparação, e ela nunca será esquecida num retorno antecipado.
+@de2b07dc14 `defer` recebe um comando ou um bloco `{ ... }`. Vários defers rodam na ordem inversa, o último primeiro, como fechar portas uma dentro da outra.
+@bc85dd98bb Retornos antecipados e erros
+@edd71b2c2a O valor de um `return` é calculado primeiro, depois os defers rodam, então um defer não consegue mudar o que é devolvido. Quando o bloco falha, os defers rodam e depois o erro segue para o `catch` mais próximo.
+@9a3113248a Blocos e laços
+@ea62e4bcb8 Um defer pertence ao bloco onde foi escrito, não só a funções. Num laço, cada volta é um bloco, então o defer roda no fim de cada volta, também em `continue` e `break`.
+@9656fb561a Um defer vê as variáveis declaradas antes dele, com os valores que elas têm quando ele roda. Aqui o campo do objeto volta ao valor antigo quando `Use` termina:
+@bb11a8e3f8 Regras
+@e469b06ff4 **Um defer não pode pular para fora:** `return` dentro de um defer, e `break`/`continue` de um laço de fora dele, são erros. Um laço dentro do defer pode usá-los normalmente.
+@292cb9f540 **Não no nível de cima de um arquivo:** um defer precisa de um bloco que termine; escreva dentro de uma função ou de um bloco `{ }`.
+@e509dbca7b **Um erro dentro de um defer** substitui o jeito como o bloco estava terminando (como o `finally` do Java): ele vira o erro que quem chamou vê.
+@5e83caa09a **Comparado com outras linguagens:** como o `defer` do Swift (por bloco), enquanto o do Go roda no fim da função. Na CL++, um defer no corpo da função é o caso do Go.
+@97abff36e8 **Custo:** cada defer abre um tratador de erro; o código é compilado direto em cada saída do bloco, sem chamada extra.
+@04e9462c0f Módulos
+@d3237716dc `link "./arquivo.clp" as Nome` usa outro arquivo. Só as declarações marcadas com `export` ficam visíveis.
+@07916cd3fb Um arquivo linkado roda uma vez, antes do arquivo que o linka.
+@00ed3547d2 Devolvendo uma tabela
+@9b919f7cc9 Como um módulo Luau, um arquivo pode terminar com `return { ... }`. As chaves são lidas pelo nome do link, ao lado das declarações exportadas.
+@f76047aaaf Um módulo que é uma função
+@a607f343c6 Quando um arquivo termina com `return func (...) -> T { ... }`, o nome do link pode ser chamado diretamente.
+@58cf557846 Aliases de tipo
+@a46efd968c `def Nome = Tipo` dá outro nome a um tipo. Um alias de um def funciona em todo lugar em que o def funciona: literais `{ }`, `Nome { }`, parâmetros e autocompletar.
+@ff2f862beb Exportando Tipos
+@55d13556b4 Um arquivo linkado só compartilha o que marca com `export`: funções, defs, enums, aliases e constantes. O resto fica privado ao arquivo, o que mantém as funções auxiliares fora do caminho dos outros arquivos.
+@dc06253e13 Formas de um arquivo compartilhar
+@500f7d427e Escreva no arquivo
+@7607002546 Use no outro arquivo
+@dee9a31249 `export def Named = { string Name }` (interface)
+@7acbb8edfc **Boa prática:** exporte os tipos e funções de que os outros arquivos precisam; mantenha as auxiliares privadas. Uma lista pequena de exports é mais fácil de mudar depois.
+@626579c58d Os campos e métodos de um def não precisam de `export`: exportar o def compartilha tudo.
+@9bd1039357 Links podem formar cadeias (um arquivo linkando um arquivo): os tipos passam por elas, inclusive a herança de um def a dois links de distância.
+@0a999012ff Pacotes
+@29330734c6 Um pacote é uma pasta de arquivos CL++ que outro projeto usa: de um repositório git ou de uma pasta na sua máquina. O projeto os lista no `clpp.toml`, `clpp-boot install` os busca, e `link "pkg:nome/arquivo.clp"` linka um arquivo de um pacote.
+@0bcb3d1d69 clpp.toml
+@6e10f43990 Ponha na pasta principal do projeto. `[package]` dá nome ao projeto; `entry` é o arquivo por onde ele começa (por padrão `main.clp`). Cada dependência é uma tabela com `git` (e, se quiser, `rev`: uma tag, branch ou commit) ou `path`.
+@fd6c3ebf7b Instalar
+@766d78e256 Uma dependência git é clonada em `clpp_packages/utils/` e posta em `rev`. Rodar o install de novo busca e posiciona de novo.
+@4742d98b9e Uma dependência de pasta não é copiada: `clpp_packages/shared.path` anota a pasta, então as mudanças lá são vistas na hora.
+@8edaa46f53 `clpp.lock` anota em que cada dependência foi resolvida (o commit de uma dependência git).
+@39129da635 Acrescente `clpp_packages/` ao `.gitignore`: qualquer pessoa pode recriar a pasta com `clpp-boot install`.
+@851dbfa311 Compilar e rodar o projeto
+@579265ec61 Dentro de um projeto, `clpp-boot build` não precisa de arquivo: ele verifica os tipos do `entry` e o compila para `build/<nome>.clpb`. `clpp-boot run` faz o mesmo e roda na VM; os argumentos depois de `run` vão para o `args()` do programa. Se nenhum arquivo do projeto mudou desde o último build, o bytecode é reaproveitado (`up to date`); `--force` compila de novo.
+@4594baa914 Usando um pacote
+@21cd75759b `pkg:nome/arquivo.clp` é encontrado de qualquer arquivo do projeto: a CL++ procura o `clpp.toml` mais próximo acima do arquivo que linka. O resto funciona como em qualquer link: `export` decide o que o arquivo compartilha (veja Exportando Tipos), e o interpretador, o compilador, o verificador e o editor seguem a mesma regra.
+@02e3315134 **Não instalado:** rodar ou verificar dá `package 'utils' is not installed: add it to clpp.toml and run clpp-boot install`.
+@080ca19b01 **Versões:** use `rev` com uma tag para ficar numa versão conhecida; sem `rev` você recebe a branch padrão do repositório.
+@a672b0b26d Os pacotes precisam do `git` no PATH para dependências git.
+@6b39475f96 Cabeçalhos de Arquivo
+@f5995e6c3f Um arquivo pode começar com duas diretivas que descrevem o próprio arquivo, antes de qualquer código: `!as` dá um nome ao módulo, e `!style` escolhe convenções de nomes. As duas são opcionais, e as duas precisam vir primeiro (linhas em branco e comentários podem vir antes).
+@48d90f692e !as Nome
+@bc376ff812 `!as Nome` é o nome pelo qual o arquivo é conhecido quando outro arquivo o linka sem `as`. Sem `!as`, esse nome é o nome do arquivo (`greet.clp` é `greet`).
+@c43623c826 Um `link` com `as` sempre vence: `link "./greet.clp" as G` o chama de `G`, diga o `!as` o que disser.
+@a549ce9b7c O link
+@fcfbe1a591 O nome no arquivo que linka
+@780637bbe0 `link "./greet.clp"`, e greet.clp começa com `!as Greetings`
+@3ccc966dd8 `link "./greet.clp"`, sem `!as`
+@5beef1fa0e `Math` (cada módulo padrão tem seu nome)
+@f175320bad O nome segue as regras de qualquer nome: letras, dígitos e `_`, sem começar com dígito.
+@17afc0db44 Use para dar a um arquivo um nome mais claro que o nome do arquivo (`!as Shop` em `shop_items_v2.clp`), ou para manter o nome estável se o arquivo for renomeado.
+@6389afee7f !style
+@f9f1881d1c `!style` declara como os nomes devem ser escritos neste arquivo. Ele recebe pares `alvo=Convenção` separados por vírgulas.
+@61ad50a9b9 Alvo
+@455b9e929a O que cobre
+@ce332ffdde funções e métodos
+@88d23fb696 variáveis (globais e locais)
+@52ff7e1070 parâmetros de funções e métodos
+@fa84f17a51 Convenção
+@3f5c78c794 Exemplos que servem
+@c44fdc8d0c Um nome que foge do estilo gera um aviso, não um erro: o programa ainda roda.
+@e5e7f7ebda aviso: o nome de função 'GetValue' deveria usar camelCase
+@912c8bf392 aviso: o nome de parâmetro 'bad_name' deveria usar PascalCase
+@f75169ebe6 **Onde os avisos aparecem:** `clpp-boot check` e rodar um arquivo os imprimem, e o editor sublinha o nome. O verificador de nomes escrito em CL++ (`src/checker/naming.clp`) segue as mesmas regras.
+@111a84803f Cada alvo pode aparecer uma vez; um alvo ou convenção desconhecido é um erro (`unknown naming target 'classes'; expected functions, variables, or parameters`).
+@1db10497f4 Sem `!style`, qualquer uma dessas convenções serve; o estilo padrão da documentação é PascalCase para funções, defs e campos, e camelCase para variáveis e parâmetros.
+@c3328c39b0 Texto
+@2bd068dce1 O módulo `@clpp.text` tem as funções de string de sempre.
+@638b5231cc limpar e mudar maiúsculas/minúsculas
+@3559d7accf buscar
+@dd8ce13ad1 transformar
+@207b877e13 diagramação
+@20a70aaf7e converter
+@6c82e6dd86 Tempo
+@e637bccbcb O módulo `@clpp.time` lê o relógio, mede durações e formata datas (UTC).
+@031a4e76f0 JSON
+@e0022d5208 O módulo `@clpp.json` lê e escreve JSON. Objetos viram dicionários.
+@6ce6c512ea Arquivos
+@99b9e92465 O módulo `@clpp.fs` lê e escreve arquivos de texto. Os caminhos são relativos à pasta onde o programa roda.
+@e0918859d6 Por segurança, os caminhos não podem conter `..`.
+@086f4342cc Compilar e Rodar
+@8d42fdbd4b Durante o desenvolvimento, o `clpp-boot` roda um arquivo diretamente. Para distribuir um programa, compile para bytecode e rode na máquina virtual.
+@db1f645be5 verifica os tipos e roda no interpretador; `args()` recebe o resto
+@8e2919b62f roda sem verificar os tipos antes
+@9cdc1af4f6 encontra erros sem rodar
+@66e9ec7b87 verifica os tipos e compila para `game.clpb`; `--run` roda na VM. Quando nada mudou (o arquivo, o que ele linka, o compilador), o último `.clpb` é reaproveitado: `up to date`. `--force` compila mesmo assim
+@e022e9a88c roda o bytecode
+@58680cec52 roda e depois mostra onde o tempo foi gasto: instruções e chamadas por função (também `clpp-boot build game.clp --profile --run`)
+@120bb9515b formata os arquivos no lugar; `--check` só diz quais mudariam
+@e73f3a109d roda os testes (veja Escrevendo Testes)
+@707bd9db8b digite código e veja cada resultado na hora
+@69822bfd0d instala as dependências do `clpp.toml` (veja Pacotes)
+@34aad71fa1 `clpp-boot build` (sem arquivo)
+@e6baadeeaa num projeto: compila o `entry` do `clpp.toml` para `build/<nome>.clpb`
+@a293683fbc num projeto: compila e roda na VM
+@0cbb052dab páginas HTML do que cada módulo exporta, com os doc comments (padrão: `.` em `doc/`)
+@04a5a1e27b Comandos para trabalhar na própria CL++
+@a5f2a7ae5f todo programa precisa imprimir o mesmo no interpretador e na VM (padrão `tests/golden`)
+@147ec22fd8 todo comentário `<< expect:` precisa bater com um erro na sua linha (veja Testes de Erros de Tipo)
+@596d533a39 o compilador compila a si mesmo três vezes; o bytecode precisa ser idêntico
+@9b788ffd80 o verificador de tipos escrito em CL++ ao lado do de Rust; `--all` também exige que todo erro seja encontrado
+@14b62944ef imprime as assinaturas dos módulos nativos (o `std/natives.txt` é feito a partir disso)
+@95d23c7c8e o servidor de linguagem com que o editor conversa
+@59723f753c o adaptador de depuração com que o editor conversa (veja Depuração)
+@0ae970332e O compilador é escrito em CL++. `clpp-boot bootstrap` compila o compilador com ele mesmo e confere se o resultado é idêntico.
+@d9729ab7fc O REPL
+@0ddf7b9ecc `clpp-boot repl` (ou o comando CL++: Open REPL no VS Code) lê código linha por linha. Uma expressão mostra o valor; variáveis, funções, defs e links ficam para a sessão inteira; uma linha que abre `{` ou `(` continua até ser fechada. Cada entrada tem os tipos verificados junto com tudo o que foi digitado antes, e uma entrada com erro não roda.
+@6ef20c4024 os nomes declarados até agora
+@0f5ef9405d esquece tudo
+@8109a54c72 a lista de comandos
+@b67714528e sai (também Ctrl+Z no Windows, Ctrl+D nos outros)
+@46138d1f6f Escrever uma função ou variável de novo a substitui, então você pode corrigir uma definição e tentar outra vez. Um erro de execução é mostrado e a sessão continua.
+@c7e9fb2ea6 Editor
+@7a0e0079b5 A extensão do VS Code oferece:
+@fdd7a8ff62 cores para código, comentários, tags de documentação e notas `TODO`;
+@9675cf29b5 erros enquanto você digita, com uma sugestão para cada um;
+@7146c07780 hover com assinaturas e comentários de documentação;
+@e16cf92af3 ir para a definição (F12), estrutura do arquivo e autocompletar depois de `.`, `@` e `::`;
+@1c3186d4d1 Format Document, snippets (`def`, `fn`, `for`, `match`, `doc`, ...) e **Ctrl+F5** para rodar.
+@f99da70f4e Digite `doc` e aperte Tab acima de uma função para começar um comentário de documentação.
+@8b5ddbdd16 Produtividade no Editor
+@5db1e86b29 O que o servidor de linguagem da CL++ faz enquanto você digita no VS Code (ou em qualquer editor que fale LSP).
+@ad565d9d01 Recurso
+@e13e18f3a4 Como usar
+@2ff255684a Autocompletar
+@f9e332a152 digite um nome, `obj.`, `@`, `Enum::`, ou dentro de `Tipo { }` para os campos que ainda faltam (inclusive os herdados)
+@55de4a093c Importação automática
+@6d2b16c9ec digite `Math`, `Regex` ou o nome de um arquivo e aperte Enter: a linha de `link` é adicionada no topo
+@fe6226713e Nomes importados
+@f73f69b88f digite `Hero` (exportado por heroes.clp) e o autocompletar escreve `Heroes.Hero` e adiciona o link
+@6d7cf41440 Sublinhado do link
+@ed50e23b4a um `link` que funciona fica sublinhado; Ctrl+clique abre o arquivo ou a documentação do módulo
+@6b2d0c477e Erros enquanto digita
+@4ad6768e74 as mesmas verificações do `clpp-boot check`, com a correção sugerida
+@270d13d82f Hover
+@9d3edde5de o tipo, a assinatura e o doc comment do que está sob o cursor
+@e3915ceb49 Ir para a definição
+@f13cb94477 F12 num nome, também entre arquivos linkados
+@0115415ff8 Format Document
+@ab55d9bfbd Shift+Alt+F organiza o arquivo do jeito padrão
+@e563babb28 Encontrar todas as referências
+@2fe06a1bf6 Shift+F12 num nome: todos os usos daquela declaração, neste arquivo e nos arquivos do projeto (uma local ou um parâmetro só dentro da função dele)
+@15aacd35fd Renomear símbolo
+@72bf178957 F2 num nome: renomeia a declaração e todos os usos, entre arquivos; palavras-chave e nomes inválidos são recusados, e funções embutidas e módulos padrão não podem ser renomeados
+@b910e3c52e Ajuda de assinatura
+@cf83e76b5f digite `(` ou `,` numa chamada: a assinatura aparece com o parâmetro atual em negrito (funções, métodos, `Math.sqrt`, funções embutidas, `Shape::Circle(...)`)
+@9eb9a4e4c5 Correções rápidas
+@6f13caf535 Ctrl+. num erro: "Change to 'health'" a partir de um "você quis dizer", "Add 'link @clpp.math as Math'" para um módulo padrão, `nil` para `null`, `True` para `true`
+@3063d46550 Dicas inline
+@d7be1e9c9f `auto total = Clamp(1, 2, 3)` mostra `: number` depois do nome, e `for (auto x in ...)` o tipo do item
+@eb9a71d65e O autocompletar oferece todos os tipos também: digitar `f` lista `f16`, `f32`, `f64`, `float` e `func`; `u` lista os tipos sem sinal.
+@3ff40c1df5 Nomes criados por um caso de `match` (`Shape::Circle(radius) =>`) só são oferecidos dentro daquele caso.
+@9de67be1f8 Vários erros de sintaxe de uma vez
+@828637e521 Depois de um erro de sintaxe, o parser pula para o próximo comando e continua, então o `clpp-boot check` e o editor listam todas as linhas quebradas de um arquivo (até 20) em vez de parar na primeira. Quando só uma linha está quebrada, o resto do arquivo ainda tem os tipos verificados.
+@3945ec3a6d Outros editores: Tree-sitter
+@d79fc5f213 `editors/tree-sitter-clpp` é uma gramática Tree-sitter para CL++ com consultas de destaque, para editores que colorem o código com Tree-sitter (Neovim, Helix, Zed) e para o GitHub. O parser gerado fica em `src/`, então os editores podem compilá-lo sem a CLI do Tree-sitter. Para erros, autocompletar e hover nesses editores, aponte o cliente LSP deles para `clpp-boot lsp`.
+@4692eef715 **Neovim (nvim-treesitter):** registre o parser com `require('nvim-treesitter.parsers').get_parser_configs().clpp = { install_info = { url = '<repo>/editors/tree-sitter-clpp', files = { 'src/parser.c' } }, filetype = 'clpp' }`, acrescente `vim.filetype.add({ extension = { clp = 'clpp' } })`, rode `:TSInstall clpp` e copie `queries/highlights.scm` para `queries/clpp/` na sua configuração.
+@8cc3a0fa06 **Helix:** acrescente um `[[language]]` com `name = "clpp"`, `file-types = ["clp"]`, `language-servers = ["clpp"]` (`command = "clpp-boot"`, `args = ["lsp"]`) e uma `[[grammar]]` cuja fonte é a pasta `editors/tree-sitter-clpp`; depois `hx --grammar build` e copie as consultas para `runtime/queries/clpp/`.
+@318f4398a6 **Para testar:** em `editors/tree-sitter-clpp`, `tree-sitter generate` gera o parser de novo, `tree-sitter test` roda os casos de `test/corpus/`, e `tree-sitter parse arquivo.clp` mostra a árvore de qualquer arquivo.
+@895b27c880 Depuração
+@6b45fd8917 O VS Code pode rodar um programa CL++ passo a passo: parar numa linha, olhar as variáveis e seguir um comando por vez. Por trás disso está o `clpp-boot debug`, um adaptador de depuração (o Debug Adapter Protocol) sobre o interpretador, então outros editores que falam DAP também podem usá-lo.
+@952f375412 Começar
+@329696a529 Abra um arquivo `.clp` e clique na margem à esquerda do número de uma linha para pôr um breakpoint (um ponto vermelho).
+@d4174d5e06 Aperte **F5**. Sem um `launch.json`, o arquivo aberto é depurado. O programa roda até chegar num breakpoint.
+@16daf43c74 O verificador roda antes: um programa com erros não começa, e os erros aparecem no Debug Console.
+@c67dd20ee8 Tecla
+@6338da96cc continua até o próximo breakpoint (ou até o fim)
+@22426115e5 step over: o próximo comando aqui, rodando as chamadas sem parar dentro delas
+@5c95883f62 step into: para no primeiro comando da função que está sendo chamada
+@d61c341d42 Shift+F11
+@5da6c13a9a step out: termina esta função e para em quem a chamou
+@2e6bfa056a Shift+F5
+@de6ecb1faf para o programa
+@bfa7440fe0 O que você vê
+@10c89d17e5 **Variables:** *Locals* (parâmetros, variáveis locais e `@this` dentro de um método) e *Globals*. Arrays, dicionários, objetos e valores de enum se abrem para mostrar o conteúdo.
+@5fbfc10bc9 **Call stack:** as funções rodando, da mais interna para fora, até o nível de cima do arquivo.
+@190e71deb0 **Hover e Watch:** um nome ou um caminho como `hero.Bag.Gold` ou `items[0]` mostra o valor enquanto está pausado.
+@89977d5c5a **Debug Console:** o que o programa imprime com `post` e `warn`, e o erro dele se parar com um.
+@d20def75a8 launch.json
+@d1bda0cd11 Para escolher o arquivo, passar argumentos ou parar na primeira linha, acrescente uma configuração (Run > Add Configuration > CL++).
+@7e5584410a O depurador roda o programa no interpretador (`clpp-boot`), o mesmo que roda `clpp-boot arquivo.clp`.
+@0c61352264 As variáveis da função pausada são mostradas; das funções mais abaixo na pilha, só o nome e a linha.
+@f072d43e0b Vários comandos numa linha pausam uma vez só.
+@7164385f17 Exemplo: Laço de Jogo
+@fb01766fef Uma simulação pequena: um jogador se move a cada quadro até chegar ao objetivo.
+@083666ea35 Exemplo: Inventário
+@184d50b229 Conte itens com um dicionário e imprima em ordem.
+@60bd5e10fa Exemplo: Conta Bancária
+@6c9180c2fd Métodos, erros e `try`/`catch` trabalhando juntos.
+@09ecddbd6f Exemplo: Números Primos
+@43f6e6c1dd O crivo de Eratóstenes com um array de booleanos.
+@59f7f98bb3 Exemplo: Ordenação
+@e64ac06578 Bubble sort escrito à mão, comparado com o `sort` embutido.
+@7d536ec9d3 Exemplo: Estatísticas de Texto
+@b2cce485c9 Exemplo: Salvar e Carregar
+@20daf22eb4 Salve os dados do jogo como JSON num arquivo e leia de volta.
+@9df21954dd Exemplo: Formas
+@dffdcce913 Herança e substituição de métodos para calcular a área de formas diferentes.
+@a0e2ba70ef Testes conferem se o código faz o que você espera. A CL++ tem duas funções embutidas para isso: `assert(condição, mensagem)` falha com a mensagem quando a condição é falsa, e `assertEqual(obtido, esperado)` falha mostrando os dois valores. Quando está tudo certo, elas não imprimem nada.
+@8e40472cc4 Funções de teste e clpp-boot test
+@c2927e914f Ponha os testes em funções cujo nome começa com `Test` e que não recebem parâmetros. `clpp-boot test tests` roda todo arquivo `.clp` da pasta: primeiro o nível de cima do arquivo (preparação comum), depois cada função de teste sozinha, com o seu próprio PASS ou FAIL. Um teste que falha não para os outros.
+@4e0bd1a0c2 tests/clamp_test.clp
+@6e761e1c95 O que roda
+@a68adfcc2a todo arquivo dentro de `tests`
+@b0e1a631d6 um arquivo
+@ac80fd2410 só as funções de teste cujo nome contém `Below` (os outros arquivos não rodam)
+@ec4b471f25 Um arquivo sem funções de teste é um teste: ele passa quando roda até o fim sem erro.
+@5fec5cf0d3 O que uma falha mostra
+@eb9573852f `assertEqual` mostra o valor esperado e depois o que o código deu. Texto aparece entre aspas, então `"5"` e `5` ficam diferentes. Em texto com várias linhas, ele aponta a primeira linha diferente. Arrays e dicionários são comparados pelo conteúdo; objetos são iguais quando são o mesmo objeto, ou um `value def` com os mesmos campos.
+@fdeb867c1e Testando que um erro acontece
+@a5d7b8c63d O verificador olha os argumentos: `assert` precisa de uma condição bool e de uma mensagem de texto, e `assertEqual(1, "1")` é um erro porque um número e uma string nunca podem ser iguais.
+@f65f13c222 Os testes golden (veja as próximas páginas) comparam a saída de um programa inteiro.
+@d07c23045c Para testar que o verificador de tipos rejeita código errado, escreva o código num arquivo `.fail.clp` e ponha o erro esperado num comentário `<< expect:` na mesma linha.
+@408154c2a9 expect: expected number, got string
+@c5ca278319 expect: 'missing' is not defined
+@99b295e34f Rode `clpp-boot check --expect tests/typecheck/*.fail.clp`. Um teste falha quando um erro esperado não aparece, ou quando aparece um erro que não era esperado.
+@4be41d4d10 Os programas em `tests/golden` rodam duas vezes: no interpretador, e compilados para bytecode na `clpp-vm`. Os dois precisam imprimir exatamente a mesma coisa. Um arquivo `nome.out` ao lado de um programa fixa a saída esperada.
+@046403d1f4 O que confere
+@479da12ba1 todo programa de teste roda sem erros
+@772217fa30 interpretador e VM imprimem o mesmo, e batem com os arquivos `.out`
+@75c372ab55 o verificador de tipos aponta exatamente os erros esperados
+@b7be5062cc o compilador compila a si mesmo e o resultado é idêntico
+@02afb5e500 todo exemplo deste site roda e passa na verificação de tipos
+@158a12f954 Os programas da pasta `benchmarks` medem o interpretador (`clpp-boot arquivo.clp`) contra o bytecode compilado na máquina virtual (`clpp-boot build` e depois `clpp-vm arquivo.clpb`).
+@ae6803996c Arrays: push, índice, sort.
+@ea0bbb8a39 Dicionários: inserir, atualizar e buscar.
+@46f1f0f1a3 Fibonacci recursivo: chamadas de função e aritmética.
+@005695c7e9 Iteradores, defer e enums com dados: for-in sobre o Items() de um def, match com campos.
+@9c7347693e Laço apertado: somas, comparações e um módulo.
+@49e842e039 Objetos: criação, acesso a campos e chamadas de método.
+@e90d08bc09 Operadores em value defs: somas e escalas de Vec2 (uma chamada de método por operador).
+@d25d948231 Strings: concatenação, templates e fatias.
+@f09ad97fc2 Rode você mesmo
+@170df076a4 O programa compilado roda mais rápido porque nomes, campos e saltos são resolvidos uma vez na compilação, registradores substituem a busca de variáveis, e o acesso a campos usa caches inline.
+@dfc0818521 Um dos benchmarks: chamadas recursivas.
+@4a647f902e Boas Práticas
+@e6a9e4d484 Hábitos que mantêm os programas CL++ corretos, legíveis e rápidos.
+@93b9e289e2 Tipos
+@70186398b7 **Escreva os tipos em funções e campos;** deixe o `auto` deduzir as variáveis locais quando o tipo é óbvio.
+@e335b9ff8b **Prefira `optional<T>` a valores mágicos** (`-1`, `""`) para "sem valor". Assim `if (x)` / `guard (x != null)` deixam a conferência visível.
+@ad0abe92a9 **Use números com tamanho só quando o tamanho importa** (dados de rede, arquivos, arrays que ocupam muita memória). `number` e `float` são o padrão.
+@09151bc400 **Use enums, não strings, para escolhas fixas:** assim o `match` confere se todos os casos estão cobertos.
+@af32b68fea **Mantenha a herança rasa** (um ou dois níveis). Marque as bases como `abstract` e as folhas que não podem mudar como `final`.
+@a18622a513 **Interfaces (`def X = { ... }`) para "qualquer coisa que faça isto";** herança para "é um tipo de".
+@b39b434c03 **Objetos são compartilhados:** copie antes de mudar algo que outra parte do programa também guarda.
+@68f0a52bb6 **Lance objetos** (`report(NotFound { ... })`) quando quem chama precisa diferenciar os erros; texto serve para mensagens que só pessoas leem.
+@ee292a11b3 **Capture onde você pode fazer algo** sobre o erro; deixe o resto chegar ao topo, onde a mensagem mostra a linha e a pilha de chamadas.
+@e9506c5aed **`guard` para pré-condições** no começo de uma função mantém o caminho principal sem recuo.
+@7a57eec07a **Um assunto por arquivo,** `export` só do que os outros arquivos precisam.
+@9ba5c4d389 **`freeze` na configuração compartilhada,** para nenhum módulo mudá-la por acidente.
+@676f0aaca1 **Rode `clpp-boot check` (o editor faz isso enquanto você digita):** ele encontra tipos desconhecidos, returns faltando, argumentos errados e código inalcançável antes de o programa rodar.
+@4d89771ae9 Escrevendo CL++ Rápido
+@54a0e49242 A CL++ roda de dois jeitos: `clpp-boot arquivo.clp` interpreta o programa diretamente (começa na hora, melhor enquanto você desenvolve), e `clpp-boot build arquivo.clp --run` compila para bytecode da VM de registradores (mais rápido em execuções longas). Os dois dão os mesmos resultados; os testes golden conferem isso em todo programa.
+@9550373e8b Medido
+@9d68007b07 Programa
+@c00063b12b O que mede
+@98c648b102 Interpretador (s)
+@71562cb070 VM (s)
+@9fcb6c86d5 A VM é
+@b233ead884 O que deixa os programas rápidos
+@82473fa830 **Use a VM em execuções longas:** chamadas de função e campos de objetos são onde ela mais ganha (caches inline lembram onde cada campo está).
+@4283d84db7 **Números são o caminho rápido:** contas e comparações entre dois inteiros ou dois floats pulam todas as buscas na VM; `push`, `len`, `for` e `match` sobre valores de enum não montam listas de argumentos; valores padrão escritos como constantes (`float Speed = 1.5`) são copiados para um objeto novo sem rodar código.
+@9beb1153fa **Mude as coleções no lugar dentro de laços** (`push`, `sort`, `arr[i] = x`); as funções `Table.*` copiam a coleção inteira a cada chamada.
+@6a5e87a22d **Junte texto uma vez só:** colete os pedaços num array e use `Text.join`; `.:` num laço copia o texto toda vez.
+@7ae3c0fcc6 **Guarde valores em locais** dentro de laços quentes em vez de ler `a.b.c` várias vezes.
+@d912e00a3b **Meça com `Time.clock()`** em volta da parte que você muda; palpites sobre velocidade costumam errar.
+@fdd61a88cd **Dicionários usam hash:** buscar, mudar ou remover uma chave não percorre as outras chaves, mesmo com milhares delas (chaves de texto, número e bool; chaves que são objetos são comparadas uma a uma).
+@6a2540794a Ache a parte lenta: --profile
+@4fc6e30f48 `clpp-vm --profile` roda o programa e depois imprime, na saída de erros, quantas instruções cada função rodou, a parte dela no total e quantas vezes foi chamada. Comece pela função do topo: é ali que o tempo vai. A saída do próprio programa não muda, e sem `--profile` nada é contado.
+@27ea571d17 Foi assim que o compilador da CL++ ficou 9 vezes mais rápido: o profile mostrou o lexer testando todas as regras de símbolo para cada caractere e o parser olhando até o fim do arquivo. A tabela de instruções diz que tipo de trabalho é: muitos `GETF` quer dizer leitura de campos (guarde em locais), muitos `CALLM` quer dizer chamadas pequenas de método.
+@65f4f83559 O que é conferido para você
+@2b77468a1c O bytecode é verificado antes de rodar: registradores, saltos e chamadas são conferidos, então um arquivo `.clpb` quebrado dá um erro em vez de travar.
+@16ad5bcb2c A recursão é limitada a 20.000 chamadas nos dois motores; uma recursão mais funda para com uma pilha de chamadas curta.
+@66725cba04 A memória usa contagem de referências com um coletor de ciclos: objetos que só apontam uns para os outros também são liberados.
+@8d5a7a30e4 API: Funções Embutidas
+@ec8cae1a3a Estas funções estão sempre disponíveis, sem `link`. As que mudam uma coleção (`push`, `pop`, `insert`, `remove`, `sort`) mudam no lugar e falham numa coleção congelada.
+@c0d4b3ce3b Imprime um valor e uma quebra de linha na saída padrão.
+@08991d72b2 Imprime um aviso na saída de erros.
+@1b24cf9d4f Lança um erro. `try`/`catch` pode capturá-lo.
+@813ea395a8 Número de caracteres, elementos ou entradas.
+@5b7720d2bf Acrescenta um valor no fim de um array.
+@ec0bc3f52d Remove e devolve o último elemento.
+@91ef2b6bf7 Insere um valor num índice.
+@1c25cb0cbd Remove e devolve o elemento num índice (ou uma chave de dicionário).
+@5cb9f505da Índice de um valor, ou -1. Com uma string, o índice de um trecho.
+@3be591a3c5 Ordena números ou strings no lugar.
+@b37c97947f Argumentos da linha de comando passados depois do nome do arquivo.
+@a0d3b4c37b Deixa um array, dicionário ou objeto somente leitura e o devolve. Mudá-lo depois é um erro.
+@bae361928d Deixa um array, dicionário ou objeto congelado mutável de novo e o devolve.
+@e1bf82fce7 Se um array, dicionário ou objeto está congelado.
+@269a605b6f Lança um erro com a mensagem quando a condição é falsa. Para testes (veja clpp-boot test).
+@9547cc8851 Lança um erro mostrando o valor esperado e o obtido quando eles diferem. Arrays e dicionários são comparados pelo conteúdo.
+@9b466094ec post
+@b3f5ab5512 `void post(any value)`: Imprime um valor e uma quebra de linha na saída padrão.
+@7c505e5742 Arrays, dicionários e objetos são impressos com o conteúdo. Use para a saída do programa; use `warn` para diagnósticos.
+@4c8ea4760f warn
+@26eb5a058e `void warn(any value)`: Imprime um aviso na saída de erros.
+@84c0e58c32 vai para a saída de erros, não para a saída do post
+@a27297bde9 report
+@cd80b343af `void report(string message)`: Lança um erro. `try`/`catch` pode capturá-lo.
+@8ac6be74fb Lança um erro que para o programa, a menos que um `try`/`catch` o pegue. `report(SomeErrorDef { ... })` lança um objeto que um `catch (SomeErrorDef e)` tipado pode capturar.
+@ff9c976f71 Conta caracteres (não bytes) no texto. O(1) para arrays e dicionários.
+@0df55c5c8a Muda o array no lugar (O(1) amortizado). Falha num array congelado.
+@3d1992c878 Falha num array vazio: confira `len(items) > 0` antes.
+@7af0548620 O(n): os itens depois do índice se movem. Inserir no fim é o mesmo que `push`.
+@e5d6bca01e Com um array, O(n) e o índice precisa existir; com um dicionário, a chave precisa existir.
+@3abe9f0b2c Devolve -1 quando o valor não está lá (arrays, texto) e um bool para dicionários.
+@0156b5e094 Ordena números ou textos no lugar, em ordem crescente. `Table.sorted` devolve uma cópia ordenada.
+@f28ede8ce4 Raso: tabelas dentro de uma tabela congelada ainda podem mudar. Use para configurações e constantes compartilhadas por muitos módulos.
+@c3972dcf41 API: Math
+@172ab877f0 `link @clpp.math as Math` traz constantes, arredondamento, potências, trigonometria, interpolação e números aleatórios. Toda função é pura (menos `random`, `randomInt` e `seed`) e custa uma ou poucas operações de máquina.
+@1edb192bfc **Quando usar:** qualquer conta além de `+ - * / %`, transformar floats em inteiros (`floor`, `round`, `trunc`), manter valores num intervalo (`clamp`).
+@6d20f344fe **Cuidado:** resultados float são aproximados (`0.1 + 0.2`); compare com `Math.epsilon`. Inteiros nunca viram floats sozinhos: converta de propósito.
+@578d55937f **Desempenho:** chamadas nativas; em laços quentes, guarde constantes como `Math.pi / 180.0` numa variável.
+@57d7952d25 Número de Euler ≈ 2,71828.
+@46ad89aec8 Infinito positivo: maior que qualquer número.
+@30ef1d42b0 Não é um número.
+@2c43a2b3b8 Menor diferença entre 1.0 e o próximo float.
+@28d2ef80a0 Maior número: 9223372036854775807.
+@81e615925b Menor número: -9223372036854775808.
+@f732f378e2 Valor absoluto; mantém number ou float.
+@073a52520f -1, 0 ou 1.
+@61def6a7bb Maior inteiro ≤ x.
+@5493d55468 Menor inteiro ≥ x.
+@9fa519fc8c Inteiro mais próximo; metades arredondam para longe do zero.
+@4cb1e54016 Parte inteira, em direção a zero.
+@1cc3d276e3 x menos a parte inteira.
+@16df53085e Raiz quadrada.
+@e9fa5acbbd Raiz cúbica.
+@bc664af164 base elevada ao expoente; exato para base number e expoente number não negativo.
+@43bd00f089 e elevado a x.
+@2f187f5dc4 Logaritmo natural.
+@3a358d029d Logaritmo na base 2.
+@8d4c125d7a Logaritmo na base 10.
+@cc7b7e2759 Seno.
+@7a82a6d806 Cosseno.
+@10762317d7 Tangente.
+@c8b96859bf Arco seno, em radianos.
+@5c2325ccd8 Arco cosseno, em radianos.
+@b73351acb1 Arco tangente, em radianos.
+@95aebe3f5f Ângulo do ponto (x, y), em radianos.
+@50ede5ec0a Seno hiperbólico.
+@c05320fb14 Cosseno hiperbólico.
+@b717ac903a Tangente hiperbólica.
+@eb1ac11140 sqrt(x² + y²) sem overflow.
+@4310192579 O menor de dois números.
+@33429698ee O maior de dois números.
+@23a742343f x limitado a [low, high].
+@58170b21ec Radianos para graus.
+@7384afe51a Graus para radianos.
+@68a333569b Verdadeiro para NaN.
+@60da59d743 Verdadeiro para ±infinito.
+@cdab2ca280 Float aleatório em [0, 1).
+@806a8095b9 Inteiro aleatório em [low, high], os dois incluídos.
+@2e0a43e8fb Torna os números aleatórios repetíveis.
+@d010902ede Comece a busca pelo menor valor com `Math.huge` (e pelo maior com `-Math.huge`).
+@5643dbf108 Floats são aproximados: compare com uma tolerância, nunca com `==` depois de contas.
+@93810da21b Mantém o tipo: `number` continua `number`, `float` continua `float`.
+@28b2c653c4 Use esta (ou `round`/`trunc`) para transformar um `float` num `number`: a CL++ nunca faz isso escondido.
+@37417cc179 Metades arredondam para longe do zero (2.5 -> 3, -2.5 -> -3). Devolve um `number`.
+@a0dd69a327 Não existe operador `**` na CL++ (`^` é xor). Com inteiros e expoente não negativo, o resultado é exato.
+@b209599ff2 Genérica: dois numbers dão um number, dois floats dão um float.
+@85d395ea02 O jeito comum de manter vida, velocidade ou volume dentro dos limites.
+@fd2b7ab736 t = 0 dá a, t = 1 dá b. Bom para movimento suave e cores.
+@39a6d52e9e Pseudoaleatório, não serve para senhas ou tokens. Chame `Math.seed` para execuções repetíveis (testes, replays).
+@e2b434ef2b As duas pontas estão incluídas.
+@0d7b876201 API: Text
+@ef41cc80c0 `link @clpp.text as Text` trabalha com strings. Strings nunca mudam: toda função devolve uma string nova. As posições contam caracteres (Unicode), como `len` e `s[i]`.
+@c0bcdfd298 **Quando usar:** limpar entradas (`trim`), buscar (`contains`, `indexOf`), dividir dados tipo CSV (`split`), montar saída (`join`, `padLeft`, `format`).
+@420d9045fb **Evite:** juntar com `.:` dentro de um laço longo (cada passo copia o texto). Ponha os pedaços num array e use `Text.join` uma vez.
+@a9f1f182ef **Desempenho:** texto ASCII é indexado em O(1); texto não ASCII monta um índice uma vez e depois continua O(1).
+@f8769d25bc Remove espaços nas duas pontas.
+@06c36b600f Remove espaços no começo.
+@4e139dfafb Remove espaços no fim.
+@3a14de9116 Minúsculas.
+@7cdca82929 Maiúsculas.
+@4f7073498a Verdadeiro quando part aparece em s.
+@8125b62577 Verdadeiro quando s começa com prefix.
+@8b297f6ac1 Verdadeiro quando s termina com suffix.
+@6e339f50b1 Índice (em caracteres) da primeira ocorrência, ou -1.
+@b18f42bbb6 Índice (em caracteres) da última ocorrência, ou -1.
+@e68bf745e4 Número de ocorrências sem sobreposição.
+@59aebafec5 Substitui todas as ocorrências.
+@76179fedce Divide por um separador; "" divide em caracteres.
+@fab734426e Junta valores com um separador.
+@b96ab07c2d s repetida.
+@e598e70113 Os caracteres em ordem inversa.
+@c82d33352c Uma string por caractere.
+@478547c3dd Código Unicode do primeiro caractere.
+@72c1c5ca61 O caractere de um código Unicode.
+@4a2ca0ddbc Preenche no começo até width caracteres.
+@c655d4d676 Preenche no fim até width caracteres.
+@61b7373ef5 Lê "42", "-3", "0xFF" ou "2.5"; dá erro com qualquer outra coisa.
+@22deb3d9ae Verdadeiro quando Text.toNumber funcionaria.
+@64afa962b0 Troca cada {} pelo próximo valor: Text.format("{} has {} hp", name, hp).
+@134f71281f Entende Unicode: letras acentuadas também mudam de caixa.
+@276e338734 Conta caracteres, não bytes, então bate com `len` e com os índices.
+@816c343005 Pedaços vazios são mantidos (`a,,b` dá três itens). Use trim em cada pedaço quando a entrada tem espaços.
+@b98ff6b9d1 Muito mais rápido que juntar com `.:` num laço: monte um array de pedaços e junte uma vez.
+@7fe6207d79 Aceita decimal, hexadecimal (`0x`) e binário (`0b`). Confira com `Text.isNumber` antes quando o texto vem de um usuário.
+@4e1af05c92 Cada `{}` pega o próximo valor. Template strings (`` `${x}` ``) costumam ser mais claras para texto fixo.
+@908ceda707 API: Table
+@50658b9888 `link @clpp.table as Table` trabalha com arrays e dicionários. Toda função devolve uma coleção nova e deixa a entrada como estava; mudanças no lugar são feitas com as funções embutidas `push`, `pop`, `insert`, `remove`, `sort`.
+@9a81470ebb **Quando usar:** ler dicionários com segurança (`has`, `get`), combinar (`merge`, `concat`), somas e limites (`sum`, `min`, `max`), copiar antes de mudar algo compartilhado (`copy`).
+@5c3d0a0151 **Evite:** chamar uma função que copia numa tabela grande a cada quadro; mantenha um array e mude-o com as funções embutidas.
+@69347bd352 **Desempenho:** cada chamada é O(n) sobre a coleção que ela copia ou percorre; `has`/`get` percorrem as chaves do dicionário.
+@5812e2782f Chaves na ordem de inserção.
+@9f1cc44aee Valores na ordem de inserção.
+@befd13b7c4 Verdadeiro quando a chave existe.
+@3661828826 O valor da chave, ou fallback quando ela não existe.
+@16256c2c3f Dicionário novo; b vence em chaves iguais.
+@735b555b7d Cópia rasa de um array ou dicionário.
+@76983cea4e Array novo em ordem inversa.
+@2b83425b92 Array novo ordenado (números ou strings).
+@3cfa154dfb Verdadeiro quando value é um elemento.
+@4e86a0b6a5 Índice de value, ou -1.
+@ab7450fa4e Quantos elementos são iguais a value.
+@07ee97d870 Elementos de start até end (excluído); os limites são ajustados.
+@041e20a851 Array novo com a e depois b.
+@43fc4ab52d Array novo sem valores repetidos.
+@ae21036f2a start, start + 1, … end - 1.
+@59b4b122f3 count cópias de value.
+@e9cc227637 Soma dos elementos.
+@b28798b274 Menor elemento.
+@efa384c675 Maior elemento.
+@b0de44aa4a Verdadeiro quando o array ou dicionário não tem elementos.
+@6180eaacee Ler uma chave que não existe com `d[key]` é um erro; `Table.get` dá um valor reserva.
+@3b89cd53ce As chaves do segundo dicionário vencem. Nenhuma das entradas muda.
+@13b1943741 Rasa: objetos lá dentro são compartilhados. A cópia nunca está congelada.
+@7cb56ba403 Devolve um array novo; o original mantém a ordem. `sort(items)` ordena no lugar sem copiar.
+@70f04ce6fe `start` entra, `end` não, como nos intervalos (`0 .. 3`).
+@80a39bdd49 Mantém a primeira vez em que cada valor aparece.
+@ebaf866f54 Os mesmos números do intervalo de laço `start .. end`.
+@20219d6640 Como o `table.create(count, value)` do Luau. Toda posição guarda o mesmo valor: para objetos, preencha com `null` e crie cada um.
+@14fb5d6e4e API: Time
+@ea62a9a65e `link @clpp.time as Time` lê relógios, mede durações, espera e transforma timestamps em datas (UTC).
+@d955853753 **Quando usar:** `clock` para benchmarks e tempos de recarga, `now`/`date`/`format` para timestamps em saves e logs.
+@84bda5971e **Evite:** `sleep` em código que precisa continuar respondendo; ele para tudo.
+@0f202d5f34 Segundos desde 1970-01-01 UTC, com frações.
+@b8897b1979 Milissegundos desde 1970-01-01 UTC.
+@f21412aecc Segundos desde que o programa começou; use para medir durações.
+@b6292ba0b2 Pausa o programa.
+@464fa7b75e Partes da data UTC de um tempo: ano, mês, dia, hora, minuto, segundo, dia da semana (0 = domingo).
+@e94f09e519 Tempo UTC como "AAAA-MM-DD hh:mm:ss".
+@d7f58739f0 Use `clock` para medir durações (monotônico, segundos); `now` é o relógio de parede e pode pular.
+@83df57f2aa Trava o programa inteiro.
+@62449e590a UTC. Chaves: year, month, day, hour, minute, second, weekday.
+@11e15290e7 API: Json
+@69d3ae82b7 `link @clpp.json as Json` lê e escreve JSON: objetos são dicionários, arrays são arrays, números mantêm inteiro/fração.
+@c4c18b5dee **Quando usar:** arquivos de configuração, saves, conversar com outros programas.
+@9a12b1245d **Cuidado:** `parse` devolve `auto`; valide os campos antes de confiar neles (`find(data, "key")`).
+@ca7b89c54e Lê JSON: objetos viram dicionários, arrays viram arrays, números viram number ou float.
+@cf310ee423 Escreve um valor como JSON compacto.
+@1a355d11ca Escreve um valor como JSON indentado.
+@3c6f70d673 Objetos viram dicionários e arrays viram arrays; o resultado é `auto`, então confira o que você leu.
+@47a7878009 API: Fs
+@713d76c619 `link @clpp.fs as Fs` lê e escreve arquivos de texto inteiros.
+@2270267154 **Quando usar:** saves, configurações, logs, ferramentas.
+@c526fe109f **Cuidado:** `read` num arquivo que não existe é um erro: confira `Fs.exists` antes, ou capture o erro.
+@0e3132978d Lê um arquivo inteiro como texto. Os caminhos são relativos à pasta de trabalho; '..' não é permitido.
+@b38e5cceba Escreve texto num arquivo, substituindo o conteúdo. '..' não é permitido.
+@57133704ab Verdadeiro quando o arquivo ou pasta existe.
+@8b28ddf4de Substitui o arquivo inteiro. Os caminhos são relativos a onde o programa roda.
+@3f8941c6cf API: Env
+@23dd1899e5 `link @clpp.env as Env` lê e define variáveis de ambiente: o lugar de costume para tokens, modos e caminhos de cada máquina.
+@4a2010f994 **Quando usar:** configuração que não pode ficar no código ou que muda entre máquinas.
+@1ab67d3a5c **Cuidado:** uma variável não definida é lida como ""; confira com `Env.has`.
+@a26fcb1775 O valor da variável de ambiente, ou "" quando ela não está definida.
+@69e452b8e6 Verdadeiro quando a variável de ambiente está definida.
+@28cb88bea3 Define uma variável de ambiente para este programa e para os programas que ele iniciar.
+@b4b957f56e Todas as variáveis de ambiente.
+@2355dac994 Configurações que mudam entre máquinas (tokens, modos, caminhos) ficam em variáveis de ambiente, não no código.
+@3b0235a5fb API: Path
+@e3f34bcbad `link @clpp.path as Path` monta e desmonta caminhos como texto. Todo resultado usa `/`, que todo sistema aceita.
+@e141677dd9 **Quando usar:** montar nomes de arquivo (`join`), pegar a pasta ou a extensão de um arquivo.
+@722d29bab3 **Evite:** juntar caminhos com `.:` à mão.
+@e2ec53ee72 O separador que a CL++ escreve nos caminhos: sempre "/" (o Windows também aceita).
+@dc64a7e3ce Junta duas partes de caminho com um separador.
+@469ff16bb4 A parte da pasta: "a/b/c.txt" dá "a/b".
+@d02b2a7854 A última parte: "a/b/c.txt" dá "c.txt".
+@47e800a04f A última parte sem a extensão: "c".
+@511c83ae0c A extensão sem o ponto: "txt" ("" quando não há).
+@cb3026ae87 Remove ".", resolve ".." e usa "/".
+@f43849885f Verdadeiro para "/x", "C:/x" e "C:\\x".
+@87cc6493fe Quando a segunda parte é absoluta, ela vence, como na maioria das linguagens. Use no lugar de `"a" .: "/" .: b` para nunca ter barras duplicadas ou faltando.
+@023a0c95ee Só texto: o arquivo não precisa existir.
+@5f505eeb7c API: Process
+@f4156fd29f `link @clpp.process as Process` inicia outros programas, lê a saída deles e encerra este.
+@777988bba4 **Quando usar:** ferramentas de build, scripts que chamam git, compiladores ou conversores.
+@e898be210b **Cuidado:** cada chamada inicia um processo (milissegundos); os argumentos são passados um a um, nunca por um shell.
+@28c7a98cb9 Roda um programa e devolve o que ele imprimiu. Um código de saída diferente de 0 é um erro com o que ele imprimiu no stderr.
+@eabfe115bd Roda um programa e devolve o código de saída (a saída dele é descartada).
+@7525f8e7b8 Encerra este programa agora com o código de saída.
+@dcd48c72dd O id de processo deste programa.
+@5c126d01a4 A pasta de trabalho (com separadores "/").
+@d593e44b7c O programa roda diretamente, não por um shell: passe cada argumento separado, nunca uma linha de comando inteira. Isso também evita injeção de shell.
+@a670abcc18 Para na hora: o código depois e os blocos `try` pendentes não rodam. 0 quer dizer sucesso.
+@493f462e25 API: Sys
+@426f901a7a `link @clpp.sys as Sys` descreve a máquina: sistema, processador, usuário, pastas.
+@0393308f45 **Quando usar:** escolher caminhos ou comportamento por sistema, dimensionar o trabalho por `cpuCount`, logs.
+@900ff02fe6 **Nota:** informações de memória não são oferecidas: não há um jeito portável de lê-las sem bibliotecas externas.
+@e427f87d76 "windows", "linux", "macos", ...
+@5de6555da4 "x86_64", "aarch64", ...
+@7a4660694d Quantas threads de CPU a máquina oferece.
+@42354f1f55 O nome da máquina ("" quando desconhecido).
+@7b4a6d94f3 O usuário que roda o programa ("" quando desconhecido).
+@bda8177a17 A pasta pessoal do usuário ("" quando desconhecida).
+@80d832c715 Uma pasta para arquivos temporários.
+@34fd2f8dd2 O fim de linha deste sistema: "\r\n" no Windows, "\n" nos outros.
+@17e8e71821 API: Io
+@ecf0b96ac5 `link @clpp.io as Io` conversa com o terminal: lê linhas e a entrada inteira, escreve sem quebra de linha, faz perguntas.
+@666e7f3e0f **Quando usar:** ferramentas interativas e programas usados em pipes (`type data.txt | clpp-boot tool.clp`).
+@85020941ca **Cuidado:** ler espera pelo usuário; confira `Io.isTerminal()` para saber se alguém está digitando.
+@8628ead64f Escreve texto na saída sem quebra de linha.
+@0ee19e820e Escreve texto na saída de erros sem quebra de linha.
+@b3bac37b36 Lê uma linha da entrada, sem a quebra de linha ("" no fim da entrada).
+@2addc3ad71 Lê a entrada inteira (para pipes: outro | clpp-boot tool.clp).
+@5eba4efb49 Escreve a pergunta e lê a linha da resposta.
+@74c3d5e509 Verdadeiro quando a entrada é uma pessoa num terminal, falso para um pipe ou arquivo.
+@5e04ae1e97 `post` acrescenta uma quebra de linha; `write` não, então barras de progresso e prompts podem ficar numa linha só.
+@b4818728fc Lê do teclado ou de um pipe. No fim da entrada devolve "" (confira `Io.isTerminal` para saber qual dos dois você tem).
+@51b68ef1a9 API: Url
+@32392e5793 `link @clpp.url as Url` codifica, decodifica e divide URLs e query strings.
+@4ffac35073 **Quando usar:** montar requisições para o `Https`, ler links e parâmetros.
+@8e3accfccf Codifica texto com porcentagem para uma parte de URL: espaços, &, = e letras não ASCII viram %XX.
+@9827c43bfe Desfaz o Url.encode (+ também vira espaço).
+@28a9288aaa As partes: scheme, user, host, port, path, query, fragment ("" quando faltam).
+@ab64135248 "a=1&b=two" como dicionário, decodificado.
+@720f0c2235 Um dicionário como "a=1&b=two", codificado.
+@1a95542ff4 Codifique cada parte (um valor, um trecho do caminho), não uma URL inteira: as `/`, `?` e `&` da própria URL precisam ficar como estão.
+@0de28f30b4 API: Regex
+@c97ab41522 `link @clpp.regex as Regex` procura padrões em texto. Posições e ocorrências contam caracteres (Unicode).
+@7d98d4f408 **Quando usar:** validar entradas (ids, datas, emails), extrair pedaços de texto, substituir com grupos.
+@3d6f05d7a4 **Evite:** regex para conferências simples (`Text.contains`, `Text.startsWith` são mais claras e rápidas) e para formatos aninhados como JSON ou HTML.
+@81d0f90b9f **Desempenho:** o motor faz backtracking: padrões como `(a+)+` em texto longo podem ficar lentos. Ancore os padrões (`^...$`) quando for validar.
+@bc00bd0b7f Verdadeiro quando o padrão aparece em algum lugar do texto.
+@d9e4576172 A primeira ocorrência ("" quando não há).
+@b4cd2d1c0d Todas as ocorrências, da esquerda para a direita, sem sobreposição.
+@a43d2359e3 Padrões são texto: uma barra invertida é escrita duas vezes numa string normal (`"\\d+"`). Suportado: `. [] [^] \d \w \s \b ^ $ ( ) (?: ) | * + ? {m,n}` e os preguiçosos `*? +? ??`.
+@ee7b8b991e API: Crypto
+@37c2c97b02 `link @clpp.crypto as Crypto` traz SHA-256, assinaturas HMAC-SHA-256, ids aleatórios e hashes rápidos, testados contra os vetores de teste padrão.
+@2a5b948795 **Quando usar:** checksums, assinar requisições de API, ids únicos, tokens.
+@9b4dc12cd2 **Não serve para:** guardar senhas (use um hash lento próprio num servidor) ou criptografar dados.
+@4f26fa4a89 API: Random
+@51ab9c1069 `link @clpp.random as Random` é um gerador rápido (xorshift64*) para jogos e simulações, com seed própria, separada do `Math.random`.
+@4b9379f3a9 **Quando usar:** loot, dados, decisões de IA, conteúdo procedural; `seed` para resultados repetíveis.
+@e4ec5db795 **Não serve para:** segredos: use `Crypto.randomHex` ou `Crypto.uuid`.
+@881e0709e6 API: Encoding
+@1e474a591e `link @clpp.encoding as Encoding` lê e escreve Base64, hexadecimal, CSV, TOML, YAML e escapa XML/HTML.
+@8ab44396ba **Quando usar:** arquivos de configuração (TOML, YAML), planilhas (CSV), texto seguro para binário (Base64), saída HTML (`escapeXml`).
+@cb37471eaa **Cuidado:** TOML e YAML cobrem as partes usadas em arquivos de configuração; as notas abaixo dizem o que não é suportado.
+@cabcc11d7e API: Semver
+@52764cafef `link @clpp.semver as Semver` compara versões e confere intervalos como os gerenciadores de pacotes fazem.
+@c787efbefe **Quando usar:** conferir atualizações, compatibilidade de plugins, ferramentas de release.
+@3b23b884ef API: Net
+@c50075e449 `link @clpp.net as Net` abre conexões TCP e sockets UDP. Cada conexão é um id (um número) que você passa para as outras funções; feche quando terminar.
+@920cafc366 **Quando usar:** protocolos próprios, serviços locais, servidores de jogo numa rede local.
+@54774c86c1 **Cuidado:** as chamadas esperam (bloqueiam): use `Net.timeout`. O TCP não mantém os limites das mensagens.
+@b285ccd41a **Desempenho:** um programa atende uma conexão por vez; para muitos clientes, rode um processo por cliente ou use UDP.
+@8895d6b342 API: Https
+@2487cc89a5 `link @clpp.https as Https` baixa e envia dados por HTTP e HTTPS usando o `curl` do sistema, então certificados e proxies seguem as configurações do sistema.
+@e303580ea0 **Quando usar:** APIs web, downloads, webhooks.
+@74655cde45 **Cuidado:** cada chamada inicia o `curl` (dezenas de milissegundos); um status 400 ou maior é um erro com a resposta do servidor na mensagem.
+@91767eb6f8 controle de fluxo
+@47968c97f2 match e erros
+@42afcb0a4a módulos e variáveis
+@f56fbcb93a imprime um valor
+@cdcff348ff imprime um aviso
+@6201c1c0a7 lança um erro
+@6b3e6ecc91 tamanho de uma string, array ou dicionário
+@bcf82ac2ab funções de array
+@2020d55dba argumentos da linha de comando
+@8c3f5d2992 Módulos padrão
+@1035dfc1c1 A CL++ compila a si mesma: o compilador dela é escrito em CL++. Um programa pequeno em Rust (o bootstrap) basta para começar, e também dá ao editor o servidor de linguagem.
+@1d73e93dd0 Escrito em
+@9ae9e29585 CL++
+@4f1de840f0 transformam o código-fonte numa árvore de sintaxe
+@ff59e7edfa transforma a árvore em bytecode para a VM
+@aeea1ded23 o verificador de tipos que saiu do Rust: encontra todos os erros do arquivo de teste de erros, comparado pelo `clpp-boot selfcheck`
+@047240530f interpretador, verificador de tipos, formatador, servidor de linguagem, executor de testes
+@caec7d73f2 máquina virtual de registradores que roda bytecode `.clpb`
+@b331799efb módulos `@clpp`
+@c004b7f057 compartilhados pelo interpretador e pela VM, para os dois se comportarem igual
+@f725ca2832 Conferência do self-hosting
+@0552bff96d `clpp-boot bootstrap` compila o compilador três vezes: com o interpretador (estágio 1), depois com a VM rodando o estágio 1 (estágio 2), depois com o estágio 2 (estágio 3). Os três arquivos de bytecode precisam ser idênticos, o que prova que o compilador compila a si mesmo de forma correta e determinística.
+@b4652bd731 Como um programa é verificado
+@701966bcb4 **Lexer e parser:** sintaxe, com mensagens que mostram o jeito CL++ quando você escreve o de outra linguagem (`//`, `&&`, `let`, `new`).
+@e66b0985a3 **Nomes:** variáveis, tipos e módulos desconhecidos, com sugestões de "você quis dizer".
+@dcbfe845e1 **Tipos (gradual):** o que dá para provar que está errado é um erro; o que não dá para saber (`auto` vindo de JSON) é aceito.
+@51c786f040 **Fluxo:** returns faltando, código inalcançável, conferências de null que estreitam valores `optional`.
+@91f5a14771 Testes que mantêm tudo honesto
+@233e0aff64 **Testes golden:** cada programa roda no interpretador e na VM; as duas saídas precisam ser iguais ao arquivo `.out` salvo.
+@a5af94bb14 **Testes de erros de tipo:** um arquivo de programas errados em que cada erro esperado está escrito ao lado da sua linha.
+@a9a97ec96b **`clpp-boot selfcheck`:** roda o verificador escrito em CL++ ao lado do de Rust; todo erro que ele aponta precisa ser um que o verificador de Rust também aponta, na mesma linha.
+@4dfa051059 **Testes unitários** do verificador de bytecode da VM, do autocompletar, da importação automática e do coletor de ciclos.
+@0412f668e4 **O próprio site:** todo exemplo destas páginas é executado e tem os tipos verificados quando o site é gerado, e toda função embutida precisa ter um exemplo.
+@97937378fb Tente escrever cada programa você mesmo e depois compare com a solução.
+@b8d60a3c09 1. FizzBuzz
+@afbd1561cc Imprima os números de 1 a 15, mas `Fizz` para múltiplos de 3, `Buzz` para múltiplos de 5 e `FizzBuzz` para os dois.
+@143562977a 2. Inventário
+@af0d3c9588 Conte quantos de cada item um jogador pegou.
+@477c2d3bc9 3. Monstros
+@bf19ee7540 Use herança e `match` para descrever inimigos.
+@f530db58b3 Palavras-chave
+@a3926e039f Palavra-chave
+@1d4d43cc6f Uso
+@76a6f7f746 declarações
+@697823d308 operadores
+@048b0cb1b9 valores
+@d0517071aa Link
+@188ecdea21 Aula
+@88be9d62d7 Parte
+@e2ae20d9ae Rust
+@4dc503dafc Exercícios

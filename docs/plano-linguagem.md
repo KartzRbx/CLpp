@@ -149,13 +149,13 @@ Mesma "definição de pronto" de antes. Em ordem:
 
 ### Depois da fase 2 (04/12): o que estava "planned" no ROADMAP
 - FEITO: profiler (`clpp-vm --profile`, `execute::<PROFILE>` compilado duas vezes para não custar nada desligado) e cache incremental do build (hash do programa, dos links, do compilador e da std; carimbo em `%TEMP%/clpp-build`, nada no projeto).
-- Falta (decisão do usuário): playground em WebAssembly, atributos, `comptime`, macros, FFI; site em português.
+- Falta (decisão do usuário): playground em WebAssembly, atributos, `comptime`, macros, FFI.
 
 ## Documentação pendente (pedido do usuário, 02/12)
 - FEITO: aula File Headers (`!as` e `!style`); de quebra, link sem `as` passou a usar o `!as` em todo lugar.
 - Varrer a linguagem atrás de tudo que existe e não está no site: diretivas, palavras-chave, comandos do `clpp-boot` (`selfcheck`, `debug`, `bootstrap`, `fmt`...), opções e mensagens. Cada item vira aula ou entrada da referência. Fazer junto com a etapa 14.
 - FEITO: `README.md` e `DEVELOPMENT.md` em português.
-- Versão do site em português (o usuário acha o inglês difícil); decidir antes de começar.
+- FEITO (04/12): site em português em `docs/learn/pt/`, botão EN/PT no topo. Catálogo `docs/learn/i18n/pt.txt` (`@chave tradução`, chave = início do SHA-1 do texto em inglês): quando o inglês muda, a tradução antiga deixa de valer e o build avisa; `build.py --todo` lista o que falta. Os exemplos rodam uma vez para as duas línguas; comentários `<<` do código são traduzidos, strings não (a saída precisa bater).
 
 ## Pendências que dependem do usuário
 - `README.md` e `DEVELOPMENT.md` têm conteúdo errado de outra ferramenta. Restaurar exige o ok do usuário.

@@ -1,13 +1,21 @@
 """Builds the CL++ tutorial site (docs/learn/*.html) from lessons.py.
 
-    python docs/learn/build.py           build the site
+    python docs/learn/build.py           build the site (English and pt/)
     python docs/learn/build.py --check   build into a temporary folder (CI)
+    python docs/learn/build.py --todo    write i18n/pt.todo.txt: texts not translated yet
+
+The Portuguese pages use the catalog i18n/pt.txt: one line per text,
+`@<key> <translation>`, where the key is the start of the SHA-1 of the English
+text. When the English text changes its key changes too, so the old
+translation stops being used and the build reports it as missing (the page
+shows the English text until then).
 
 Every example is run with clpp-boot and the real output is shown under it, so
 the examples cannot go stale: an example that fails stops the build, unless it
 is marked as an error example (then its error message is shown instead).
 """
 
+import hashlib
 import html
 import pathlib
 import re
@@ -20,6 +28,107 @@ HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
 sys.path.insert(0, str(HERE))
 from lessons import LESSONS  # noqa: E402
+
+I18N = HERE / "i18n"
+
+# Words of the page itself, per language.
+UI = {
+    "en": {
+        "lang": "en", "note": "Note:", "tip": "Tip:", "example": "Example", "error_example": "Example with an error",
+        "output": "Output", "error": "Error", "copy": "Copy", "copied": "Copied", "main_file": "main file",
+        "previous": "Previous", "next": "Next", "theme": "Theme", "theme_title": "Dark or light",
+        "tutorial": "Tutorial", "reference": "Reference", "exercises": "Exercises",
+        "hero_title": "Learn CL++", "hero_text": "A small, typed language for games and tools, with a compiler written in CL++ itself.",
+        "hero_link": "Start learning CL++ now", "description": "CL++ tutorial",
+        "footer": "CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.",
+        "other": "PT", "other_title": "Em português",
+        "bench_head": ["Benchmark", "What it measures", "Interpreter", "clpp-vm", "Speed-up"],
+        "bench_note": "Measured on {machine}, {date}, median of {runs} runs. Both runtimes printed the same output for every benchmark.",
+        "bench_missing": "run <code>python benchmarks/run.py</code> to measure this machine.",
+    },
+    "pt": {
+        "lang": "pt-BR", "note": "Nota:", "tip": "Dica:", "example": "Exemplo", "error_example": "Exemplo com erro",
+        "output": "Saída", "error": "Erro", "copy": "Copiar", "copied": "Copiado", "main_file": "arquivo principal",
+        "previous": "Anterior", "next": "Próxima", "theme": "Tema", "theme_title": "Escuro ou claro",
+        "tutorial": "Tutorial", "reference": "Referência", "exercises": "Exercícios",
+        "hero_title": "Aprenda CL++", "hero_text": "Uma linguagem pequena e tipada para jogos e ferramentas, com um compilador escrito na própria CL++.",
+        "hero_link": "Comece a aprender CL++ agora", "description": "Tutorial de CL++",
+        "footer": "Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.",
+        "other": "EN", "other_title": "In English",
+        "bench_head": ["Benchmark", "O que mede", "Interpretador", "clpp-vm", "Ganho"],
+        "bench_note": "Medido em {machine}, {date}, mediana de {runs} execuções. Os dois motores imprimiram a mesma saída em todos os benchmarks.",
+        "bench_missing": "rode <code>python benchmarks/run.py</code> para medir esta máquina.",
+    },
+}
+
+
+def text_key(text: str) -> str:
+    return hashlib.sha1(text.encode("utf-8")).hexdigest()[:10]
+
+
+def load_catalog(lang: str) -> dict:
+    """`@key translation` lines; other lines (comments, blank) are ignored."""
+    path = I18N / f"{lang}.txt"
+    catalog = {}
+    if path.exists():
+        for line in path.read_text(encoding="utf-8").splitlines():
+            if line.startswith("@") and " " in line:
+                key, text = line[1:].split(" ", 1)
+                catalog[key] = text
+    return catalog
+
+
+class Lang:
+    """The language being built: translates texts, remembers what is missing."""
+
+    def __init__(self, code: str):
+        self.code = code
+        self.ui = UI[code]
+        self.catalog = load_catalog(code) if code != "en" else {}
+        self.missing = {}
+
+    def t(self, text: str) -> str:
+        if self.code == "en":
+            return text
+        key = text_key(text)
+        if key in self.catalog:
+            return self.catalog[key]
+        if not translatable(text):
+            return text
+        # Texts made from data (benchmark numbers) and API entries written as
+        # "`signature`: Description." are translated by their parts.
+        for pattern, replace in PATTERNS.get(self.code, []):
+            m = re.fullmatch(pattern, text)
+            if m:
+                return replace(m, self.t)
+        self.missing[key] = text
+        return text
+
+
+PATTERNS = {
+    "pt": [
+        (r"(\d+(?:\.\d+)?)x faster", lambda m, t: f"{m.group(1)}x mais rápido"),
+        (
+            r"Times on (.+), best of (\d+) runs \((.+)\), produced by `python benchmarks/run.py`, which also checks both outputs are equal:",
+            lambda m, t: f"Tempos em {m.group(1)}, melhor de {m.group(2)} execuções ({m.group(3)}), gerados por "
+            "`python benchmarks/run.py`, que também confere se as duas saídas são iguais:",
+        ),
+        (r"(`[^`]+`): (.+)", lambda m, t: f"{m.group(1)}: {t(m.group(2))}"),
+    ],
+}
+
+
+def translatable(text: str) -> bool:
+    """Only texts with words outside `code` need a translation; a bare name
+    such as `Math.pi` or `assertEqual` stays as it is."""
+    if re.fullmatch(r"@?\w+(?:(?:\.|::)\w+)+", text) or re.fullmatch(r"[a-z]+[A-Z]\w*", text):
+        return False
+    if text in CONTROL | DECLARATIONS | TYPES | BUILTINS | CONSTANTS | {"assert", "assertEqual", "freeze", "unfreeze", "isfreeze"}:
+        return False
+    return bool(re.search(r"[A-Za-z]{2,}", re.sub(r"`[^`]*`", "", text)))
+
+
+LANG = Lang("en")
 
 EXE = ROOT / "bootstrap" / "target" / "release" / ("clpp-boot.exe" if sys.platform == "win32" else "clpp-boot")
 
@@ -109,8 +218,34 @@ def highlight(code: str) -> str:
     return "".join(out)
 
 
+_RUNS = {}
+
+
 def run_example(code: str, lesson: str, expect_error: bool, files: dict) -> str:
-    """Runs an example with clpp-boot and returns what it prints."""
+    """Runs an example with clpp-boot and returns what it prints (once per
+    example: both languages show the same program)."""
+    key = (code, lesson, expect_error, tuple(sorted(files.items())))
+    if key not in _RUNS:
+        _RUNS[key] = _run_example(code, lesson, expect_error, files)
+    return _RUNS[key]
+
+
+def shown_code(code: str) -> str:
+    """The code as shown: `<<` comments translated (the program is the same)."""
+    out, last = [], 0
+    for m in TOKEN.finditer(code):
+        text = m.group(0)
+        # Line comments only: `<<` inside a string is text the program prints.
+        if m.lastgroup == "comment" and not text.startswith(("<<{", "<<[")):
+            body = text[2:]
+            lead = body[: len(body) - len(body.lstrip())]
+            out.append(code[last:m.start()] + "<<" + lead + LANG.t(body.strip()))
+            last = m.end()
+    out.append(code[last:])
+    return "".join(out)
+
+
+def _run_example(code: str, lesson: str, expect_error: bool, files: dict) -> str:
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = pathlib.Path(tmp)
         for name, text in files.items():
@@ -157,55 +292,55 @@ def inline(text: str) -> str:
 
 def render_block(block, lesson_title):
     kind = block[0]
+    t, ui = LANG.t, LANG.ui
     if kind == "p":
-        return f"<p>{inline(block[1])}</p>"
+        return f"<p>{inline(t(block[1]))}</p>"
     if kind == "h2":
-        return f"<h2>{inline(block[1])}</h2>"
+        return f"<h2>{inline(t(block[1]))}</h2>"
     if kind == "note":
-        return f'<div class="note"><strong>Note:</strong> {inline(block[1])}</div>'
+        return f'<div class="note"><strong>{ui["note"]}</strong> {inline(t(block[1]))}</div>'
     if kind == "tip":
-        return f'<div class="tip"><strong>Tip:</strong> {inline(block[1])}</div>'
+        return f'<div class="tip"><strong>{ui["tip"]}</strong> {inline(t(block[1]))}</div>'
     if kind == "list":
-        return "<ul>" + "".join(f"<li>{inline(item)}</li>" for item in block[1]) + "</ul>"
+        return "<ul>" + "".join(f"<li>{inline(t(item))}</li>" for item in block[1]) + "</ul>"
     if kind == "table":
         header, *rows = block[1]
-        head = "".join(f"<th>{inline(h)}</th>" for h in header)
-        body = "".join("<tr>" + "".join(f"<td>{inline(c)}</td>" for c in row) + "</tr>" for row in rows)
+        head = "".join(f"<th>{inline(t(h))}</th>" for h in header)
+        body = "".join("<tr>" + "".join(f"<td>{inline(t(c))}</td>" for c in row) + "</tr>" for row in rows)
         return f'<table class="ref"><tr>{head}</tr>{body}</table>'
     if kind == "bench":
         import json
         data_path = ROOT / "benchmarks" / "results.json"
         if not data_path.exists():
-            return '<div class="note"><strong>Note:</strong> run <code>python benchmarks/run.py</code> to measure this machine.</div>'
+            return f'<div class="note"><strong>{ui["note"]}</strong> {ui["bench_missing"]}</div>'
         data = json.loads(data_path.read_text(encoding="utf-8"))
         rows = "".join(
-            f"<tr><td><code>{html.escape(r['name'])}.clp</code></td><td>{html.escape(r['what'])}</td>"
+            f"<tr><td><code>{html.escape(r['name'])}.clp</code></td><td>{inline(t(r['what']))}</td>"
             f"<td>{r['interpreter']:.3f} s</td><td>{r['vm']:.3f} s</td><td><strong>{r['speedup']}×</strong></td></tr>"
             for r in data["results"]
         )
-        return (
-            '<table class="ref"><tr><th>Benchmark</th><th>What it measures</th><th>Interpreter</th><th>clpp-vm</th><th>Speed-up</th></tr>'
-            f"{rows}</table><p>Measured on {html.escape(data['machine'])}, {data['date']}, median of {data['runs']} runs. "
-            "Both runtimes printed the same output for every benchmark.</p>"
-        )
+        head = "".join(f"<th>{h}</th>" for h in ui["bench_head"])
+        note = ui["bench_note"].format(machine=html.escape(data["machine"]), date=data["date"], runs=data["runs"])
+        return f'<table class="ref"><tr>{head}</tr>{rows}</table><p>{note}</p>'
     if kind == "syntax":
-        return f'<div class="syntax"><pre><code>{highlight(block[1].strip())}</code></pre></div>'
+        return f'<div class="syntax"><pre><code>{highlight(shown_code(block[1].strip()))}</code></pre></div>'
     if kind in ("example", "error"):
         code = block[1].strip("\n")
         files = block[2] if len(block) > 2 else {}
         output = run_example(code, lesson_title, kind == "error", files)
-        label = "Example" if kind == "example" else "Example with an error"
-        out_label = "Output" if kind == "example" else "Error"
+        label = ui["example"] if kind == "example" else ui["error_example"]
+        out_label = ui["output"] if kind == "example" else ui["error"]
+        copy = f'<button class="copy" title="{ui["copy"]}">{ui["copy"]}</button>'
         # The other files the example links, shown above it with their names.
         others = "".join(
-            f'<div class="file"><span>{html.escape(name)}</span><button class="copy" title="Copy">Copy</button>'
-            f'<pre><code>{highlight(text.strip(chr(10)))}</code></pre></div>'
+            f'<div class="file"><span>{html.escape(name)}</span>{copy}'
+            f'<pre><code>{highlight(shown_code(text.strip(chr(10))))}</code></pre></div>'
             for name, text in files.items()
         )
-        main_name = '<span class="main-name">main file</span>' if files else ""
+        main_name = f'<span class="main-name">{ui["main_file"]}</span>' if files else ""
         return (
             f'<div class="example"><h3>{label}</h3>{others}'
-            f'<div class="code">{main_name}<button class="copy" title="Copy">Copy</button><pre><code>{highlight(code)}</code></pre></div>'
+            f'<div class="code">{main_name}{copy}<pre><code>{highlight(shown_code(code))}</code></pre></div>'
             f'<div class="output {"bad" if kind == "error" else ""}"><span>{out_label}</span><pre>{html.escape(output) or "&nbsp;"}</pre></div></div>'
         )
     raise ValueError(f"unknown block {kind}")
@@ -233,6 +368,8 @@ header nav a:hover,header nav a.on{background:var(--top2);color:#fff}
 header nav a.on{box-shadow:inset 0 -3px 0 var(--hi)}
 header .grow{flex:1}
 #menu{display:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer}
+#lang{color:#fff;text-decoration:none;border:1px solid #4A4D57;border-radius:5px;padding:4px 10px;font-size:14px;font-weight:600}
+#lang:hover{background:var(--top2)}
 #theme{background:var(--top2);color:#fff;border:1px solid #4A4D57;border-radius:5px;padding:5px 11px;cursor:pointer}
 .layout{display:flex;min-height:calc(100vh - 54px)}
 aside{width:235px;flex:none;background:var(--side);padding:10px 0 40px;position:sticky;top:54px;height:calc(100vh - 54px);overflow-y:auto;border-right:1px solid var(--border)}
@@ -286,7 +423,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 
 JS = """
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
-navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}}
+const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}
 document.getElementById('menu').onclick=()=>document.querySelector('aside').classList.toggle('open');
 const root=document.documentElement,saved=(()=>{try{return localStorage.getItem('clpp-theme')}catch(e){return null}})();
 if(saved)root.dataset.theme=saved;
@@ -320,33 +457,60 @@ def blue_icon(source, target):
     im.save(target)
 
 
-def page(lesson, index, lessons, sidebar_html):
+def page(lesson, index, lessons, sidebar_html, name):
+    """`name`: this page's file name, the same in both languages."""
+    ui = LANG.ui
     title = lesson["title"]
-    prev_link = f'<a href="{slug(lessons[index - 1]["title"])}.html">&#10094; Previous</a>' if index > 0 else "<span></span>"
-    next_link = f'<a href="{slug(lessons[index + 1]["title"])}.html">Next &#10095;</a>' if index + 1 < len(lessons) else "<span></span>"
+    shown_title = LANG.t(title)
+    prev_link = f'<a href="{slug(lessons[index - 1]["title"])}.html">&#10094; {ui["previous"]}</a>' if index > 0 else "<span></span>"
+    next_link = f'<a href="{slug(lessons[index + 1]["title"])}.html">{ui["next"]} &#10095;</a>' if index + 1 < len(lessons) else "<span></span>"
     pager = f'<div class="pager">{prev_link}<span></span>{next_link}</div>'
     body = "\n".join(render_block(b, title) for b in lesson["blocks"])
-    heading = f"<h1>{inline(lesson.get('heading', title))}</h1>" if not lesson.get("hero") else ""
+    heading = f"<h1>{inline(LANG.t(lesson.get('heading', title)))}</h1>" if not lesson.get("hero") else ""
     hero = ""
     if lesson.get("hero"):
         hero = (
-            '<div class="hero"><h1>Learn CL++</h1><p>A small, typed language for games and tools, '
-            'with a compiler written in CL++ itself.</p>'
-            f'<a href="{slug(lessons[1]["title"])}.html">Start learning CL++ now &raquo;</a></div>'
+            f'<div class="hero"><h1>{ui["hero_title"]}</h1><p>{ui["hero_text"]}</p>'
+            f'<a href="{slug(lessons[1]["title"])}.html">{ui["hero_link"]} &raquo;</a></div>'
         )
+    # English pages are at the top, Portuguese ones in pt/: icon and switch.
+    up = "../" if LANG.code != "en" else ""
+    other = f"pt/{name}" if LANG.code == "en" else f"../{name}"
     return f"""<!doctype html>
-<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>CL++ {html.escape(title)}</title><meta name="description" content="CL++ tutorial: {html.escape(title)}">
-<link rel="icon" href="icon.png"><style>{CSS}</style></head>
-<body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a></nav>
-<span class="grow"></span><button id="theme" title="Dark or light">&#9680; Theme</button></header>
+<html lang="{ui["lang"]}" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CL++ {html.escape(shown_title)}</title><meta name="description" content="{ui["description"]}: {html.escape(shown_title)}">
+<link rel="icon" href="{up}icon.png"><style>{CSS}</style></head>
+<body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="{up}icon.png" alt="">CL<span>++</span></a>
+<nav><a class="on" href="index.html">{ui["tutorial"]}</a><a href="reference.html">{ui["reference"]}</a><a href="exercises.html">{ui["exercises"]}</a></nav>
+<span class="grow"></span><a id="lang" href="{other}" title="{ui["other_title"]}" hreflang="{"pt-BR" if LANG.code == "en" else "en"}">{ui["other"]}</a>
+<button id="theme" title="{ui["theme_title"]}">&#9680; {ui["theme"]}</button></header>
 <div class="layout"><aside>{sidebar_html.replace(f'href="{slug(title)}.html"', f'class="on" href="{slug(title)}.html"', 1)}</aside>
 <main>{hero}{heading}{pager}<hr>
 {body}
-<hr>{pager}<footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
-<script>{JS}</script></body></html>
+<hr>{pager}<footer>{ui["footer"]}</footer></main></div>
+<script>for(const b of document.querySelectorAll('.copy'))b.dataset.done={ui["copied"]!r};{JS}</script></body></html>
 """
+
+
+def build_language(code: str, out: pathlib.Path) -> Lang:
+    global LANG
+    LANG = Lang(code)
+    out.mkdir(parents=True, exist_ok=True)
+    sidebar = []
+    group = None
+    for lesson in LESSONS:
+        if lesson.get("group") and lesson["group"] != group:
+            group = lesson["group"]
+            sidebar.append(f"<h4>{html.escape(LANG.t(group))}</h4>")
+        sidebar.append(f'<a href="{slug(lesson["title"])}.html">{html.escape(LANG.t(lesson.get("menu", lesson["title"])))}</a>')
+    sidebar_html = "\n".join(sidebar)
+    for i, lesson in enumerate(LESSONS):
+        names = [f"{slug(lesson['title'])}.html"]
+        if lesson.get("hero"):
+            names.insert(0, "index.html")
+        for name in names:
+            (out / name).write_text(page(lesson, i, LESSONS, sidebar_html, name), encoding="utf-8")
+    return LANG
 
 
 def main():
@@ -354,25 +518,19 @@ def main():
     if not EXE.exists():
         sys.exit(f"build clpp-boot first: {EXE}")
     out = pathlib.Path(tempfile.mkdtemp()) if check else HERE
-    sidebar = []
-    group = None
-    for lesson in LESSONS:
-        if lesson.get("group") and lesson["group"] != group:
-            group = lesson["group"]
-            sidebar.append(f"<h4>{html.escape(group)}</h4>")
-        sidebar.append(f'<a href="{slug(lesson["title"])}.html">{html.escape(lesson.get("menu", lesson["title"]))}</a>')
-    sidebar_html = "\n".join(sidebar)
-    examples = 0
-    for i, lesson in enumerate(LESSONS):
-        name = "index.html" if lesson.get("hero") else f"{slug(lesson['title'])}.html"
-        (out / name).write_text(page(lesson, i, LESSONS, sidebar_html), encoding="utf-8")
-        if lesson.get("hero"):
-            (out / f"{slug(lesson['title'])}.html").write_text(page(lesson, i, LESSONS, sidebar_html), encoding="utf-8")
-        examples += sum(1 for b in lesson["blocks"] if b[0] in ("example", "error"))
+    build_language("en", out)
+    pt = build_language("pt", out / "pt")
+    examples = sum(1 for lesson in LESSONS for b in lesson["blocks"] if b[0] in ("example", "error"))
     icon = ROOT / "editors" / "vscode" / "images" / "icon.png"
     if icon.exists():
         blue_icon(icon, out / "icon.png")
     print(f"{'checked' if check else 'built'} {len(LESSONS)} pages, {examples} examples run" + ("" if check else f" -> {out.relative_to(ROOT)}"))
+    if pt.missing:
+        print(f"pt: {len(pt.missing)} text(s) not translated yet (python docs/learn/build.py --todo)")
+    if "--todo" in sys.argv:
+        todo = I18N / "pt.todo.txt"
+        todo.write_text("".join(f"@{k} {v}\n" for k, v in pt.missing.items()), encoding="utf-8")
+        print(f"wrote {todo.relative_to(ROOT)}")
     if check:
         shutil.rmtree(out, ignore_errors=True)
 

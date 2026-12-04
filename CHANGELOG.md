@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- Site em português (`docs/learn/pt/`), com botão EN/PT em todas as páginas.
 - `clpp-vm --profile` (e `clpp-boot build --profile --run`): instruções e chamadas por função e por tipo de instrução, sem custo quando desligado.
 - `clpp-boot build` reaproveita o `.clpb` quando nada mudou (o programa, o que ele linka, o compilador): `up to date`; `--force` compila de novo.
 - `clpp-boot --help` lista todos os comandos.
