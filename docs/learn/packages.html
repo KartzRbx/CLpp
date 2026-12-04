@@ -136,6 +136,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="modules.html">CL++ Modules</a>
 <a href="exporting_types.html">CL++ Exporting Types</a>
 <a class="on" href="packages.html">CL++ Packages</a>
+<a href="file_headers.html">CL++ File Headers</a>
 <a href="text.html">CL++ Text</a>
 <a href="time.html">CL++ Time</a>
 <a href="json.html">CL++ JSON</a>
@@ -187,7 +188,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Packages</h1><div class="pager"><a href="exporting_types.html">&#10094; Previous</a><span></span><a href="text.html">Next &#10095;</a></div><hr>
+<main><h1>Packages</h1><div class="pager"><a href="exporting_types.html">&#10094; Previous</a><span></span><a href="file_headers.html">Next &#10095;</a></div><hr>
 <p>A package is a folder of CL++ files that another project uses: from a git repository, or from a folder on your machine. The project lists them in <code>clpp.toml</code>, <code>clpp-boot install</code> fetches them, and <code>link &quot;pkg:name/file.clp&quot;</code> links a file of a package.</p>
 <h2>clpp.toml</h2>
 <p>Put it in the project&#x27;s top folder. Each dependency is a table with <code>git</code> (and optionally <code>rev</code>, a tag, branch or commit) or <code>path</code>.</p>
@@ -214,7 +215,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="ns">Geo</span><span class="punct">.</span><span class="prop">Rect</span> <span class="var">r</span> <span class="oper">=</span> <span class="ns">Geo</span><span class="punct">.</span><span class="prop">Rect</span> { <span class="name">W</span> <span class="oper">=</span> <span class="num">3.0</span><span class="punct">,</span> <span class="name">H</span> <span class="oper">=</span> <span class="num">4.0</span> }</code></pre></div>
 <p><code>pkg:name/file.clp</code> is found from any file of the project: CL++ looks for the nearest <code>clpp.toml</code> above the linking file. Everything else works as with any link: <code>export</code> decides what the file shares (see Exporting Types), and the interpreter, the compiler, the checker and the editor all follow the same rule.</p>
 <ul><li><strong>Not installed:</strong> running or checking gives <code>package &#x27;utils&#x27; is not installed: add it to clpp.toml and run clpp-boot install</code>.</li><li><strong>Versions:</strong> use <code>rev</code> with a tag to stay on a known version; without <code>rev</code> you get the repository&#x27;s default branch.</li><li>Packages need <code>git</code> on the PATH for git dependencies.</li></ul>
-<hr><div class="pager"><a href="exporting_types.html">&#10094; Previous</a><span></span><a href="text.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="exporting_types.html">&#10094; Previous</a><span></span><a href="file_headers.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}}

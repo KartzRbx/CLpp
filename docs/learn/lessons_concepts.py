@@ -1004,12 +1004,65 @@ Geo.Rect r = Geo.Rect { W = 3.0, H = 4.0 }'''),
     ]),
 ]}
 
+FILE_HEADERS = {"title": "File Headers", "menu": "CL++ File Headers", "blocks": [
+    ("p", "A file can start with two directives that describe the file itself, before any code: `!as` gives the module a name, and `!style` chooses naming conventions. Both are optional, and both must come first (blank lines and comments may come before them)."),
+    ("h2", "!as Name"),
+    ("p", "`!as Name` is the name the file goes by when another file links it without `as`. Without `!as`, that name is the file name (`greet.clp` is `greet`)."),
+    ("example", '''link "./greet.clp"
+
+post(Greetings.Hello("Ada"))''', {"greet.clp": '''!as Greetings
+
+export string Hello(string name) {
+    return "hello, " .: name
+}'''}),
+    ("p", "A `link` with `as` always wins: `link \"./greet.clp\" as G` calls it `G`, whatever `!as` says."),
+    ("table", [
+        ["The link", "The name in the linking file"],
+        ["`link \"./greet.clp\" as G`", "`G`"],
+        ["`link \"./greet.clp\"`, and greet.clp starts with `!as Greetings`", "`Greetings`"],
+        ["`link \"./greet.clp\"`, no `!as`", "`greet`"],
+        ["`link @clpp.math`", "`Math` (each standard module has its name)"],
+    ]),
+    ("list", [
+        "The name follows the rules of any name: letters, digits and `_`, not starting with a digit.",
+        "Use it to give a file a clearer name than its file name (`!as Shop` in `shop_items_v2.clp`), or to keep the name stable if the file is renamed.",
+    ]),
+    ("h2", "!style"),
+    ("p", "`!style` declares how names should be written in this file. It takes `target=Convention` pairs separated by commas."),
+    ("syntax", '''!as Inventory
+!style functions=PascalCase, variables=camelCase, parameters=camelCase'''),
+    ("table", [
+        ["Target", "What it covers"],
+        ["`functions`", "functions and methods"],
+        ["`variables`", "variables (global and local)"],
+        ["`parameters`", "parameters of functions and methods"],
+    ]),
+    ("table", [
+        ["Convention", "Examples that fit"],
+        ["`camelCase`", "`itemCount`, `x2`"],
+        ["`PascalCase`", "`AddItem`, `Total`"],
+        ["`UPPERCASE`", "`MAX`, `HP2`"],
+        ["`UPPER_SNAKE_CASE`", "`MAX_ITEMS`, `START_HP`"],
+    ]),
+    ("p", "A name that breaks the style gives a warning, not an error: the program still runs."),
+    ("syntax", '''!style functions=camelCase, parameters=PascalCase
+
+number GetValue(number bad_name) {   << warning: functions name 'GetValue' should use camelCase
+    return bad_name                  << warning: parameters name 'bad_name' should use PascalCase
+}'''),
+    ("list", [
+        "**Who reads it today:** the naming checker written in CL++ (`src/checker/naming.clp`, used by the compiler's own tests). `clpp-boot` accepts the line and ignores it, so `clpp-boot check` and the editor do not show these warnings yet.",
+        "Each target may appear once; an unknown target or convention is an error (`unknown naming target 'classes'; expected functions, variables, or parameters`).",
+        "Without `!style`, any of these conventions is fine; the standard style of the documentation is PascalCase for functions, defs and fields, and camelCase for variables and parameters.",
+    ]),
+]}
+
 CONCEPT_INSERTS = [
     ("Methods", [VISIBILITY, OPERATORS, VALUE_DEFS, VECTORS, COLLECTIONS, ITERATORS]),
     ("Enums", [ENUM_DATA]),
     ("Inheritance", [ABSTRACT_FINAL]),
     ("Exceptions", [TYPED_ERRORS, DEFER]),
-    ("Modules", [EXPORTING, PACKAGES]),
+    ("Modules", [EXPORTING, PACKAGES, FILE_HEADERS]),
     ("Type Conversion", [NUMBER_RULES]),
     ("Table Functions", [COLLECTION_RULES]),
     ("Benchmarks", [PRACTICES, PERFORMANCE]),
