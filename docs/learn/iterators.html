@@ -128,6 +128,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="vectors.html">CL++ Vectors</a>
 <a href="collections.html">CL++ Collections</a>
 <a class="on" href="iterators.html">CL++ Iterators</a>
+<a href="tasks.html">CL++ Tasks and Channels</a>
 <a href="inheritance.html">CL++ Inheritance</a>
 <a href="abstract_and_final_defs.html">CL++ Abstract and Final</a>
 <a href="enums.html">CL++ Enums</a>
@@ -194,7 +195,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Iterators</h1><div class="pager"><a href="collections.html">&#10094; Previous</a><span></span><a href="inheritance.html">Next &#10095;</a></div><hr>
+<main><h1>Iterators</h1><div class="pager"><a href="collections.html">&#10094; Previous</a><span></span><a href="tasks.html">Next &#10095;</a></div><hr>
 <p>A <code>for (T x in value)</code> loop also works over your own defs. Give the def a method <code>array&lt;T&gt; Items()</code> that returns the values to loop over: the loop calls it once, when it starts, and goes through what it returned.</p>
 <div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Inventory</span> {
     <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="name">Names</span>
@@ -266,7 +267,7 @@ go!</pre></div></div>
 }</code></pre></div><div class="output bad"><span>Error</span><pre>error: cannot loop over Point
 help: give Point a method array&lt;T&gt; Items() that returns the values to loop over</pre></div></div>
 <ul><li><strong>The checker</strong> reads the type from <code>Items()</code>: <code>for (string x in inventory)</code> is checked like a loop over <code>array&lt;string&gt;</code>. A def without <code>Items()</code>, or one whose <code>Items()</code> does not return an array, is an error.</li><li><strong><code>break</code>, <code>continue</code> and <code>defer</code></strong> work as in any loop. Nested loops over the same value call <code>Items()</code> once each.</li><li><strong>Cost:</strong> one method call when the loop starts; the loop itself is the normal array loop.</li></ul>
-<hr><div class="pager"><a href="collections.html">&#10094; Previous</a><span></span><a href="inheritance.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="collections.html">&#10094; Previous</a><span></span><a href="tasks.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 navigator.clipboard.writeText(t).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1200)})}}

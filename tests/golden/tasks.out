@@ -1,0 +1,18 @@
+Ada walks, 2 left
+sleeper wakes at tick 1
+Ada walks, 1 left
+Ada walks, 0 left
+postman got: ada arrived
+sleeper wakes at tick 4
+sleeper wakes at tick 7
+ran 7 ticks, 0 tasks left
+tick 1
+tick 2
+true
+true
+false
+1
+{2, 3}
+{2, 3}
+true
+Channel.Receive: nothing to receive (check HasValue() first)

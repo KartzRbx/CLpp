@@ -1418,6 +1418,7 @@ fn module_page(link: &str, from: &Path) -> Option<String> {
         "@clpp.json" => "json.html",
         "@clpp.vec" => "vectors.html",
         "@clpp.collections" => "collections.html",
+        "@clpp.tasks" => "tasks.html",
         other => match crate::stdlib::module_alias(other) {
             // The API reference page of the newer modules.
             Some((_, alias)) => return Some(module_page_api(alias, from)),

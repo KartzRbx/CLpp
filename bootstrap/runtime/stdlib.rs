@@ -353,7 +353,7 @@ pub const MODULES: &[&str] = &[
 
 /// Standard modules written in CL++ (files in the `std/` folder), with the
 /// name a `link` gets when it has no `as`.
-pub const STD_MODULES: &[(&str, &str)] = &[("@clpp.vec", "Vec"), ("@clpp.collections", "Collections")];
+pub const STD_MODULES: &[(&str, &str)] = &[("@clpp.vec", "Vec"), ("@clpp.collections", "Collections"), ("@clpp.tasks", "Tasks")];
 
 /// The `std/` folder: `CLPP_STD`, or the first `std/` found going up from the
 /// executable (so `bootstrap/target/release/clpp-boot` finds the repo's).

@@ -1063,6 +1063,93 @@ number GetValue(number bad_name) {   << warning: functions name 'GetValue' shoul
     ]),
 ]}
 
+TASKS = {"title": "Tasks", "menu": "CL++ Tasks and Channels", "blocks": [
+    ("p", "`link @clpp.tasks` brings cooperative tasks for game logic: many things happening \"at once\" (enemies walking, timers, a door opening) without threads. A `Tasks.Scheduler` runs its tasks one **tick** at a time. A task is a function `func () -> bool`: each tick it does a little work and returns `true` to keep going, or `false` when it is done. The module is written in CL++ (`std/tasks.clp`)."),
+    ("example", '''link @clpp.tasks
+
+Tasks.Scheduler game = {}
+number fuel = 3
+
+game.Spawn("engine", func () -> bool {
+    fuel -= 1
+    post("engine runs, fuel " .: fuel)
+    return fuel > 0
+})
+game.Spawn("clock", func () -> bool {
+    post("tick " .: game.Now)
+    return game.Now < 2
+})
+
+number ticks = game.Run(100)
+post("finished after " .: ticks .: " ticks")'''),
+    ("p", "Tasks run in the order they were spawned, and only one runs at a time, so they never fight over a variable. A task spawned during a tick starts on the next one. `Run(limit)` ticks until every task is done or `limit` ticks have passed; in a game loop, call `Tick()` once per frame instead."),
+    ("h2", "Tasks as objects"),
+    ("p", "Globals are shared with the lambdas, but a lambda captures the local variables of a function by value. For a task with its own state, keep the state in an object and let the lambda call its method:"),
+    ("example", '''link @clpp.tasks
+
+def Door {
+    number Openness
+
+    bool Step() {
+        @Openness += 50
+        post("door " .: @Openness .: "% open")
+        return @Openness < 100
+    }
+}
+
+Tasks.Scheduler game = {}
+Door door = Door {}
+game.Spawn("door", func () -> bool { return door.Step() })
+game.Run(10)'''),
+    ("h2", "Waiting"),
+    ("p", "Inside a task, `Sleep(ticks)` skips that many ticks before it runs again. `Stop(name)` ends a task from outside, `Has(name)` tells whether it is still running, and `Count()` how many are left. `Current` is the name of the task running now."),
+    ("example", '''link @clpp.tasks
+
+Tasks.Scheduler game = {}
+game.Spawn("spawner", func () -> bool {
+    post("wave at tick " .: game.Now)
+    game.Sleep(3)
+    return true
+})
+game.Run(9)
+post(game.Has("spawner"))
+game.Stop("spawner")
+post(game.Count())'''),
+    ("h2", "Channels"),
+    ("p", "A `Tasks.Channel<T>` carries values from one task to another, in the order they were sent. `Send` puts a value in; `HasValue()` tells whether one is waiting and `Receive()` takes the oldest. `ReceiveAll()` takes every waiting value. Receiving from an empty channel is an error, so check `HasValue()` first."),
+    ("example", '''link @clpp.tasks
+
+Tasks.Scheduler game = {}
+Tasks.Channel<string> events = {}
+number hp = 3
+
+game.Spawn("enemy", func () -> bool {
+    hp -= 1
+    events.Send("enemy hit, hp " .: hp)
+    if (hp == 0) {
+        events.Send("enemy defeated")
+    }
+    return hp > 0
+})
+game.Spawn("log", func () -> bool {
+    while (events.HasValue()) {
+        post(events.Receive())
+    }
+    return game.Has("enemy")
+})
+game.Run(10)'''),
+    ("p", "The checker knows the element type of a channel, so sending a value of the wrong type is an error:"),
+    ("error", '''link @clpp.tasks
+Tasks.Channel<number> scores = {}
+scores.Send("ten")'''),
+    ("h2", "Reference"),
+    ("list", [
+        "**Scheduler:** `Spawn(string name, func step)`, `Tick() -> bool`, `Run(number limit) -> number`, `Sleep(number ticks)`, `Stop(string name) -> bool`, `Has(string name) -> bool`, `Count() -> number`, fields `Now` (ticks run) and `Current` (running task).",
+        "**Channel<T>:** `Send(T value)`, `HasValue() -> bool`, `Receive() -> T`, `ReceiveAll() -> array<T>`, `Count() -> number`, `IsEmpty() -> bool`, `Items()` (the waiting values, without taking them).",
+        "Tasks are cooperative: a task that never returns blocks every other task. Do a small step and return.",
+    ]),
+]}
+
 TYPEOF = {"title": "typeof", "menu": "CL++ typeof", "blocks": [
     ("p", "`typeof(name)` is a type: the type that a variable was declared with. Write it where a type goes, and the variable follows that type. Change the original declaration and every `typeof` follows it."),
     ("example", '''number lives = 3
@@ -1103,7 +1190,7 @@ typeof(lives) more = "five"'''),
 ]}
 
 CONCEPT_INSERTS = [
-    ("Methods", [VISIBILITY, OPERATORS, VALUE_DEFS, VECTORS, COLLECTIONS, ITERATORS]),
+    ("Methods", [VISIBILITY, OPERATORS, VALUE_DEFS, VECTORS, COLLECTIONS, ITERATORS, TASKS]),
     ("Enums", [ENUM_DATA]),
     ("Inheritance", [ABSTRACT_FINAL]),
     ("Exceptions", [TYPED_ERRORS, DEFER]),

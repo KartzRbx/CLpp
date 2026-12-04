@@ -127,8 +127,9 @@ Mesma "definição de pronto" de antes. Em ordem:
 - `def X = A & { F: T }` e `typeof(...)` passam a valer como tipos (hoje só são lidos).
 - `typeof(variável)` e `typeof(variável.Campo...)` valem como tipo em declarações, parâmetros e aliases (`def Vidas = typeof(vidas)`), nos dois verificadores e nos dois parsers; em tempo de execução é `auto`. Interseções já eram checadas como interfaces. Golden `typeof`, casos em `errors.fail.clp`, aula typeof; hover mostra `typeof(...)`.
 
-### 19. Concorrência
+### 19. Concorrência — FEITO (04/12)
 - Tarefas e canais (`spawn`, `Channel<T>`) para lógica de jogo, cooperativos, iguais no interpretador e na VM.
+- `std/tasks.clp` (`link @clpp.tasks`): `Scheduler` com `Spawn(nome, func () -> bool)`, `Tick`, `Run(limite)`, `Sleep`, `Stop`, `Has`, `Count`; `Channel<T>` com `Send`, `HasValue`, `Receive`, `ReceiveAll`. Escrito em CL++, então interpretador e VM rodam o mesmo código. Golden `tasks`, casos em `errors.fail.clp`, aula Tasks. Sem threads: uma tarefa que não retorna trava as outras.
 
 ### 20. Desempenho da VM
 - Opcodes tipados para aritmética de números, `array<T>` contíguo, despacho mais rápido; medir com `benchmarks/run.py`.

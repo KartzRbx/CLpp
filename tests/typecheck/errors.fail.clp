@@ -5,6 +5,7 @@ link @clpp.math as Math
 link @clpp.text as Text
 link @clpp.vec as Vec
 link @clpp.collections as Collections
+link @clpp.tasks as Tasks
 
 def Player {
     string Name
@@ -351,3 +352,13 @@ typeof(livesLeft) flag = true  << expect: 'flag': expected number, got bool
 typeof(walker.At) spotted = 3  << expect: 'spotted': expected Tile, got number
 typeof(walker.Name) title = "hero"
 typeof(nowhere) missing = 1  << expect: 'nowhere' is not defined
+
+<< @clpp.tasks: channels and the scheduler check their arguments.
+Tasks.Channel<number> inbox = {}
+inbox.Send("hello")  << expect: argument 1 of Send: expected number, got string
+string fromInbox = inbox.Receive()  << expect: 'fromInbox': expected string, got number
+Tasks.Scheduler world = {}
+world.Spawn(3, func () -> bool { return true })  << expect: argument 1 of Spawn: expected string, got number
+world.Spawn("idle", 5)  << expect: argument 2 of Spawn: expected func, got number
+world.Sleep("long")  << expect: argument 1 of Sleep: expected number, got string
+Tasks.Pipe<number> pipe = {}  << expect: module Tasks has no type 'Pipe'

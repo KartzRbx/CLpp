@@ -62,7 +62,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Enums with data / tagged unions | done | `enum class Shape { Circle(float r), Point }`, `Shape::Circle(2.0)`, `match` binds fields (`Shape::Circle(r) =>`, `_` skips one). Checker: field count and types, bound names typed, exhaustiveness. Interpreter and VM. |
 | Typed errors | done | `report(NotFound { ... })` + `catch (NotFound e)`; see the core table above. `Result<T, E>` + `?` is not planned. |
 | Iterator protocol | done | `for (T x in obj)` over a def with `array<T> Items()` (called once when the loop starts); generics and inheritance; the checker types the loop variable. Interpreter and VM. |
-| Concurrency | planned | Tasks + channels suit game logic. |
+| Concurrency | done | `@clpp.tasks`: cooperative `Scheduler` (tasks run one tick at a time, `Sleep`, `Stop`) and `Channel<T>`, written in CL++ (golden test `tasks`, lesson Tasks). No threads. |
 | Operator overloading, attributes, macros/comptime, FFI | planned | Proposals in section 6. |
 
 ## 2. Compiler and runtimes
