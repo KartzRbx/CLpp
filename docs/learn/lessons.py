@@ -97,7 +97,7 @@ post("Hello") << so is the rest of this line
     on several lines ]>>
 post("World")'''),
         ("h2", "Documentation comments"),
-        ("p", "`<<{ ... }>>` documents the declaration below it. Editors show its tags when you hover the name."),
+        ("p", "`<<{ ... }>>` documents the declaration below it. Editors show its tags when you hover the name, and `clpp-boot doc` turns the doc comments of exported declarations into HTML pages."),
         ("example", '''<<{
     !desc = "Distance between two numbers."
     !params = "a: number, b: number"
@@ -1017,6 +1017,7 @@ post(Fs.read("notes.txt"))'''),
             ["`clpp-boot install`", "install the dependencies of `clpp.toml` (see Packages)"],
             ["`clpp-boot build` (no file)", "in a project: compile the `entry` of `clpp.toml` to `build/<name>.clpb`"],
             ["`clpp-boot run [args...]`", "in a project: build, then run on the VM"],
+            ["`clpp-boot doc [file or folder] [-o out]`", "HTML pages of what each module exports, with its doc comments (default: `.` into `doc/`)"],
         ]),
         ("h2", "Commands for working on CL++ itself"),
         ("table", [

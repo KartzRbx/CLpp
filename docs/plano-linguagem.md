@@ -119,7 +119,8 @@ Mesma "definição de pronto" de antes. Em ordem:
 - `packages::project` lê `name` e `entry`; `main.rs` (`project_build`) faz `build` sem arquivo e `run`. Teste `project_name_and_entry`; aulas Packages e Compile and Run.
 - `clpp-boot build` sem arquivo, numa pasta com `clpp.toml`: compila o `entry` do `[package]` (padrão `main.clp`) para `build/<nome>.clpb`; `clpp-boot run` compila e roda. Erro claro sem `clpp.toml`.
 
-### 17. Gerador de documentação
+### 17. Gerador de documentação — FEITO (04/12)
+- `bootstrap/runtime/doc.rs`: `clpp-boot doc [arquivo|pasta] [-o saída]` usa o índice do verificador (assinaturas, `export`, tags `<<{ }>>`); membros públicos dos defs, operadores escritos como `operator +`. Teste `doc::tests`.
 - `clpp-boot doc <arquivo|pasta>`: uma página HTML por módulo com o que é exportado (assinaturas, `<<{ !desc ... }>>`, campos e métodos dos defs), no mesmo estilo do site.
 
 ### 18. Tipos estruturais no verificador

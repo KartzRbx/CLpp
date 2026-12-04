@@ -93,7 +93,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Project build (`clpp build` over a folder), incremental cache | project build done (`clpp-boot build` / `run` use clpp.toml's entry); incremental cache planned |
 | Package manager (`clpp.toml`, lockfile, git dependencies) | done (`clpp-boot install`: git with `rev` and path dependencies, `clpp.lock`, `link "pkg:name/file.clp"` in the interpreter, compiler, checkers and editor) |
 | Test framework: `assert`, per-function discovery, failure diffs | done (`assert`, `assertEqual` with expected/got and the first differing line; `clpp-boot test` runs each `Test...` function on its own, filter by name) |
-| Doc generator from `<<{ }>>` | planned |
+| Doc generator from `<<{ }>>` | done (`clpp-boot doc`: one page per module with what it exports and its doc comments) |
 | Debugger (Debug Adapter Protocol), profiler | debugger done (`clpp-boot debug`: breakpoints, step over/into/out, call stack, locals/globals, hover values); profiler planned |
 | Online playground (VM in WebAssembly) | planned |
 

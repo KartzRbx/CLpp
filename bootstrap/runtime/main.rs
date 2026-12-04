@@ -11,12 +11,14 @@
 //!   clpp-boot install                install the dependencies of clpp.toml
 //!   clpp-boot lsp                    language server over stdio
 //!   clpp-boot build <f> [-o out] [--run]  type check, compile, run on clpp-vm
+//!   clpp-boot doc [file|dir] [-o out]  HTML docs of what each module exports
 //!   clpp-boot build / run [args...]  in a project: clpp.toml's entry -> build/<name>.clpb
 //!   clpp-boot bootstrap              the compiler compiles itself; stages must match
 //!   clpp-boot golden [dir]           interpreter vs compiled bytecode (default: tests/golden)
 
 mod analysis;
 mod dap;
+mod doc;
 mod packages;
 mod repl;
 mod cycles;
@@ -551,6 +553,31 @@ fn real_main() -> ExitCode {
         Some("lsp") => ExitCode::from(lsp::run() as u8),
         Some("repl") => ExitCode::from(repl::run() as u8),
         Some("debug") => ExitCode::from(dap::run() as u8),
+        Some("doc") => {
+            // `clpp-boot doc [file or folder] [-o out]`, by default `.` into doc/.
+            let mut target = PathBuf::from(".");
+            let mut out = PathBuf::from("doc");
+            let mut i = 1;
+            while i < argv.len() {
+                if argv[i] == "-o" && i + 1 < argv.len() {
+                    out = PathBuf::from(&argv[i + 1]);
+                    i += 2;
+                } else {
+                    target = PathBuf::from(&argv[i]);
+                    i += 1;
+                }
+            }
+            match doc::generate(&target, &out) {
+                Ok(n) => {
+                    println!("documented {} module(s) in {}", n, out.join("index.html").display());
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("error: {}", e);
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some("run") => {
             if project_build(&argv[1..], true) {
                 ExitCode::SUCCESS
