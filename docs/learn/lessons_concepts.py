@@ -300,6 +300,7 @@ PERFORMANCE = {"title": "Writing Fast CL++", "menu": "CL++ Performance", "blocks
     ("h2", "What makes programs fast"),
     ("list", [
         "**Use the VM for long runs:** function calls and object fields are where it gains most (inline caches remember where each field is).",
+        "**Numbers are the fast path:** arithmetic and comparisons between two whole numbers or two floats skip every lookup in the VM; `push`, `len`, `for` and `match` over enum values do not build argument lists; defaults written as constants (`float Speed = 1.5`) are copied into a new object without running any code.",
         "**Change collections in place in loops** (`push`, `sort`, `arr[i] = x`); `Table.*` functions copy the whole collection on every call.",
         "**Join text once:** collect pieces in an array and `Text.join`; `.:` in a loop copies the text every time.",
         "**Keep values in locals** inside hot loops instead of reading `a.b.c` repeatedly.",

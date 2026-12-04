@@ -1,79 +1,79 @@
 {
   "machine": "Windows AMD64, Intel64 Family 6 Model 30 Stepping 5, GenuineIntel",
-  "runs": 3,
-  "date": "2026-12-03",
+  "runs": 5,
+  "date": "2026-12-04",
   "results": [
     {
       "name": "arrays",
       "what": "Arrays: push, index, sort.",
       "output": "4999997508 0 100002",
-      "interpreter": 0.632,
-      "vm": 0.256,
-      "compile": 0.249,
-      "speedup": 2.5
+      "interpreter": 0.539,
+      "vm": 0.122,
+      "compile": 0.14,
+      "speedup": 4.4
     },
     {
       "name": "dictionaries",
       "what": "Dictionaries: insert, update and lookup.",
       "output": "200 100",
-      "interpreter": 0.291,
-      "vm": 0.157,
-      "compile": 0.146,
-      "speedup": 1.9
+      "interpreter": 0.254,
+      "vm": 0.129,
+      "compile": 0.144,
+      "speedup": 2.0
     },
     {
       "name": "fib",
       "what": "Recursive Fibonacci: function calls and arithmetic.",
       "output": "46368",
-      "interpreter": 0.58,
-      "vm": 0.101,
-      "compile": 0.246,
-      "speedup": 5.7
+      "interpreter": 0.515,
+      "vm": 0.052,
+      "compile": 0.108,
+      "speedup": 9.9
     },
     {
       "name": "iterators",
       "what": "Iterators, defer and enums with data: for-in over a def's Items(), match with bindings.",
       "output": "49995",
-      "interpreter": 0.821,
-      "vm": 0.425,
-      "compile": 0.23,
-      "speedup": 1.9
+      "interpreter": 0.778,
+      "vm": 0.175,
+      "compile": 0.217,
+      "speedup": 4.4
     },
     {
       "name": "loops",
       "what": "Tight loop: additions, comparisons and a modulo.",
       "output": "166666833333",
-      "interpreter": 2.321,
-      "vm": 0.796,
-      "compile": 0.132,
-      "speedup": 2.9
+      "interpreter": 1.822,
+      "vm": 0.418,
+      "compile": 0.096,
+      "speedup": 4.4
     },
     {
       "name": "objects",
       "what": "Objects: construction, field access and method calls.",
       "output": "160.0",
-      "interpreter": 0.608,
-      "vm": 0.157,
-      "compile": 0.131,
-      "speedup": 3.9
+      "interpreter": 0.646,
+      "vm": 0.109,
+      "compile": 0.115,
+      "speedup": 5.9
     },
     {
       "name": "operators",
       "what": "Operators on value defs: Vec2 additions and scaling (method calls per operator).",
       "output": "100000.0 50000.0",
-      "interpreter": 1.061,
-      "vm": 0.498,
-      "compile": 0.15,
-      "speedup": 2.1
+      "interpreter": 1.097,
+      "vm": 0.294,
+      "compile": 0.157,
+      "speedup": 3.7
     },
     {
       "name": "strings",
       "what": "Strings: concatenation, templates and slicing.",
       "output": "5000 500",
       "interpreter": 0.051,
-      "vm": 0.036,
-      "compile": 0.148,
-      "speedup": 1.4
+      "vm": 0.033,
+      "compile": 0.1,
+      "speedup": 1.5
     }
   ]
 }

@@ -38,12 +38,18 @@ pub enum Value {
     Array(Rc<RefCell<Vec<Value>>>),
     Dict(Rc<RefCell<Vec<(Value, Value)>>>),
     Object(Rc<Object>),
-    Enum(u32, u32, Vec<Value>),
+    /// Enum, variant and the variant's fields (shared: copying is cheap).
+    Enum(u32, u32, Rc<[Value]>),
     Range(i64, i64),
     /// Lambda: function index and the values it captured.
     /// Function and the values it captured. The captured values belong to the
     /// closure: changes made during a call are kept for the next call.
     Closure(u32, Rc<RefCell<Vec<Value>>>),
+}
+
+thread_local! {
+    /// The fields of a variant without data, shared by all of them.
+    static NO_FIELDS: Rc<[Value]> = Rc::from(Vec::new());
 }
 
 thread_local! {
@@ -274,18 +280,19 @@ fn method_of(p: &Program, def: u32, name: &str) -> Option<u32> {
 /// The method that implements a binary operator on an object, with its
 /// receiver and argument (swapped for `>` and `<=`) and whether to negate.
 fn operator_target(p: &Program, op: Op, l: &Value, r: &Value) -> Option<(u32, Value, Value, bool)> {
+    // Index in OPERATOR_METHODS.
     let (method, swap, negate) = match op {
-        Op::Add => ("__add", false, false),
-        Op::Sub => ("__sub", false, false),
-        Op::Mul => ("__mul", false, false),
-        Op::Div => ("__div", false, false),
-        Op::Mod => ("__mod", false, false),
-        Op::Eq => ("__eq", false, false),
-        Op::Ne => ("__eq", false, true),
-        Op::Lt => ("__lt", false, false),
-        Op::Gt => ("__lt", true, false),
-        Op::Le => ("__lt", true, true),
-        Op::Ge => ("__lt", false, true),
+        Op::Add => (0, false, false),
+        Op::Sub => (1, false, false),
+        Op::Mul => (2, false, false),
+        Op::Div => (3, false, false),
+        Op::Mod => (4, false, false),
+        Op::Eq => (5, false, false),
+        Op::Ne => (5, false, true),
+        Op::Lt => (6, false, false),
+        Op::Gt => (6, true, false),
+        Op::Le => (6, true, true),
+        Op::Ge => (6, false, true),
         _ => return None,
     };
     if matches!(op, Op::Eq | Op::Ne) && (matches!(l, Value::Null) || matches!(r, Value::Null)) {
@@ -293,7 +300,7 @@ fn operator_target(p: &Program, op: Op, l: &Value, r: &Value) -> Option<(u32, Va
     }
     let (receiver, argument) = if swap { (r, l) } else { (l, r) };
     let Value::Object(o) = receiver else { return None };
-    let f = method_of(p, o.def, method)?;
+    let f = p.defs[o.def as usize].operators[method]?;
     Some((f, receiver.clone(), argument.clone(), negate))
 }
 
@@ -448,7 +455,48 @@ pub struct Def {
     /// `.base Mage Entity`: methods missing here are looked up in the base.
     pub base: Option<u32>,
     pub methods: HashMap<String, u32>,
+    /// The operator methods (OPERATOR_METHODS order), inherited ones too,
+    /// found once when the program is loaded.
+    pub operators: [Option<u32>; OPERATOR_METHODS.len()],
+    /// The fields right after `__defaults` when it only stores constants:
+    /// copied into a new object instead of running the method.
+    pub defaults: Option<Vec<Value>>,
 }
+
+/// The fields of `def` after its `__defaults` method, when that method is a
+/// list of `LOAD constant` + `SETF this field` and nothing else.
+fn constant_defaults(p: &Program, def: u32) -> Option<Vec<Value>> {
+    let f = &p.funcs[method_of(p, def, "__defaults")? as usize];
+    let d = &p.defs[def as usize];
+    let mut fields = vec![Value::Null; d.fields.len()];
+    let mut loaded: Option<(u32, Value)> = None;
+    for ins in &f.code {
+        match ins {
+            Ins::LoadI(r, i) => loaded = Some((*r, Value::Int(*i))),
+            Ins::LoadF(r, x) => loaded = Some((*r, Value::Float(*x))),
+            Ins::LoadS(r, t) => loaded = Some((*r, Value::Str(t.clone()))),
+            Ins::LoadB(r, b) => loaded = Some((*r, Value::Bool(*b))),
+            Ins::LoadN(r) => loaded = Some((*r, Value::Null)),
+            Ins::SetF(0, name, v, _) => {
+                let (r, value) = loaded.take()?;
+                if r != *v {
+                    return None;
+                }
+                let slot = d.fields.iter().position(|f| f == &**name)?;
+                fields[slot] = match &d.field_types[slot] {
+                    Some(t) => convert(p, &value, t, false).ok()?,
+                    None => value,
+                };
+            }
+            Ins::RetN => return Some(fields),
+            _ => return None,
+        }
+    }
+    None
+}
+
+/// The methods behind operators, in the order of `Def::operators`.
+pub const OPERATOR_METHODS: [&str; 8] = ["__add", "__sub", "__mul", "__div", "__mod", "__eq", "__lt", "__neg"];
 
 pub struct EnumInfo {
     pub name: String,
@@ -667,7 +715,7 @@ pub fn load(source: &str) -> Result<Program, String> {
                         }
                     }
                 }
-                program.defs.push(Def { name: parts[1].clone(), fields, field_types, base: None, methods: HashMap::new() })
+                program.defs.push(Def { name: parts[1].clone(), fields, field_types, base: None, methods: HashMap::new(), operators: [None; OPERATOR_METHODS.len()], defaults: None })
             }
             // `.value Vec2`: compared by fields.
             ".value" => {
@@ -855,6 +903,13 @@ pub fn load(source: &str) -> Result<Program, String> {
         return Err("bytecode has no __main function".into());
     }
     verify(&program)?;
+    // Found once here instead of on every operator or object creation.
+    for d in 0..program.defs.len() {
+        for (i, name) in OPERATOR_METHODS.iter().enumerate() {
+            program.defs[d].operators[i] = method_of(&program, d as u32, name);
+        }
+        program.defs[d].defaults = constant_defaults(&program, d as u32);
+    }
     Ok(program)
 }
 
@@ -1108,6 +1163,11 @@ impl<'p> Vm<'p> {
                 Ins::GetG(a, g) => self.regs[r(*a)] = self.globals[*g as usize].clone(),
                 Ins::SetG(g, a) => self.globals[*g as usize] = self.regs[r(*a)].clone(),
                 Ins::Bin(op, a, b, c) => {
+                    // Numbers first: no operator method to look for, no error path.
+                    if let Some(v) = fast_binary(*op, &self.regs[r(*b)], &self.regs[r(*c)]) {
+                        self.regs[r(*a)] = v;
+                        continue;
+                    }
                     // `a + b` on a def with `operator +` calls the method.
                     if let Some((f, receiver, argument, negate)) = operator_target(p, *op, &self.regs[r(*b)], &self.regs[r(*c)]) {
                         self.push_frame(f, vec![receiver, argument], r(*a))?;
@@ -1119,7 +1179,7 @@ impl<'p> Vm<'p> {
                 }
                 Ins::Unary(op, a, b) => {
                     if let (Un::Neg, Value::Object(o)) = (op, &self.regs[r(*b)]) {
-                        if let Some(f) = method_of(p, o.def, "__neg") {
+                        if let Some(f) = p.defs[o.def as usize].operators[7] {
                             let receiver = self.regs[r(*b)].clone();
                             self.push_frame(f, vec![receiver], r(*a))?;
                             continue;
@@ -1150,14 +1210,21 @@ impl<'p> Vm<'p> {
                     }
                 }
                 Ins::Call(a, f, b, n) => {
-                    let args: Vec<Value> = self.regs[r(*b)..r(*b) + *n as usize].to_vec();
-                    self.push_frame(*f, args, r(*a))?;
+                    self.push_frame_from(*f, None, r(*b), *n as usize, r(*a))?;
                 }
                 Ins::CallM(a, recv, name, b, n, cache) => {
                     let obj = match &self.regs[r(*recv)] {
                         Value::Object(o) => o.clone(),
                         v => return self.fail(format!("{} has no method '{}'", v.type_name(p), name)),
                     };
+                    // `Vec2 { ... }` right after NEW: the constant defaults, without a call.
+                    if *n == 0 && &**name == "__defaults" {
+                        if let Some(defaults) = &p.defs[obj.def as usize].defaults {
+                            obj.fields.borrow_mut().clone_from_slice(defaults);
+                            self.regs[r(*a)] = Value::Null;
+                            continue;
+                        }
+                    }
                     let (cdef, cfunc) = cache.get();
                     let f = if cdef == obj.def {
                         cfunc
@@ -1195,13 +1262,41 @@ impl<'p> Vm<'p> {
                             }
                         }
                     };
-                    let mut args = Vec::with_capacity(*n as usize + 1);
-                    args.push(Value::Object(obj));
-                    args.extend_from_slice(&self.regs[r(*b)..r(*b) + *n as usize]);
-                    self.push_frame(f, args, r(*a))?;
+                    self.push_frame_from(f, Some(Value::Object(obj)), r(*b), *n as usize, r(*a))?;
                 }
                 Ins::CallB(a, b, base_reg, n) => {
-                    let args: Vec<Value> = self.regs[r(*base_reg)..r(*base_reg) + *n as usize].to_vec();
+                    // The builtins the compiler emits in every loop and match,
+                    // answered from the registers without building an argument list.
+                    let first = r(*base_reg);
+                    let quick = match (b, *n) {
+                        (Builtin::IsObject, 1) => Some(Value::Bool(matches!(self.regs[first], Value::Object(_)))),
+                        (Builtin::SameVariant, 2) => Some(Value::Bool(matches!(
+                            (&self.regs[first], &self.regs[first + 1]),
+                            (Value::Enum(e1, v1, _), Value::Enum(e2, v2, _)) if e1 == e2 && v1 == v2
+                        ))),
+                        (Builtin::Field, 2) => match (&self.regs[first], &self.regs[first + 1]) {
+                            (Value::Enum(_, _, fields), Value::Int(i)) => fields.get(*i as usize).cloned(),
+                            _ => None,
+                        },
+                        (Builtin::Push, 2) => match &self.regs[first] {
+                            Value::Array(items) if !crate::frozen::is_frozen(items) => {
+                                let value = self.regs[first + 1].clone();
+                                items.borrow_mut().push(value);
+                                Some(Value::Null)
+                            }
+                            _ => None,
+                        },
+                        (Builtin::Len, 1) => match &self.regs[first] {
+                            Value::Array(items) => Some(Value::Int(items.borrow().len() as i64)),
+                            _ => None,
+                        },
+                        _ => None,
+                    };
+                    if let Some(v) = quick {
+                        self.regs[r(*a)] = v;
+                        continue;
+                    }
+                    let args: Vec<Value> = self.regs[first..first + *n as usize].to_vec();
                     let v = self.builtin(*b, args)?;
                     self.regs[r(*a)] = v;
                 }
@@ -1271,7 +1366,7 @@ impl<'p> Vm<'p> {
                         v => return self.fail(format!("cannot set field '{}' on {}", name, v.type_name(p))),
                     }
                 }
-                Ins::Enum(a, e, v) => self.regs[r(*a)] = Value::Enum(*e, *v, Vec::new()),
+                Ins::Enum(a, e, v) => self.regs[r(*a)] = Value::Enum(*e, *v, NO_FIELDS.with(|f| f.clone())),
                 Ins::Try(e, t) => {
                     let depth = self.frames.len();
                     self.handlers.push(Handler { depth, catch_pc: *t, err_reg: r(*e) });
@@ -1305,6 +1400,17 @@ impl<'p> Vm<'p> {
                     self.frames.last_mut().unwrap().env = Some(captured);
                 }
                 Ins::Conv(a, b, ty, exact) => {
+                    // `number` holding a whole number and `float` holding a float stay as they are.
+                    match (&**ty, &self.regs[r(*b)]) {
+                        ("number", Value::Int(_)) | ("float", Value::Float(_)) => {
+                            if a != b {
+                                let v = self.regs[r(*b)].clone();
+                                self.regs[r(*a)] = v;
+                            }
+                            continue;
+                        }
+                        _ => {}
+                    }
                     let v = convert(p, &self.regs[r(*b)], ty, *exact)?;
                     self.regs[r(*a)] = v;
                 }
@@ -1331,6 +1437,39 @@ impl<'p> Vm<'p> {
         }
         for i in func.params as usize..func.regs as usize {
             self.regs[base + i] = Value::Null;
+        }
+        self.frames.push(Frame { func: f, pc: 0, base, ret, env: None, negate: false });
+        Ok(())
+    }
+
+    /// Like push_frame, with the arguments copied straight from the caller's
+    /// registers `from..from + count` (no Vec for them), after `receiver`
+    /// (the object of a method call) when there is one.
+    fn push_frame_from(&mut self, f: u32, receiver: Option<Value>, from: usize, count: usize, ret: usize) -> Result<(), String> {
+        let func = &self.p.funcs[f as usize];
+        let first = receiver.is_some() as usize;
+        if count + first != func.params as usize {
+            return self.fail(format!("{} expects {} argument(s), got {}", func.name, func.params, count + first));
+        }
+        if self.frames.len() >= MAX_FRAMES {
+            return self.fail(format!("call depth limit ({}) exceeded in {}", MAX_FRAMES, func.name));
+        }
+        let caller = self.frames.last().unwrap();
+        let base = caller.base + self.p.funcs[caller.func as usize].regs as usize;
+        let top = base + func.regs as usize;
+        if self.regs.len() < top {
+            self.regs.resize(top, Value::Null);
+        }
+        // The callee's registers start after the caller's, so they never overlap.
+        if let Some(object) = receiver {
+            self.regs[base] = object;
+        }
+        for i in 0..count {
+            let v = self.regs[from + i].clone();
+            self.regs[base + first + i] = v;
+        }
+        for slot in &mut self.regs[base + first + count..top] {
+            *slot = Value::Null;
         }
         self.frames.push(Frame { func: f, pc: 0, base, ret, env: None, negate: false });
         Ok(())
@@ -1400,7 +1539,7 @@ impl<'p> Vm<'p> {
                 }
             }
             Builtin::EnumFields => match args.first() {
-                Some(Value::Enum(e, v, _)) => Ok(Value::Enum(*e, *v, args[1..].to_vec())),
+                Some(Value::Enum(e, v, _)) => Ok(Value::Enum(*e, *v, Rc::from(&args[1..]))),
                 _ => Err("__enumfields needs an enum value".into()),
             },
             Builtin::SameVariant => {
@@ -1713,10 +1852,46 @@ fn compare(a: &Value, b: &Value) -> Option<std::cmp::Ordering> {
     }
 }
 
+fn any_nan(a: &Value, b: &Value) -> bool {
+    matches!(a, Value::Float(x) if x.is_nan()) || matches!(b, Value::Float(x) if x.is_nan())
+}
+
 fn as_float(v: &Value) -> Option<f64> {
     match v {
         Value::Int(i) => Some(*i as f64),
         Value::Float(f) => Some(*f),
+        _ => None,
+    }
+}
+
+/// Two integers or two floats: the result without any lookup, or None for
+/// everything else (objects with operators, text, errors such as `x / 0`).
+#[inline(always)]
+fn fast_binary(op: Op, l: &Value, r: &Value) -> Option<Value> {
+    match (l, r) {
+        (Value::Int(a), Value::Int(b)) => Some(match op {
+            Op::Add => Value::Int(a.wrapping_add(*b)),
+            Op::Sub => Value::Int(a.wrapping_sub(*b)),
+            Op::Mul => Value::Int(a.wrapping_mul(*b)),
+            Op::Mod if *b != 0 => Value::Int(a.wrapping_rem(*b)),
+            Op::Div if *b != 0 => Value::Int(a.wrapping_div(*b)),
+            Op::Lt => Value::Bool(a < b),
+            Op::Le => Value::Bool(a <= b),
+            Op::Gt => Value::Bool(a > b),
+            Op::Ge => Value::Bool(a >= b),
+            Op::Eq => Value::Bool(a == b),
+            Op::Ne => Value::Bool(a != b),
+            _ => return None,
+        }),
+        (Value::Float(a), Value::Float(b)) => Some(match op {
+            Op::Add => Value::Float(a + b),
+            Op::Sub => Value::Float(a - b),
+            Op::Mul => Value::Float(a * b),
+            Op::Div => Value::Float(a / b),
+            Op::Lt => Value::Bool(a < b),
+            Op::Gt => Value::Bool(a > b),
+            _ => return None,
+        }),
         _ => None,
     }
 }
@@ -1735,9 +1910,10 @@ fn binary(p: &Program, op: Op, l: &Value, r: &Value) -> Result<Value, String> {
         Op::Eq => Value::Bool(equal(l, r)),
         Op::Ne => Value::Bool(!equal(l, r)),
         Op::Lt => Value::Bool(cmp(l, r)? == Less),
-        Op::Le => Value::Bool(cmp(l, r)? != Greater),
+        // NaN is neither smaller, equal nor greater than anything.
+        Op::Le => Value::Bool(cmp(l, r)? != Greater && !any_nan(l, r)),
         Op::Gt => Value::Bool(cmp(l, r)? == Greater),
-        Op::Ge => Value::Bool(cmp(l, r)? != Less),
+        Op::Ge => Value::Bool(cmp(l, r)? != Less && !any_nan(l, r)),
         Op::Range => match (l, r) {
             (Value::Int(a), Value::Int(b)) => Value::Range(*a, *b),
             _ => return Err("'..' needs two numbers".into()),

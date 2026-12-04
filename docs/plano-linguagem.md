@@ -131,8 +131,11 @@ Mesma "definição de pronto" de antes. Em ordem:
 - Tarefas e canais (`spawn`, `Channel<T>`) para lógica de jogo, cooperativos, iguais no interpretador e na VM.
 - `std/tasks.clp` (`link @clpp.tasks`): `Scheduler` com `Spawn(nome, func () -> bool)`, `Tick`, `Run(limite)`, `Sleep`, `Stop`, `Has`, `Count`; `Channel<T>` com `Send`, `HasValue`, `Receive`, `ReceiveAll`. Escrito em CL++, então interpretador e VM rodam o mesmo código. Golden `tasks`, casos em `errors.fail.clp`, aula Tasks. Sem threads: uma tarefa que não retorna trava as outras.
 
-### 20. Desempenho da VM
+### 20. Desempenho da VM — FEITO (04/12)
 - Opcodes tipados para aritmética de números, `array<T>` contíguo, despacho mais rápido; medir com `benchmarks/run.py`.
+- Feito sem mudar o formato do bytecode (o bootstrap continua idêntico): atalho para aritmética/comparação entre inteiros ou floats; `CALL` e `CALLM` copiam argumentos direto dos registradores; `push`, `len`, `__isobject`, `__samevariant`, `__field` respondidos sem lista; `CONV number` sem conversão; campos de enum compartilhados (`Rc<[Value]>`); tabela de operadores por def; `__defaults` só de constantes vira um molde copiado. Medido (VM, antes → depois): arrays 0,195 → 0,122 s, fib 0,095 → 0,052, iteradores 0,459 → 0,175, loops 0,709 → 0,418, objetos 0,183 → 0,109, operadores 0,664 → 0,294. Golden `vm_fast_paths`.
+- O `array<T>` já é um `Vec` contíguo; opcodes tipados de verdade exigiriam que o compilador soubesse os tipos (fica para depois, se precisar).
+- QA: `NaN <= x` e `NaN >= x` davam `true` nos dois motores; agora `false`.
 
 ### 21. Parser tolerante a erros e Tree-sitter — FEITO (04/12)
 - O parser continua depois do primeiro erro (vários erros de sintaxe de uma vez); gramática Tree-sitter para Neovim, Zed e GitHub.

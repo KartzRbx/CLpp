@@ -2322,6 +2322,10 @@ fn compare(a: &Value, b: &Value) -> R<std::cmp::Ordering> {
     }
 }
 
+fn any_nan(a: &Value, b: &Value) -> bool {
+    matches!(a, Value::Float(x) if x.is_nan()) || matches!(b, Value::Float(x) if x.is_nan())
+}
+
 fn as_float(v: &Value) -> Option<f64> {
     match v {
         Value::Int(i) => Some(*i as f64),
@@ -2337,9 +2341,10 @@ fn binary(op: &str, l: &Value, r: &Value) -> R<Value> {
         "==" => Ok(Value::Bool(values_equal(l, r))),
         "!=" => Ok(Value::Bool(!values_equal(l, r))),
         "<" => Ok(Value::Bool(compare(l, r)? == Less)),
-        "<=" => Ok(Value::Bool(compare(l, r)? != Greater)),
+        // NaN is neither smaller, equal nor greater than anything.
+        "<=" => Ok(Value::Bool(compare(l, r)? != Greater && !any_nan(l, r))),
         ">" => Ok(Value::Bool(compare(l, r)? == Greater)),
-        ">=" => Ok(Value::Bool(compare(l, r)? != Less)),
+        ">=" => Ok(Value::Bool(compare(l, r)? != Less && !any_nan(l, r))),
         ".." => match (l, r) {
             (Value::Int(a), Value::Int(b)) => Ok(Value::Range(*a, *b)),
             _ => fail("'..' needs two numbers"),

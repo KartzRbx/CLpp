@@ -7,6 +7,9 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- O parser continua depois de um erro de sintaxe: `clpp-boot check` e o editor mostram todos (até 20).
+- Gramática Tree-sitter em `editors/tree-sitter-clpp` (Neovim, Helix, Zed, GitHub).
+- `CONTRIBUTING.md`, este `CHANGELOG.md` e a política de versões.
 - `@clpp.tasks`: tarefas cooperativas (`Scheduler`, um tick por vez, `Sleep`, `Stop`) e `Channel<T>` para lógica de jogo.
 - `typeof(variável)` e `typeof(variável.Campo)` como tipo, também em aliases (`def Vidas = typeof(vidas)`).
 - `clpp-boot doc`: páginas HTML do que cada módulo exporta, com os doc comments.
@@ -24,7 +27,11 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 - Palavras-chave (`defer`, `link`, `auto`...) não podem mais ser nomes, também no parser em Rust.
 - Um `link` sem `as` usa o nome `!as` do arquivo linkado (antes era sempre o nome do arquivo).
 
+### Desempenho
+- VM de 1,6x a 2,6x mais rápida nos benchmarks: atalhos para números, chamadas sem lista de argumentos, builtins de laço e `match`, tabela de operadores e molde de valores padrão por def.
+
 ### Correções
+- `NaN <= x` e `NaN >= x` davam `true`; agora dão `false`, no interpretador e na VM.
 - O tipo dos itens de `Items()` que devolve valores de enum vem do arquivo do def.
 
 ## 0.1.0 - 2026-11-13
