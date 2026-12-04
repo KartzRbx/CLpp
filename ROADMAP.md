@@ -75,7 +75,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Type aliases `def Hero = Units.Player` | done | Work like the def: `{ }`, `Hero { }`, parameters, completion. |
 | Bytecode verifier | done | `clpp-vm` checks registers, ranges, jumps, call arity and limits before running; malformed `.clpb` is an error, never a crash. |
 | Type checker | done | In Rust (`types.rs`, `analysis.rs`) and in CL++ (`src/checker/check.clp`), which finds all errors of `errors.fail.clp`; `clpp-boot selfcheck --all` compares them. |
-| Error-tolerant analysis | partial | After a syntax error the line is skipped and the rest is still checked. The parser itself stops at the first error. |
+| Error-tolerant analysis | done | The parser goes on after a syntax error at the next statement, so `clpp-boot check` and the editor show every syntax error at once (up to 20); with one broken line the rest of the file is still type checked. The self-hosted compiler still stops at the first error. |
 | Memory model | done | Reference counting plus a cycle collector in both runtimes: objects that only point to each other are freed. |
 | Performance | partial | Register VM done. Next: computed-goto dispatch, typed opcodes, contiguous `array<T>`. LLVM is a long-term option. |
 | REPL | done | `clpp-boot repl`: values of expressions, state kept, multi-line entries, each entry type checked in context; `:vars`, `:reset`. VS Code: CL++: Open REPL. |
@@ -114,7 +114,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Inlay hints (inferred `auto` types) | done | `auto` variables and untyped loop variables. |
 | Code actions / quick fixes | done | From "did you mean", the missing standard `link`, and `nil`/`True` spellings. |
 | Debugging in the editor (DAP) | done | F5 debugs the open file; launch.json type `clpp` (program, args, stopOnEntry). |
-| Tree-sitter grammar (Neovim, Zed, GitHub) | planned | |
+| Tree-sitter grammar (Neovim, Zed, GitHub) | done | `editors/tree-sitter-clpp`: grammar, highlight queries, corpus and highlight tests; every valid `.clp` of the repository parses without errors. |
 
 ## 5. Standard library
 

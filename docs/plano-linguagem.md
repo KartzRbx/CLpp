@@ -134,8 +134,10 @@ Mesma "definição de pronto" de antes. Em ordem:
 ### 20. Desempenho da VM
 - Opcodes tipados para aritmética de números, `array<T>` contíguo, despacho mais rápido; medir com `benchmarks/run.py`.
 
-### 21. Parser tolerante a erros e Tree-sitter
+### 21. Parser tolerante a erros e Tree-sitter — FEITO (04/12)
 - O parser continua depois do primeiro erro (vários erros de sintaxe de uma vez); gramática Tree-sitter para Neovim, Zed e GitHub.
+- `parse.rs`: `parse_all` guarda o erro e pula para o próximo comando (até 20 erros); `clpp-boot check` e o editor mostram todos. Testes `parse::recovery_tests`. O compilador em CL++ continua parando no primeiro erro (ele só compila código já verificado).
+- `editors/tree-sitter-clpp`: `grammar.js`, parser gerado em `src/`, `queries/highlights.scm`, corpus e teste de cores; os 90 `.clp` válidos do repositório são lidos sem `ERROR`. Aula Editor Productivity explica Neovim e Helix.
 
 ### 22. Projeto — FEITO (04/12)
 - `CONTRIBUTING.md`, `CHANGELOG.md` e política de versões.

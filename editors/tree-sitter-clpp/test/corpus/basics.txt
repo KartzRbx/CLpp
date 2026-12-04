@@ -1,0 +1,148 @@
+==================
+Variables and calls
+==================
+
+number lives = 3
+post(lives + 1)
+
+---
+
+(source_file
+  (variable_declaration
+    (type (type_path (identifier)))
+    (identifier)
+    (number))
+  (expression_statement
+    (builtin_call
+      (arguments
+        (binary (identifier) (number))))))
+
+==================
+Header, link and comments
+==================
+
+!as Game
+<< a comment
+link @clpp.text as Text
+<<[ a block
+comment ]>>
+string name = Text.upper("ada")
+
+---
+
+(source_file
+  (module_header (identifier))
+  (comment)
+  (link (std_module (identifier) (identifier)) (identifier))
+  (comment)
+  (variable_declaration
+    (type (type_path (identifier)))
+    (identifier)
+    (call
+      (member (identifier) (identifier))
+      (arguments (string)))))
+
+==================
+Def with fields, a method and an operator
+==================
+
+def Vec2 {
+    float X
+    float Y = 0.0
+
+    float Length() {
+        return @X * @X + @Y * @Y
+    }
+
+    Vec2 operator +(Vec2 other) {
+        return Vec2 { X = @X + other.X, Y = @Y + other.Y }
+    }
+}
+
+---
+
+(source_file
+  (def_declaration
+    (identifier)
+    (field_declaration (type (type_path (identifier))) (identifier))
+    (field_declaration (type (type_path (identifier))) (identifier) (number))
+    (method_declaration
+      (type (type_path (identifier)))
+      (identifier)
+      (parameters)
+      (block
+        (return_statement
+          (binary
+            (binary (this_member (identifier)) (this_member (identifier)))
+            (binary (this_member (identifier)) (this_member (identifier)))))))
+    (operator_declaration
+      (type (type_path (identifier)))
+      (parameters (parameter (type (type_path (identifier))) (identifier)))
+      (block
+        (return_statement
+          (object
+            (type (type_path (identifier)))
+            (field_value (identifier) (binary (this_member (identifier)) (member (identifier) (identifier))))
+            (field_value (identifier) (binary (this_member (identifier)) (member (identifier) (identifier))))))))))
+
+==================
+Generics, for-in and match
+==================
+
+array<number> scores = {1, 2, 3}
+for (number s in scores) {
+    match (s) {
+        1 => post("one")
+        _ => {
+            post(s)
+        }
+    }
+}
+
+---
+
+(source_file
+  (variable_declaration
+    (type (type_path (identifier)) (type_arguments (type (type_path (identifier)))))
+    (identifier)
+    (collection (number) (number) (number)))
+  (for_statement
+    (type (type_path (identifier)))
+    (identifier)
+    (identifier)
+    (block
+      (match_statement
+        (condition (identifier))
+        (match_case (number) (expression_statement (builtin_call (arguments (string)))))
+        (match_case (identifier) (block (expression_statement (builtin_call (arguments (identifier))))))))))
+
+==================
+Enum with data, lambda and typeof
+==================
+
+enum class Shape {
+    Circle(float radius),
+    Empty
+}
+auto area = func (float r) -> float {
+    return r * r
+}
+typeof(area) other = area
+
+---
+
+(source_file
+  (enum_declaration
+    (identifier)
+    (variant (identifier) (parameter (type (type_path (identifier))) (identifier)))
+    (variant (identifier)))
+  (variable_declaration
+    (identifier)
+    (lambda
+      (parameters (parameter (type (type_path (identifier))) (identifier)))
+      (type (type_path (identifier)))
+      (block (return_statement (binary (identifier) (identifier))))))
+  (variable_declaration
+    (type (typeof_type (identifier)))
+    (identifier)
+    (identifier)))

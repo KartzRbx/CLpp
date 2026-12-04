@@ -1,0 +1,20 @@
+{
+  "grammars": [
+    {
+      "name": "clpp",
+      "camelcase": "Clpp",
+      "scope": "source.clpp",
+      "path": ".",
+      "file-types": ["clp"],
+      "highlights": ["queries/highlights.scm"]
+    }
+  ],
+  "metadata": {
+    "version": "0.1.0",
+    "license": "MIT",
+    "description": "CL++ grammar for tree-sitter",
+    "links": {
+      "repository": "https://github.com/KartzRbx/Clpp-selfhost"
+    }
+  }
+}

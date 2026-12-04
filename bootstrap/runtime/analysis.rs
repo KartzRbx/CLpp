@@ -151,6 +151,19 @@ fn tokens_for(text: &str) -> (Vec<Token>, Option<Diag>) {
     }
 }
 
+/// Every syntax error of the text, not just the first one.
+fn syntax_diags(tokens: &[Token], stem: &str) -> Vec<Diag> {
+    let (_, errors) = parse::parse_all(tokens.to_vec(), FILE_TAG, stem);
+    errors
+        .iter()
+        .map(|message| {
+            let (line, col, text_msg) = error_position(message, FILE_TAG);
+            let len = tokens.iter().find(|t| t.line == line && t.column == col).map(|t| t.text.chars().count().max(1)).unwrap_or(1);
+            Diag { line, col, len, severity: Severity::Error, message: text_msg, help: None }
+        })
+        .collect()
+}
+
 fn parse_text(text: &str, stem: &str) -> (Vec<Token>, Option<Program>, Option<Diag>) {
     let (tokens, lex_error) = tokens_for(text);
     if lex_error.is_some() {
@@ -229,7 +242,13 @@ pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
             recovered.diags.sort_by_key(|d| (d.line, d.col));
             return recovered;
         }
-        analysis.diags.push(d);
+        // Several broken statements: the parser went on after each one.
+        let lexed = tokens_for(text).1.is_none();
+        let mut all = if lexed { syntax_diags(&analysis.tokens, &stem) } else { Vec::new() };
+        if !all.iter().any(|x| x.line == d.line && x.col == d.col) {
+            all.insert(0, d);
+        }
+        analysis.diags.extend(all);
     }
     let program = match program {
         Some(p) => p,

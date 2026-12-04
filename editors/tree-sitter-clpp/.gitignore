@@ -1,0 +1,15 @@
+# Created by `tree-sitter init`/`build`; src/ (the generated parser) is kept so editors can build it without the CLI.
+bindings/
+build/
+*.wasm
+*.dll
+*.so
+*.dylib
+Cargo.toml
+binding.gyp
+pyproject.toml
+setup.py
+Package.swift
+Makefile
+CMakeLists.txt
+go.mod

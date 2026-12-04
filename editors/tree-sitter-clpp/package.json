@@ -1,0 +1,16 @@
+{
+  "name": "tree-sitter-clpp",
+  "version": "0.1.0",
+  "description": "CL++ grammar for tree-sitter",
+  "license": "MIT",
+  "main": "bindings/node",
+  "keywords": ["tree-sitter", "parser", "clpp"],
+  "files": ["grammar.js", "src/**", "queries/*", "tree-sitter.json"],
+  "tree-sitter": [
+    {
+      "scope": "source.clpp",
+      "file-types": ["clp"],
+      "highlights": ["queries/highlights.scm"]
+    }
+  ]
+}

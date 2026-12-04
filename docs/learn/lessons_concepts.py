@@ -375,6 +375,15 @@ EDITOR_MORE = {"title": "Editor Productivity", "menu": "CL++ Editor Productivity
     ]),
     ("p", "Completion offers every type too: typing `f` lists `f16`, `f32`, `f64`, `float` and `func`; `u` lists the unsigned types."),
     ("p", "Names bound by a `match` case (`Shape::Circle(radius) =>`) are offered inside that case only."),
+    ("h2", "Several syntax errors at once"),
+    ("p", "After a syntax error the parser skips to the next statement and goes on, so `clpp-boot check` and the editor list every broken line of a file (up to 20) instead of stopping at the first one. When only one line is broken, the rest of the file is still type checked."),
+    ("h2", "Other editors: Tree-sitter"),
+    ("p", "`editors/tree-sitter-clpp` is a Tree-sitter grammar for CL++ with highlight queries, for editors that color code with Tree-sitter (Neovim, Helix, Zed) and for GitHub. The generated parser is in `src/`, so editors can build it without the Tree-sitter CLI. For errors, completion and hover in those editors, point their LSP client at `clpp-boot lsp`."),
+    ("list", [
+        "**Neovim (nvim-treesitter):** register the parser with `require('nvim-treesitter.parsers').get_parser_configs().clpp = { install_info = { url = '<repo>/editors/tree-sitter-clpp', files = { 'src/parser.c' } }, filetype = 'clpp' }`, add `vim.filetype.add({ extension = { clp = 'clpp' } })`, run `:TSInstall clpp`, and copy `queries/highlights.scm` to `queries/clpp/` in your config.",
+        "**Helix:** add a `[[language]]` with `name = \"clpp\"`, `file-types = [\"clp\"]`, `language-servers = [\"clpp\"]` (`command = \"clpp-boot\"`, `args = [\"lsp\"]`) and a `[[grammar]]` whose source is the `editors/tree-sitter-clpp` folder; then `hx --grammar build` and copy the queries to `runtime/queries/clpp/`.",
+        "**Trying it:** in `editors/tree-sitter-clpp`, `tree-sitter generate` rebuilds the parser, `tree-sitter test` runs the cases in `test/corpus/`, and `tree-sitter parse file.clp` shows the tree of any file.",
+    ]),
 ]}
 
 

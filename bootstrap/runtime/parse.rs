@@ -16,7 +16,12 @@ pub struct Parser<'a> {
     template: Vec<String>,
     /// The def being read was written `value def`.
     next_is_value: bool,
+    /// Syntax errors already reported; parsing went on after each one.
+    errors: Vec<String>,
 }
+
+/// At most this many syntax errors are collected from one file.
+const MAX_SYNTAX_ERRORS: usize = 20;
 
 type PResult<T> = Result<T, String>;
 
@@ -42,8 +47,29 @@ pub fn typeof_path(e: &Expr) -> Option<String> {
 const OPERATOR_WORDS: &[&str] = &["and", "or", "not", "in", "shl", "shr", "as", "true", "false", "null"];
 
 pub fn parse(tokens: Vec<Token>, file: &str, default_name: &str) -> PResult<Program> {
-    let mut parser = Parser { toks: tokens, pos: 0, file, template: Vec::new(), next_is_value: false };
-    parser.program(default_name)
+    let (program, mut errors) = parse_all(tokens, file, default_name);
+    if errors.is_empty() {
+        Ok(program)
+    } else {
+        Err(errors.remove(0))
+    }
+}
+
+/// Parses the whole file, going on after a syntax error at the next statement:
+/// the program (without the broken statements) and every error, in order.
+pub fn parse_all(tokens: Vec<Token>, file: &str, default_name: &str) -> (Program, Vec<String>) {
+    let mut parser = Parser { toks: tokens, pos: 0, file, template: Vec::new(), next_is_value: false, errors: Vec::new() };
+    let program = match parser.program(default_name) {
+        Ok(p) => p,
+        Err(e) => {
+            parser.errors.push(e);
+            Program { module_name: default_name.to_string(), items: Vec::new(), styles: Vec::new() }
+        }
+    };
+    let mut errors = parser.errors;
+    errors.dedup();
+    errors.truncate(MAX_SYNTAX_ERRORS);
+    (program, errors)
 }
 
 impl<'a> Parser<'a> {
@@ -206,7 +232,13 @@ impl<'a> Parser<'a> {
             if self.eat_sym(";") {
                 continue;
             }
-            items.push(self.item()?);
+            let start = self.pos;
+            match self.item() {
+                Ok(item) => items.push(item),
+                Err(e) => {
+                    self.recover(e, start, false)?;
+                }
+            }
         }
         Ok(Program { module_name, items, styles })
     }
@@ -695,10 +727,48 @@ impl<'a> Parser<'a> {
             if self.eat_sym(";") {
                 continue;
             }
-            stmts.push(self.statement()?);
+            let start = self.pos;
+            match self.statement() {
+                Ok(stmt) => stmts.push(stmt),
+                Err(e) => self.recover(e, start, true)?,
+            }
         }
         self.expect_sym("}")?;
         Ok(stmts)
+    }
+
+    /// After a syntax error in the statement that began at `start`: remember
+    /// the error and skip to the next statement, the first token on a later
+    /// line outside the braces opened since the error (or the `}` that closes
+    /// the block, when `in_block`). Gives the error back when there are too many.
+    fn recover(&mut self, error: String, start: usize, in_block: bool) -> PResult<()> {
+        if self.errors.len() + 1 >= MAX_SYNTAX_ERRORS {
+            return Err(error);
+        }
+        self.errors.push(error);
+        if self.pos == start && !self.at_end() {
+            self.pos += 1;
+        }
+        let line = self.toks[self.pos.saturating_sub(1)].line;
+        let mut depth = 0i32;
+        while !self.at_end() {
+            if depth == 0 && self.tok().line > line && !self.is_sym("}") && !self.is_sym(")") && !self.is_sym(".") {
+                break;
+            }
+            if self.is_sym("{") {
+                depth += 1;
+            } else if self.is_sym("}") {
+                if depth == 0 {
+                    if in_block {
+                        break;
+                    }
+                } else {
+                    depth -= 1;
+                }
+            }
+            self.pos += 1;
+        }
+        Ok(())
     }
 
     fn condition(&mut self, what: &str) -> PResult<Expr> {
@@ -1003,8 +1073,11 @@ impl<'a> Parser<'a> {
                     return Err(format!("{}:{}:{}: empty ${{}} in template string", self.file, t.line, t.column));
                 }
                 let tokens = crate::lex::lex(&inner, self.file).map_err(|m| format!("{} (inside a template string on line {})", m, line))?;
-                let mut sub = Parser { toks: tokens, pos: 0, file: self.file, template: Vec::new(), next_is_value: false };
+                let mut sub = Parser { toks: tokens, pos: 0, file: self.file, template: Vec::new(), next_is_value: false, errors: Vec::new() };
                 let value = sub.expr(0)?;
+                if let Some(e) = sub.errors.first() {
+                    return Err(e.clone());
+                }
                 if !sub.at_end() {
                     return Err(format!("{}:{}:{}: unexpected text inside ${{}} of a template string", self.file, t.line, t.column));
                 }
@@ -1438,5 +1511,30 @@ mod name_tests {
         assert!(!parses("string number = \"x\"\n"));
         // Contextual words stay usable.
         assert!(parses("number value = 1\nnumber final = 2\nnumber operator = 3\n"));
+    }
+}
+
+#[cfg(test)]
+mod recovery_tests {
+    fn errors(src: &str) -> Vec<String> {
+        let tokens = crate::lex::lex(src, "t").unwrap();
+        super::parse_all(tokens, "t", "Main").1
+    }
+
+    #[test]
+    fn goes_on_after_a_syntax_error() {
+        let found = errors("number a = 1 1\npost(a)\nvoid F() {\n    number b = 2 2\n    post(b)\n}\nstring s = \"x\" \"y\"\n");
+        assert_eq!(found.len(), 3, "{:?}", found);
+        assert!(found[0].starts_with("t:1:"), "{:?}", found);
+        assert!(found[1].starts_with("t:4:"), "{:?}", found);
+        assert!(found[2].starts_with("t:7:"), "{:?}", found);
+    }
+
+    #[test]
+    fn a_correct_file_has_no_errors_and_keeps_every_item() {
+        let tokens = crate::lex::lex("number a = 1\npost(a)\n", "t").unwrap();
+        let (program, found) = super::parse_all(tokens, "t", "Main");
+        assert!(found.is_empty());
+        assert_eq!(program.items.len(), 2);
     }
 }
