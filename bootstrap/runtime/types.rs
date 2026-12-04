@@ -799,7 +799,9 @@ impl<'a> TypeChecker<'a> {
                 if self.def_sym(&it).is_some() {
                     match self.member_of_quiet(&it, "Items") {
                         Some(m) if m.kind == SymKind::Method && m.arity == Some(0) => {
-                            let ret = m.ty.clone().unwrap_or_else(|| UNKNOWN.into());
+                            // Canonical in the def's own file: `array<Event>` names its Event.
+                            let ctx = self.index_for(&it).unwrap_or(self.index);
+                            let ret = m.ty.as_deref().map(|t| canon(t, ctx)).unwrap_or_else(|| UNKNOWN.into());
                             if split_type(&ret).0 == "array" || ret == UNKNOWN {
                                 it = ret;
                             } else {

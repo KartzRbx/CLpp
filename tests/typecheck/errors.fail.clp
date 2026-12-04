@@ -318,3 +318,17 @@ assert(5, "five")  << expect: assert() needs a bool condition, got number
 assert(true, 5)  << expect: assert() needs a text message, got number
 assert(true)  << expect: assert expects 2 argument(s), got 1
 assertEqual(1, "1")  << expect: assertEqual compares number with string: they can never be equal
+
+<< Items() returning enum values: the item type is the def file's enum (no error).
+enum class Switch {
+    On,
+    Off
+}
+def Switches {
+    array<Switch> Items() {
+        return { Switch::On }
+    }
+}
+for (Switch s in Switches { }) {
+    post(s)
+}
