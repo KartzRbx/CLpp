@@ -107,6 +107,34 @@ Se o `clpp-boot.exe` estiver travado pelo VS Code, renomear antes de compilar.
 - QA: `tests/golden/qa_arena.clp` usa tudo do plano num programa só. Parsers alinhados (palavras-chave não são nomes).
 - Site: tema escuro com azul, arquivos ligados dos exemplos agora aparecem na página, referência completa dos comandos. Publicar o site exige `git push` (não feito).
 
+## Fase 2 (escrita em 04/12): o que vem depois das 14 etapas
+
+Mesma "definição de pronto" de antes. Em ordem:
+
+### 15. `!style` de verdade
+- O `clpp-boot check` e o editor dão os avisos de nome do `!style` (hoje só o verificador de nomes em CL++ lê a linha). Mesma mensagem: `naming style warning: functions name 'GetValue' should use camelCase`.
+
+### 16. Build de projeto
+- `clpp-boot build` sem arquivo, numa pasta com `clpp.toml`: compila o `entry` do `[package]` (padrão `main.clp`) para `build/<nome>.clpb`; `clpp-boot run` compila e roda. Erro claro sem `clpp.toml`.
+
+### 17. Gerador de documentação
+- `clpp-boot doc <arquivo|pasta>`: uma página HTML por módulo com o que é exportado (assinaturas, `<<{ !desc ... }>>`, campos e métodos dos defs), no mesmo estilo do site.
+
+### 18. Tipos estruturais no verificador
+- `def X = A & { F: T }` e `typeof(...)` passam a valer como tipos (hoje só são lidos).
+
+### 19. Concorrência
+- Tarefas e canais (`spawn`, `Channel<T>`) para lógica de jogo, cooperativos, iguais no interpretador e na VM.
+
+### 20. Desempenho da VM
+- Opcodes tipados para aritmética de números, `array<T>` contíguo, despacho mais rápido; medir com `benchmarks/run.py`.
+
+### 21. Parser tolerante a erros e Tree-sitter
+- O parser continua depois do primeiro erro (vários erros de sintaxe de uma vez); gramática Tree-sitter para Neovim, Zed e GitHub.
+
+### 22. Projeto
+- `CONTRIBUTING.md`, `CHANGELOG.md` e política de versões.
+
 ## Documentação pendente (pedido do usuário, 02/12)
 - FEITO: aula File Headers (`!as` e `!style`); de quebra, link sem `as` passou a usar o `!as` em todo lugar.
 - Varrer a linguagem atrás de tudo que existe e não está no site: diretivas, palavras-chave, comandos do `clpp-boot` (`selfcheck`, `debug`, `bootstrap`, `fmt`...), opções e mensagens. Cada item vira aula ou entrada da referência. Fazer junto com a etapa 14.

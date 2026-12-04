@@ -74,7 +74,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | `clpp-vm` register VM | done | Inline caches for fields; typed field stores. |
 | Type aliases `def Hero = Units.Player` | done | Work like the def: `{ }`, `Hero { }`, parameters, completion. |
 | Bytecode verifier | done | `clpp-vm` checks registers, ranges, jumps, call arity and limits before running; malformed `.clpb` is an error, never a crash. |
-| Type checker | partial | Complete in Rust (`bootstrap/runtime/types.rs`, `analysis.rs`). The CL++ checker (`src/checker`) only has naming and duplicate type rules. |
+| Type checker | done | In Rust (`types.rs`, `analysis.rs`) and in CL++ (`src/checker/check.clp`), which finds all errors of `errors.fail.clp`; `clpp-boot selfcheck --all` compares them. |
 | Error-tolerant analysis | partial | After a syntax error the line is skipped and the rest is still checked. The parser itself stops at the first error. |
 | Memory model | done | Reference counting plus a cycle collector in both runtimes: objects that only point to each other are freed. |
 | Performance | partial | Register VM done. Next: computed-goto dispatch, typed opcodes, contiguous `array<T>`. LLVM is a long-term option. |
@@ -167,7 +167,7 @@ syntax was kept in each case:
 | LICENSE (MIT) | done |
 | Tutorial site (`docs/learn`), reference pages (`docs/reference`) | done |
 | CONTRIBUTING guide | planned |
-| Formal grammar (EBNF) and language specification | planned |
+| Formal grammar (EBNF) and language specification | done (`docs/reference/grammar.md`) |
 | Versioning and stability policy, changelog | planned |
 
 ## Suggested order
