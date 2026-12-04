@@ -1303,3 +1303,21 @@
 @88be9d62d7 Parte
 @e2ae20d9ae Rust
 @4dc503dafc Exercícios
+@4eab9e3251 CL++ Funções Nativas
+@73f396dde8 Funções Nativas
+@0cf41dfa9f `extern` chama uma função de uma biblioteca nativa escrita em C, C++, Rust ou qualquer linguagem que exporte funções C. Escreva uma linha com a biblioteca, o tipo do resultado, o nome e os parâmetros, sem corpo: a partir daí ela é uma função CL++ comum.
+@c94dc0d5f3 `"c"` e `"m"` são a biblioteca C e sua parte de matemática, em todo sistema (msvcrt.dll no Windows, libc e libm no Linux, libSystem no macOS). Qualquer outro nome é o arquivo a carregar: `"user32.dll"`, `"./libphysics.so"`. A biblioteca é carregada na primeira chamada e cada função é procurada uma vez só.
+@779727595a Tipo CL++
+@502ca6c945 Tipo C
+@cb78eeb375 inteiro de 64 bits (`int64_t`, `uint64_t`, `size_t`, ponteiros e handles)
+@ef65be0de4 o inteiro desse tamanho; o resultado é cortado para ele (um `int` do C é `i32`)
+@16aae2eda1 `bool` (0 ou 1)
+@4986aea204 o texto é copiado com um zero no fim; um `char*` devolvido é lido até o seu zero (`null` vira `""`)
+@195eccb7ec sem resultado (só como tipo do resultado)
+@e3d5281f36 Arrays, dicionários e objetos não passam para o C: a memória deles pertence à CL++. O verificador avisa:
+@9a754469ca **Nos dois runtimes:** o `clpp-boot` e o programa compilado (`clpp-vm`) chamam código nativo do mesmo jeito.
+@a5266aaadc **Processadores:** x86-64 no Windows, Linux e macOS, com a convenção de chamada C do sistema; até 16 argumentos, também em funções variádicas como `printf`.
+@1697b12264 **Sem rede de proteção:** o código nativo roda fora da CL++. Tipos errados, quantidade errada ou um ponteiro inválido derrubam o programa em vez de gerar um erro que o `catch` pega. Declare cada função exatamente como o cabeçalho C dela diz.
+@3e014dcd34 **Biblioteca ou função que não existe** é um erro na primeira chamada (`'name' not found in native library 'lib'`), e o `catch` consegue tratar.
+@d0d422d51d **Callbacks** (o C chamando uma função CL++) e structs do C ainda não são suportados.
+@edc7cd2c87 `export extern ...` compartilha a declaração com os arquivos que linkam este, como qualquer função.

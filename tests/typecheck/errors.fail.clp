@@ -362,3 +362,7 @@ world.Spawn(3, func () -> bool { return true })  << expect: argument 1 of Spawn:
 world.Spawn("idle", 5)  << expect: argument 2 of Spawn: expected func, got number
 world.Sleep("long")  << expect: argument 1 of Sleep: expected number, got string
 Tasks.Pipe<number> pipe = {}  << expect: module Tasks has no type 'Pipe'
+
+<< extern: only types C understands cross into native code.
+extern "c" i32 SumAll(array<i32> values)  << expect: extern SumAll cannot take a array<i32> as a parameter
+extern "c" Tile MakeTile(i32 x)  << expect: extern MakeTile cannot take a Tile as a result

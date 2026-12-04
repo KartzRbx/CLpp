@@ -155,8 +155,30 @@ bool AlwaysReturns(array<Ast.Node> statements) {
     return false
 }
 
+<< Types C understands: what an extern function may take and give back.
+const array<string> C_TYPES = array<string>(
+    "number", "i64", "u64", "i32", "u32", "i16", "u16", "i8", "u8",
+    "float", "f64", "f32", "bool", "string", "void"
+)
+
+<< `extern "c" i32 Sum(array<i32> values)`: an array cannot cross into C.
+void CheckExtern(StructureChecker checker, Ast.Node function) {
+    for (Ast.Node child in function.Children) {
+        if (child.Kind == Ast.NodeKind::Parameter and (find(C_TYPES, child.TypeName) < 0 or child.TypeName == "void")) {
+            checker.Error(function, "extern " .: function.Name .: " cannot take a " .: child.TypeName .: " as a parameter")
+        }
+    }
+    if (find(C_TYPES, function.TypeName) < 0) {
+        checker.Error(function, "extern " .: function.Name .: " cannot take a " .: function.TypeName .: " as a result")
+    }
+}
+
 << `number Half(number x) { if (x > 0) { return x / 2 } }`.
 void CheckEnd(StructureChecker checker, Ast.Node function) {
+    if (function.Extern != "") {
+        CheckExtern(checker, function)
+        return
+    }
     string type = function.TypeName
     << Types with `<>` are written differently by the Rust checker: not compared.
     if (type == "void" or type == "auto" or type == "" or Text.contains(type, "<")) {

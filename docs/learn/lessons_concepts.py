@@ -1213,12 +1213,49 @@ typeof(lives) more = "five"'''),
     ]),
 ]}
 
+NATIVE = {"title": "Native Functions", "menu": "CL++ Native Functions", "blocks": [
+    ("p", "`extern` calls a function from a native library written in C, C++, Rust or any language that exports C functions. Write one line with the library, the result type, the name and the parameters, with no body: from then on it is an ordinary CL++ function."),
+    ("syntax", '''extern "library" ResultType Name(Type parameter, ...)'''),
+    ("example", '''extern "c" i32 abs(i32 x)
+extern "c" u64 strlen(string text)
+extern "m" float sqrt(float x)
+extern "m" f64 pow(f64 x, f64 y)
+
+post(abs(-42))
+post(strlen("hello"))
+post(sqrt(2.25))
+post(pow(2, 10))'''),
+    ("p", "`\"c\"` and `\"m\"` are the C library and its math part, on every system (msvcrt.dll on Windows, libc and libm on Linux, libSystem on macOS). Any other name is the file to load: `\"user32.dll\"`, `\"./libphysics.so\"`. The library is loaded on the first call and each function is looked up once."),
+    ("h2", "Types"),
+    ("table", [
+        ["CL++ type", "C type"],
+        ["`number`, `i64`, `u64`", "64-bit integer (`int64_t`, `uint64_t`, `size_t`, pointers and handles)"],
+        ["`i32`, `u32`, `i16`, `u16`, `i8`, `u8`", "the integer of that size; the result is cut to it (a C `int` is `i32`)"],
+        ["`float`, `f64`", "`double`"],
+        ["`f32`", "`float`"],
+        ["`bool`", "`bool` (0 or 1)"],
+        ["`string`", "`const char*`: the text is copied with a zero at the end; a returned `char*` is read up to its zero (`null` gives `\"\"`)"],
+        ["`void`", "no result (only as the result type)"],
+    ]),
+    ("p", "Arrays, dictionaries and objects cannot cross into C: their memory belongs to CL++. The checker says so:"),
+    ("error", '''extern "c" i32 Sum(array<i32> values)'''),
+    ("h2", "Rules"),
+    ("list", [
+        "**Both runtimes:** `clpp-boot` and the compiled program (`clpp-vm`) call native code the same way.",
+        "**Processors:** x86-64 on Windows, Linux and macOS, with the C calling convention of the system; up to 16 arguments, also for variadic functions such as `printf`.",
+        "**No safety net:** native code runs outside CL++. Wrong types, a wrong count or a bad pointer crash the program instead of raising an error you can `catch`. Declare each function exactly as its C header says.",
+        "**A missing library or function** is an error at the first call (`'name' not found in native library 'lib'`), which `catch` can handle.",
+        "**Callbacks** (C calling a CL++ function) and C structs are not supported yet.",
+        "`export extern ...` shares the declaration with files that link this one, like any function.",
+    ]),
+]}
+
 CONCEPT_INSERTS = [
     ("Methods", [VISIBILITY, OPERATORS, VALUE_DEFS, VECTORS, COLLECTIONS, ITERATORS, TASKS]),
     ("Enums", [ENUM_DATA]),
     ("Inheritance", [ABSTRACT_FINAL]),
     ("Exceptions", [TYPED_ERRORS, DEFER]),
-    ("Modules", [EXPORTING, PACKAGES, FILE_HEADERS]),
+    ("Modules", [EXPORTING, PACKAGES, FILE_HEADERS, NATIVE]),
     ("Type Conversion", [NUMBER_RULES, TYPEOF]),
     ("Table Functions", [COLLECTION_RULES]),
     ("Benchmarks", [PRACTICES, PERFORMANCE]),

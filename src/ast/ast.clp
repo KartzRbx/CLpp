@@ -68,6 +68,8 @@ export def Node {
     bool IsFinal;
     << `value def Vec2 { }`: fields never change; `==` compares them.
     bool IsValue;
+    << `extern "c" i32 abs(i32 x)`: the native library of a function without a body.
+    string Extern;
     number StartToken;
     number EndToken;
     array<Node> Children;

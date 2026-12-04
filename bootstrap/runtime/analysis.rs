@@ -116,7 +116,7 @@ pub const BUILTINS: &[(&str, &str, &str)] = &[
 
 pub const KEYWORDS: &[&str] = &[
     "if", "else", "while", "do", "for", "in", "guard", "try", "catch", "break", "continue", "return", "defer",
-    "link", "as", "export", "def", "enum", "class", "const", "auto", "true", "false", "null", "and",
+    "link", "as", "export", "extern", "def", "enum", "class", "const", "auto", "true", "false", "null", "and",
     "or", "not", "shl", "shr", "typeof", "public", "private", "number", "float", "string", "bool",
     "void", "array", "dictionary",
 ];
@@ -1601,7 +1601,26 @@ impl<'a> Checker<'a> {
         self.scopes.pop();
         // `number Half(number x) { if (x > 0) { return x / 2 } }`: some path
         // reaches the end without a value.
-        let returns_value = !matches!(f.ret.base.as_str(), "void" | "auto");
+        // `extern "c" i32 abs(i32 x)`: only types C understands cross over.
+        if f.ext.is_some() {
+            let col = self.column_of(f.pos.line, &f.name);
+            for (ty, what) in f.param_types.iter().map(|t| (t, "parameter")).chain(std::iter::once((&f.ret, "result"))) {
+                let ok = crate::ffi::CType::from_name(&ty.base).is_some()
+                    && ty.args.is_empty()
+                    && (what == "result" || ty.base != "void");
+                if !ok {
+                    self.diags.push(Diag {
+                        line: f.pos.line,
+                        col,
+                        len: f.name.chars().count(),
+                        severity: Severity::Error,
+                        message: format!("extern {} cannot take a {} as a {}", f.name, ty.render(), what),
+                        help: Some("native code takes number, i8 to u64, float, f32, bool and string (results may also be void)".into()),
+                    });
+                }
+            }
+        }
+        let returns_value = !matches!(f.ret.base.as_str(), "void" | "auto") && f.ext.is_none();
         if returns_value {
             if let Some(program) = self.program {
                 if !always_returns(&f.body, program) {

@@ -815,13 +815,27 @@ export def Generator {
             parameters = 1
         }
         Ast.Node body = function.Children[len(function.Children) - 1]
+        << `extern "c" i32 abs(i32 x)`: the C types travel with the call.
+        string signature = function.TypeName .: ":"
         for (Ast.Node child in function.Children) {
             if (child.Kind == Ast.NodeKind::Parameter) {
                 @Declare(child.Name, @Alloc())
+                if (parameters > 0) {
+                    signature = signature .: ","
+                }
+                signature = signature .: child.TypeName
                 parameters += 1
             }
         }
         @TrackLine(function)
+        if (function.Extern != "") {
+            number result = @Alloc()
+            @Emit(
+                "FFI r" .: result .: " \"" .: function.Extern .: "\" \"" .: function.Name
+                    .: "\" \"" .: signature .: "\" r0 " .: parameters
+            )
+            @Emit("RET r" .: result)
+        }
         @Statements(body.Children)
         string name = @Q(function.Name)
         if (isMethod) {

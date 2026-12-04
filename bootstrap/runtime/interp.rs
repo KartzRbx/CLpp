@@ -529,6 +529,57 @@ pub enum Flow {
 
 type R<T> = Result<T, Flow>;
 
+thread_local! {
+    /// Native functions already looked up, by declaration.
+    static EXTERNS: RefCell<HashMap<*const FnDecl, Rc<crate::ffi::Extern>>> = RefCell::new(HashMap::default());
+}
+
+/// Calls an `extern "lib"` function in its native library.
+fn call_extern(decl: &Rc<FnDecl>, lib: &str, args: Vec<Value>, label: &str) -> R<Value> {
+    use crate::ffi::{Arg, CType, Extern, Ret};
+    let key = Rc::as_ptr(decl);
+    let found = EXTERNS.with(|map| map.borrow().get(&key).cloned());
+    let ext = match found {
+        Some(e) => e,
+        None => {
+            let ty = |t: &TypeName| CType::from_name(&t.base).ok_or_else(|| format!("{}: '{}' is not a C type", label, t.render()));
+            let ret = match ty(&decl.ret) {
+                Ok(t) => t,
+                Err(e) => return fail(e),
+            };
+            let mut params = Vec::new();
+            for t in &decl.param_types {
+                match ty(t) {
+                    Ok(t) => params.push(t),
+                    Err(e) => return fail(e),
+                }
+            }
+            let e = Rc::new(Extern::new(lib, &decl.name, ret, params));
+            EXTERNS.with(|map| map.borrow_mut().insert(key, e.clone()));
+            e
+        }
+    };
+    let mut native = Vec::with_capacity(args.len());
+    for v in args {
+        native.push(match v {
+            Value::Int(n) => Arg::Int(n),
+            Value::Float(f) => Arg::Float(f),
+            Value::Bool(b) => Arg::Int(b as i64),
+            Value::Null => Arg::Int(0),
+            Value::Str(s) => Arg::Str(s.text.clone()),
+            other => return fail(format!("{}: a {} cannot be passed to native code", label, other.type_name())),
+        });
+    }
+    match ext.call(native) {
+        Ok(Ret::Int(n)) => Ok(Value::Int(n)),
+        Ok(Ret::Float(f)) => Ok(Value::Float(f)),
+        Ok(Ret::Bool(b)) => Ok(Value::Bool(b)),
+        Ok(Ret::Str(t)) => Ok(Value::str(t)),
+        Ok(Ret::Void) => Ok(Value::Null),
+        Err(e) => fail(e),
+    }
+}
+
 fn fail<T>(message: impl Into<String>) -> R<T> {
     Err(Flow::Error(RtError { message: message.into(), location: None, trace: Vec::new(), value: None }))
 }
@@ -1886,6 +1937,9 @@ impl Interp {
                 decl.params.len(),
                 args.len()
             ));
+        }
+        if let Some(lib) = &decl.ext {
+            return call_extern(decl, lib, args, label);
         }
         if self.depth >= MAX_CALL_DEPTH {
             return fail(format!("call depth limit ({}) exceeded in {}", MAX_CALL_DEPTH, label));

@@ -25,6 +25,7 @@ mod cycles;
 mod dict;
 mod ast;
 mod diag;
+mod ffi;
 mod fmt;
 mod frozen;
 mod interp;

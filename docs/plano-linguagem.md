@@ -149,7 +149,8 @@ Mesma "definição de pronto" de antes. Em ordem:
 
 ### Depois da fase 2 (04/12): o que estava "planned" no ROADMAP
 - FEITO: profiler (`clpp-vm --profile`, `execute::<PROFILE>` compilado duas vezes para não custar nada desligado) e cache incremental do build (hash do programa, dos links, do compilador e da std; carimbo em `%TEMP%/clpp-build`, nada no projeto).
-- Falta (decisão do usuário): playground em WebAssembly, atributos, `comptime`, macros, FFI.
+- FEITO: FFI (`extern "c" i32 abs(i32 x)`). `runtime/ffi.rs` comum aos dois runtimes: tipos C, `LoadLibraryW`/`dlopen`, chamada em asm x86-64 (Win64 e System V, até 16 argumentos, variádicas). Interpretador: `FnDecl.ext`; VM: instrução `FFI rA "lib" "nome" "assinatura" rB n`; compilador em CL++: `Node.Extern`, parser e codegen; verificador (Rust e CL++) rejeita tipos que não são C. Golden `ffi`, aula Native Functions (EN e PT), Tree-sitter e TextMate.
+- Falta: playground em WebAssembly, atributos, `comptime`, macros (callbacks e structs na FFI depois).
 
 ## Documentação pendente (pedido do usuário, 02/12)
 - FEITO: aula File Headers (`!as` e `!style`); de quebra, link sem `as` passou a usar o `!as` em todo lugar.

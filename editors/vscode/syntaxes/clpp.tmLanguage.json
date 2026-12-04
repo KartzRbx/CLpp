@@ -292,6 +292,35 @@
           "name": "keyword.control.import.clpp"
         },
         {
+          "comment": "extern \"lib\" Type Name( : a function of a native library",
+          "match": "^\\s*(?:(export)\\s+)?(extern)\\s+(\"[^\"]*\")\\s+([A-Za-z_][\\w.]*)\\s+([A-Za-z_]\\w*)\\s*(?=\\()",
+          "captures": {
+            "1": {
+              "name": "storage.modifier.clpp"
+            },
+            "2": {
+              "name": "storage.modifier.extern.clpp"
+            },
+            "3": {
+              "name": "string.quoted.double.clpp"
+            },
+            "4": {
+              "patterns": [
+                {
+                  "include": "#types"
+                },
+                {
+                  "match": "[A-Za-z_][\\w.]*",
+                  "name": "entity.name.type.clpp"
+                }
+              ]
+            },
+            "5": {
+              "name": "entity.name.function.clpp"
+            }
+          }
+        },
+        {
           "comment": "Type Name( : function or method declaration",
           "match": "^\\s*(?:(export|public|private)\\s+)?([A-Za-z_][\\w.]*(?:<[\\w.,\\s<>]*>)?)\\s+([A-Za-z_]\\w*)\\s*(?=\\()",
           "captures": {
@@ -498,7 +527,7 @@
       }
     },
     "variable-declarations": {
-      "match": "^\\s*((?:(?:const|export|public|private)\\s+)*)(?!(?:return|if|else|while|for|do|guard|defer|try|catch|match|break|continue|link|def|enum|export|const|post|warn|report|and|or|not|in|as|func|template)\\b)([A-Za-z_][\\w.]*(?:<[\\w.,\\s<>]*>)?)\\s+([A-Za-z_]\\w*)\\s*(?==|;|$|<<)",
+      "match": "^\\s*((?:(?:const|export|public|private)\\s+)*)(?!(?:return|if|else|while|for|do|guard|defer|try|catch|match|break|continue|link|def|enum|export|extern|const|post|warn|report|and|or|not|in|as|func|template)\\b)([A-Za-z_][\\w.]*(?:<[\\w.,\\s<>]*>)?)\\s+([A-Za-z_]\\w*)\\s*(?==|;|$|<<)",
       "captures": {
         "1": {
           "name": "storage.modifier.clpp"
@@ -522,7 +551,7 @@
       }
     },
     "parameters": {
-      "match": "(?<=[(,])\\s*(?!(?:return|if|else|while|for|do|guard|defer|try|catch|match|break|continue|link|def|enum|export|const|post|warn|report|and|or|not|in|as|func|template)\\b)([A-Za-z_][\\w.]*(?:<[\\w.,\\s<>]*>)?)\\s+([A-Za-z_]\\w*)\\s*(?=[,)])",
+      "match": "(?<=[(,])\\s*(?!(?:return|if|else|while|for|do|guard|defer|try|catch|match|break|continue|link|def|enum|export|extern|const|post|warn|report|and|or|not|in|as|func|template)\\b)([A-Za-z_][\\w.]*(?:<[\\w.,\\s<>]*>)?)\\s+([A-Za-z_]\\w*)\\s*(?=[,)])",
       "captures": {
         "1": {
           "patterns": [

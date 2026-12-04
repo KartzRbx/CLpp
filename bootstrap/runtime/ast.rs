@@ -158,6 +158,8 @@ pub struct FnDecl {
     pub visibility: Visibility,
     /// `template<typename T>`: names usable as types inside the function.
     pub type_params: Vec<String>,
+    /// `extern "c" i32 abs(i32 x)`: the native library; the body is empty.
+    pub ext: Option<String>,
 }
 
 /// Visibility of a field or method.

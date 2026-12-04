@@ -19,7 +19,7 @@ NamingRule    = ( "functions" | "variables" | "parameters" ) "="
                 ( "camelCase" | "PascalCase" | "UPPERCASE" | "UPPER_SNAKE_CASE" ) ;
 
 Declaration   = Link
-              | [ "export" ] ( Function | Def | Enum | TypeAlias | Global ) ;
+              | [ "export" ] ( Function | Extern | Def | Enum | TypeAlias | Global ) ;
 
 Link          = "link" ( String | "@" Name { "." Name } ) [ "as" Name ] ;
                 (* "./file.clp", "pkg:package/file.clp", @clpp.math *)
@@ -45,6 +45,7 @@ TypePart      = Type | "{" { Type Name [ Params ] } "}" | "typeof" "(" Expressio
 Function      = [ "template" "<" TypeParams ">" ] ( Type | "auto" ) Name Params Block ;
 Params        = "(" [ Type Name { "," Type Name } ] ")" ;
 TypeParams    = [ "typename" ] Name { "," [ "typename" ] Name } ;
+Extern        = "extern" String Type Name Params ;   (* C types only, no body *)
 
 Def           = [ "abstract" | "final" | "value" ] "def" Name [ "<" TypeParams ">" ]
                 [ ":" Type ] "{" { Member } "}" ;

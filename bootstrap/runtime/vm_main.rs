@@ -3,6 +3,7 @@
 mod cycles;
 mod dict;
 mod diag;
+mod ffi;
 mod frozen;
 mod json;
 mod stdlib;

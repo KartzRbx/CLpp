@@ -12,6 +12,8 @@ export def Parser {
     number Current;
     << `template<typename T>` just read: "T", given to the next function.
     string Template;
+    << `extern "lib"` just read: the library, given to the next function.
+    string Extern;
 
     bool IsAtEnd() {
         return @Tokens[@Current].Kind == TokenModule.TokenKind::EndOfFile;
@@ -968,6 +970,8 @@ export def Parser {
             @Current
         )
         function.IsExported = isExported
+        function.Extern = @Extern
+        @Extern = ""
         << The function's template parameters, "T,U" (the checker reads them).
         function.Value = @Template
         @Template = ""
@@ -993,7 +997,19 @@ export def Parser {
             }
         }
         @ExpectKind(TokenModule.TokenKind::RightParen, "')' after parameters")
-        push(function.Children, @ParseBlock())
+        if (function.Extern != "") {
+            if (@CheckKind(TokenModule.TokenKind::LeftBrace)) {
+                report(
+                    "an extern function has no body: its code is in the native library, at "
+                        .: @Tokens[@Current].Line .: ":" .: @Tokens[@Current].Column
+                )
+            }
+            << An empty body keeps the shape of every other function.
+            push(function.Children, @NewNode(Ast.NodeKind::Block, "", "", "", @Current, @Current))
+            @ExpectStatementTerminator("extern declaration")
+        } else {
+            push(function.Children, @ParseBlock())
+        }
         function.EndToken = @Current
         return function
     }
@@ -1034,6 +1050,21 @@ export def Parser {
         }
         if (@CheckText("enum")) {
             return @ParseEnumDeclaration(isExported, startToken)
+        }
+        << `extern "c" i32 abs(i32 x)`: a function of a native library.
+        if (@MatchText("extern")) {
+            string quoted = TokenModule.GetLexeme(@Source, @ExpectKind(
+                TokenModule.TokenKind::StringLiteral,
+                "library name in quotes after 'extern'"
+            ))
+            string externType = @ParseTypeName()
+            TokenModule.Token externName = @ExpectKind(
+                TokenModule.TokenKind::Identifier,
+                "extern function name"
+            )
+            @ExpectKind(TokenModule.TokenKind::LeftParen, "'(' after the extern function name")
+            @Extern = quoted[1 .. len(quoted) - 1]
+            return @ParseFunctionRest(TokenModule.GetLexeme(@Source, externName), externType, isExported, startToken)
         }
 
         bool isConst = @MatchText("const");
@@ -2282,6 +2313,7 @@ export def Parser {
 export Ast.Module Parse(string source, array<TokenModule.Token> tokens) {
     Parser parser = Parser {
         Template = "",
+        Extern = "",
         Source = source,
         Tokens = tokens,
         Current = 0

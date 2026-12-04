@@ -146,3 +146,25 @@ typeof(area) other = area
     (type (typeof_type (identifier)))
     (identifier)
     (identifier)))
+
+==================
+Extern functions
+==================
+
+extern "c" i32 abs(i32 x)
+export extern "m" float sqrt(float x)
+
+---
+
+(source_file
+  (extern_declaration
+    (string)
+    (type (type_path (identifier)))
+    (identifier)
+    (parameters (parameter (type (type_path (identifier))) (identifier))))
+  (export_declaration
+    (extern_declaration
+      (string)
+      (type (type_path (identifier)))
+      (identifier)
+      (parameters (parameter (type (type_path (identifier))) (identifier))))))

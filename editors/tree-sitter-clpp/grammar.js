@@ -54,7 +54,7 @@ module.exports = grammar({
 
     export_declaration: ($) => seq('export', choice($._declaration, $.variable_declaration)),
 
-    _declaration: ($) => choice($.function_declaration, $.def_declaration, $.enum_declaration, $.type_alias),
+    _declaration: ($) => choice($.function_declaration, $.extern_declaration, $.def_declaration, $.enum_declaration, $.type_alias),
 
     // ------------------------------------------------------------------ types
 
@@ -81,6 +81,14 @@ module.exports = grammar({
       field('name', $.identifier),
       $.parameters,
       field('body', $.block),
+    ),
+    // `extern "c" i32 abs(i32 x)`: a function of a native library, no body.
+    extern_declaration: ($) => seq(
+      'extern',
+      field('library', $.string),
+      $.type,
+      field('name', $.identifier),
+      $.parameters,
     ),
     _return_type: ($) => choice($.type, 'auto'),
     template_header: ($) => seq('template', '<', commaSep1(seq(optional('typename'), $.identifier)), '>'),

@@ -27,11 +27,11 @@ type PResult<T> = Result<T, String>;
 
 const STATEMENT_WORDS: &[&str] = &[
     "if", "else", "while", "do", "for", "guard", "try", "catch", "break", "continue", "return",
-    "link", "export", "def", "enum", "const", "auto", "match", "func", "defer",
+    "link", "export", "def", "enum", "const", "auto", "match", "func", "defer", "extern",
 ];
 /// Keywords of src/lexer/lexer.clp (types are reported separately).
 const NAME_KEYWORDS: &[&str] = &[
-    "and", "as", "auto", "break", "catch", "class", "const", "continue", "def", "defer", "do", "else", "enum", "export",
+    "and", "as", "auto", "break", "catch", "class", "const", "continue", "def", "defer", "do", "else", "enum", "export", "extern",
     "false", "for", "func", "guard", "if", "in", "link", "match", "not", "null", "or", "post", "private", "public",
     "report", "return", "shl", "shr", "template", "true", "try", "typename", "typeof", "warn", "while",
 ];
@@ -353,6 +353,37 @@ impl<'a> Parser<'a> {
             return Ok(Item::Enum { decl: Rc::new(EnumDecl { name, variants, pos }), exported });
         }
 
+        // `extern "c" i32 abs(i32 x)`: a function of a native library.
+        if self.eat_word("extern") {
+            if self.tok().kind != Tk::Str {
+                return self.error("expected the library name in quotes after 'extern', as in extern \"c\"");
+            }
+            let lib = self.tok().text.clone();
+            self.pos += 1;
+            let ret = self.type_name()?;
+            let (name, pos) = self.ident_at("extern function name")?;
+            self.expect_sym("(")?;
+            let mut params = Vec::new();
+            let mut param_types = Vec::new();
+            if !self.is_sym(")") {
+                loop {
+                    param_types.push(self.type_name()?);
+                    params.push(self.ident_at("parameter name")?.0);
+                    if !self.eat_sym(",") {
+                        break;
+                    }
+                }
+            }
+            self.expect_sym(")")?;
+            if self.is_sym("{") {
+                return self.error("an extern function has no body: its code is in the native library");
+            }
+            self.terminator("extern declaration")?;
+            let end_line = self.toks[self.pos - 1].line;
+            let decl = FnDecl { name, params, param_types, ret, body: Vec::new(), line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new(), ext: Some(lib) };
+            return Ok(Item::Function { decl: Rc::new(decl), exported });
+        }
+
         let is_const = self.is_word("const");
         if is_const || self.is_word("auto") || self.looks_like_decl(self.pos) {
             if !is_const {
@@ -490,7 +521,7 @@ impl<'a> Parser<'a> {
         let body = self.block()?;
         let end_line = self.toks[self.pos - 1].line;
         let type_params = std::mem::take(&mut self.template);
-        Ok(Rc::new(FnDecl { name, params, param_types, ret, body, line, pos, end_line, visibility: Visibility::Public, type_params }))
+        Ok(Rc::new(FnDecl { name, params, param_types, ret, body, line, pos, end_line, visibility: Visibility::Public, type_params, ext: None }))
     }
 
     // ---------------------------------------------------------------- types
@@ -1355,7 +1386,7 @@ impl<'a> Parser<'a> {
                     let ret = if self.eat_sym("->") { self.type_name()? } else { TypeName { base: "void".into(), args: Vec::new() } };
                     let body = self.block()?;
                     let end_line = self.toks[self.pos - 1].line;
-                    let decl = FnDecl { name: "<lambda>".into(), params, param_types, ret, body, line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new() };
+                    let decl = FnDecl { name: "<lambda>".into(), params, param_types, ret, body, line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new(), ext: None };
                     return mk(ExprKind::Lambda(Rc::new(decl)));
                 }
                 _ => {}

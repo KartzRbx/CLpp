@@ -147,6 +147,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="exporting_types.html">CL++ Exportando Tipos</a>
 <a href="packages.html">CL++ Pacotes</a>
 <a class="on" href="file_headers.html">CL++ Cabeçalhos de Arquivo</a>
+<a href="native_functions.html">CL++ Funções Nativas</a>
 <a href="text.html">CL++ Texto</a>
 <a href="time.html">CL++ Tempo</a>
 <a href="json.html">CL++ JSON</a>
@@ -198,7 +199,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Referência</a>
 <a href="how_cl_is_built.html">Como a CL++ É Feita</a>
 <a href="exercises.html">CL++ Exercícios</a></aside>
-<main><h1>Cabeçalhos de Arquivo</h1><div class="pager"><a href="packages.html">&#10094; Anterior</a><span></span><a href="text.html">Próxima &#10095;</a></div><hr>
+<main><h1>Cabeçalhos de Arquivo</h1><div class="pager"><a href="packages.html">&#10094; Anterior</a><span></span><a href="native_functions.html">Próxima &#10095;</a></div><hr>
 <p>Um arquivo pode começar com duas diretivas que descrevem o próprio arquivo, antes de qualquer código: <code>!as</code> dá um nome ao módulo, e <code>!style</code> escolhe convenções de nomes. As duas são opcionais, e as duas precisam vir primeiro (linhas em branco e comentários podem vir antes).</p>
 <h2>!as Nome</h2>
 <p><code>!as Nome</code> é o nome pelo qual o arquivo é conhecido quando outro arquivo o linka sem <code>as</code>. Sem <code>!as</code>, esse nome é o nome do arquivo (<code>greet.clp</code> é <code>greet</code>).</p>
@@ -225,7 +226,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
     <span class="kw">return</span> <span class="var">bad_name</span>                  <span class="comment">&lt;&lt; aviso: o nome de parâmetro &#x27;bad_name&#x27; deveria usar PascalCase</span>
 }</code></pre></div>
 <ul><li><strong>Onde os avisos aparecem:</strong> <code>clpp-boot check</code> e rodar um arquivo os imprimem, e o editor sublinha o nome. O verificador de nomes escrito em CL++ (<code>src/checker/naming.clp</code>) segue as mesmas regras.</li><li>Cada alvo pode aparecer uma vez; um alvo ou convenção desconhecido é um erro (<code>unknown naming target &#x27;classes&#x27;; expected functions, variables, or parameters</code>).</li><li>Sem <code>!style</code>, qualquer uma dessas convenções serve; o estilo padrão da documentação é PascalCase para funções, defs e campos, e camelCase para variáveis e parâmetros.</li></ul>
-<hr><div class="pager"><a href="packages.html">&#10094; Anterior</a><span></span><a href="text.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
+<hr><div class="pager"><a href="packages.html">&#10094; Anterior</a><span></span><a href="native_functions.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

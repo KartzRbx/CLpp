@@ -147,6 +147,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="exporting_types.html">CL++ Exporting Types</a>
 <a href="packages.html">CL++ Packages</a>
 <a class="on" href="file_headers.html">CL++ File Headers</a>
+<a href="native_functions.html">CL++ Native Functions</a>
 <a href="text.html">CL++ Text</a>
 <a href="time.html">CL++ Time</a>
 <a href="json.html">CL++ JSON</a>
@@ -198,7 +199,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>File Headers</h1><div class="pager"><a href="packages.html">&#10094; Previous</a><span></span><a href="text.html">Next &#10095;</a></div><hr>
+<main><h1>File Headers</h1><div class="pager"><a href="packages.html">&#10094; Previous</a><span></span><a href="native_functions.html">Next &#10095;</a></div><hr>
 <p>A file can start with two directives that describe the file itself, before any code: <code>!as</code> gives the module a name, and <code>!style</code> chooses naming conventions. Both are optional, and both must come first (blank lines and comments may come before them).</p>
 <h2>!as Name</h2>
 <p><code>!as Name</code> is the name the file goes by when another file links it without <code>as</code>. Without <code>!as</code>, that name is the file name (<code>greet.clp</code> is <code>greet</code>).</p>
@@ -225,7 +226,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
     <span class="kw">return</span> <span class="var">bad_name</span>                  <span class="comment">&lt;&lt; warning: parameters name &#x27;bad_name&#x27; should use PascalCase</span>
 }</code></pre></div>
 <ul><li><strong>Where the warnings show:</strong> <code>clpp-boot check</code> and running a file print them, and the editor underlines the name. The naming checker written in CL++ (<code>src/checker/naming.clp</code>) follows the same rules.</li><li>Each target may appear once; an unknown target or convention is an error (<code>unknown naming target &#x27;classes&#x27;; expected functions, variables, or parameters</code>).</li><li>Without <code>!style</code>, any of these conventions is fine; the standard style of the documentation is PascalCase for functions, defs and fields, and camelCase for variables and parameters.</li></ul>
-<hr><div class="pager"><a href="packages.html">&#10094; Previous</a><span></span><a href="text.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="packages.html">&#10094; Previous</a><span></span><a href="native_functions.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

@@ -64,7 +64,8 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Iterator protocol | done | `for (T x in obj)` over a def with `array<T> Items()` (called once when the loop starts); generics and inheritance; the checker types the loop variable. Interpreter and VM. |
 | Concurrency | done | `@clpp.tasks`: cooperative `Scheduler` (tasks run one tick at a time, `Sleep`, `Stop`) and `Channel<T>`, written in CL++ (golden test `tasks`, lesson Tasks). No threads. |
 | Operator overloading | done | `__add`, `__sub`, `__mul`, `__div`, `__mod`, `__eq`, `__lt`, `__neg` methods in a def (lesson Operators on Defs). |
-| Attributes, macros/comptime, FFI | planned | Proposals in section 6. |
+| FFI | done | `extern "c" i32 abs(i32 x)`: C types (`i8`..`u64`, `number`, `float`, `f32`, `bool`, `string`, `void`), libraries by name (`"c"`, `"m"` or a file), x86-64 Win64 and System V, both runtimes, no crate (lesson Native Functions). Callbacks and structs not yet. |
+| Attributes, macros/comptime | planned | Proposals in section 6. |
 
 ## 2. Compiler and runtimes
 
@@ -141,7 +142,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Tagged unions | `def Shape = Circle \| Square`, taken apart with `match` |
 | `defer` (done) | `defer file.Close()` runs when the block ends |
 | `comptime` | `number size = comptime { return 1024 * 512 }` is evaluated by the compiler |
-| FFI | `extern "C" { u32 get_system_ticks() }` |
+| FFI (done) | `extern "c" u32 get_system_ticks()` |
 | Arena allocation | Free a whole block of memory at once, at the end of a frame or task |
 | Hygienic macros | `macro Serialize(Target) { ... }` |
 
@@ -189,4 +190,4 @@ syntax was kept in each case:
 6. **Project build:** (`assert` and per-function tests done) `clpp build`
    over a folder (the package manager is done).
 7. `defer`, iterators, tagged unions, the REPL and the debugger (DAP) done.
-8. Concurrency, FFI, macros/comptime, LLVM.
+8. Concurrency and FFI done; macros/comptime, LLVM.

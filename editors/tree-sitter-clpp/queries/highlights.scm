@@ -15,7 +15,7 @@
 ["and" "or" "not" "shl" "shr"] @keyword.operator
 
 [
-  "def" "enum" "class" "link" "as" "export" "const" "template"
+  "def" "enum" "class" "link" "as" "export" "extern" "const" "template"
   "typename" "typeof" "operator" "abstract" "final" "value" "private" "public"
 ] @keyword
 
@@ -42,6 +42,7 @@
 (field_declaration name: (identifier) @property)
 (method_declaration name: (identifier) @function.method)
 (function_declaration name: (identifier) @function)
+(extern_declaration name: (identifier) @function)
 
 (type_parameters (identifier) @type.parameter)
 (template_header (identifier) @type.parameter)
