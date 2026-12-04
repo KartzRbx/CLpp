@@ -335,17 +335,39 @@ export def Generator {
         return ""
     }
 
+    << The file a link names: std, package or relative path.
+    string LinkPath(Ast.Node declaration) {
+        string quoted = declaration.Value
+        if (Text.startsWith(quoted, "@")) {
+            return @StdFile(quoted)
+        }
+        if (Text.startsWith(quoted, "\"pkg:")) {
+            return @PackageFile(declaration, quoted[1 .. len(quoted) - 1])
+        }
+        return @Resolve(quoted[1 .. len(quoted) - 1])
+    }
+
+    << A link without `as`: the linked file's `!as` name, else its file name.
+    string DefaultAlias(string path) {
+        if (Fs.exists(path)) {
+            string named = ModuleNameIn(Fs.read(path))
+            if (named != "") {
+                return named
+            }
+        }
+        string stem = path
+        if (Text.lastIndexOf(stem, "/") >= 0) {
+            stem = stem[Text.lastIndexOf(stem, "/") + 1 .. len(stem)]
+        }
+        if (Text.endsWith(stem, ".clp")) {
+            stem = stem[0 .. len(stem) - 4]
+        }
+        return stem
+    }
+
     << Compiles a linked file once and returns its prefix.
     string Link(Ast.Node declaration) {
-        string quoted = declaration.Value
-        string path = ""
-        if (Text.startsWith(quoted, "@")) {
-            path = @StdFile(quoted)
-        } else if (Text.startsWith(quoted, "\"pkg:")) {
-            path = @PackageFile(declaration, quoted[1 .. len(quoted) - 1])
-        } else {
-            path = @Resolve(quoted[1 .. len(quoted) - 1])
-        }
+        string path = @LinkPath(declaration)
         number known = find(@Modules.Paths, path)
         if (known >= 0) {
             return @Modules.Prefixes[known]
@@ -616,7 +638,11 @@ export def Generator {
                     push(@NativeAliases, declaration.Name)
                     push(@NativeModules, declaration.Value[6 .. len(declaration.Value)])
                 } else {
-                    push(@LinkAliases, declaration.Name)
+                    string fileAlias = declaration.Name
+                    if (fileAlias == "") {
+                        fileAlias = @DefaultAlias(@LinkPath(declaration))
+                    }
+                    push(@LinkAliases, fileAlias)
                     push(@LinkPrefixes, @Link(declaration))
                 }
             } else if (declaration.Kind == Ast.NodeKind::TypeDeclaration) {
@@ -1928,6 +1954,42 @@ export def Generator {
         }
         @Emit("MOVE r" .: target .: " r" .: old)
     }
+}
+
+<< The `!as Name` a file starts with (after blank lines and comments), or "".
+string ModuleNameIn(string text) {
+    bool block = false
+    for (string raw in Text.split(text, "\n")) {
+        string line = Text.trim(raw)
+        if (block) {
+            if (Text.contains(line, "]>>") or Text.contains(line, "}>>")) {
+                block = false
+            }
+            continue
+        }
+        if (line == "") {
+            continue
+        }
+        if (Text.startsWith(line, "<<[") or Text.startsWith(line, "<<{")) {
+            block = not (Text.contains(line, "]>>") or Text.contains(line, "}>>"))
+            continue
+        }
+        if (Text.startsWith(line, "<<")) {
+            continue
+        }
+        if (not Text.startsWith(line, "!as ")) {
+            return ""
+        }
+        string name = ""
+        string rest = Text.trim(line[4 .. len(line)])
+        number i = 0
+        while (i < len(rest) and Text.contains("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_", rest[i .. i + 1])) {
+            name = name .: rest[i .. i + 1]
+            i += 1
+        }
+        return name
+    }
+    return ""
 }
 
 <<{

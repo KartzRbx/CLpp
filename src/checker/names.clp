@@ -10,6 +10,7 @@
 
 link "../ast/ast.clp" as Ast
 link "../lexer/token.clp" as TokenModule
+link "./linked.clp" as Linked
 link @clpp.text as Text
 
 const array<string> BUILTINS = array<string>(
@@ -183,25 +184,9 @@ def NameChecker {
     }
 }
 
-<< The name a link gets: its alias, or `Math` for @clpp.math, `units`
-<< for "./units.clp".
+<< The name a link gets (the rule of linked.clp).
 string LinkName(Ast.Node declaration) {
-    if (declaration.Name != "") {
-        return declaration.Name
-    }
-    string target = Text.replace(declaration.Value, "\"", "")
-    if (Text.startsWith(target, "@clpp.")) {
-        string short = target[6 .. len(target)]
-        return Text.upper(short[0 .. 1]) .: short[1 .. len(short)]
-    }
-    string stem = target
-    if (Text.lastIndexOf(stem, "/") >= 0) {
-        stem = stem[Text.lastIndexOf(stem, "/") + 1 .. len(stem)]
-    }
-    if (Text.endsWith(stem, ".clp")) {
-        stem = stem[0 .. len(stem) - 4]
-    }
-    return stem
+    return Linked.AliasOf(declaration)
 }
 
 << Errors as "<line>: <message>".

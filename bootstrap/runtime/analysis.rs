@@ -814,6 +814,34 @@ fn native_index(name: &Path) -> FileIndex {
 // ==================================================================== index
 
 /// Removes `.` and resolves `..` without touching the file system.
+/// The `!as Name` a file starts with (after blank lines and comments).
+pub fn module_name_in(text: &str) -> Option<String> {
+    let mut in_block = false;
+    for raw in text.lines() {
+        let line = raw.trim();
+        if in_block {
+            if line.contains("]>>") || line.contains("}>>") {
+                in_block = false;
+            }
+            continue;
+        }
+        if line.is_empty() {
+            continue;
+        }
+        if line.starts_with("<<[") || line.starts_with("<<{") {
+            in_block = !(line.contains("]>>") || line.contains("}>>"));
+            continue;
+        }
+        if line.starts_with("<<") {
+            continue;
+        }
+        let rest = line.strip_prefix("!as")?;
+        let name: String = rest.trim_start().chars().take_while(|c| c.is_alphanumeric() || *c == '_').collect();
+        return (!name.is_empty() && rest.starts_with(char::is_whitespace)).then_some(name);
+    }
+    None
+}
+
 pub fn clean_path(path: &Path) -> PathBuf {
     use std::path::Component;
     let mut out = PathBuf::new();
@@ -981,7 +1009,12 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                     } else if native {
                         crate::stdlib::module_alias(target).map(|(_, a)| a.to_string()).unwrap_or_else(|| "Std".to_string())
                     } else {
-                        target_path.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string()
+                        // `!as Name` at the top of the linked file names it, as in
+                        // the interpreter; else the file name.
+                        std::fs::read_to_string(&target_path)
+                            .ok()
+                            .and_then(|text| module_name_in(&text))
+                            .unwrap_or_else(|| target_path.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string())
                     }
                 });
                 let mut sym = leaf(*pos, &alias_name, SymKind::Module, format!("link \"{}\" as {}", target, alias_name), false, None);
