@@ -16,6 +16,7 @@ pub struct Parser<'a> {
     template: Vec<String>,
     /// The def being read was written `value def`.
     next_is_value: bool,
+    next_is_extern: bool,
     /// Syntax errors already reported; parsing went on after each one.
     errors: Vec<String>,
     /// Attributes read before the next function or method.
@@ -68,7 +69,7 @@ pub fn parse(tokens: Vec<Token>, file: &str, default_name: &str) -> PResult<Prog
 pub fn parse_all(tokens: Vec<Token>, file: &str, default_name: &str) -> (Program, Vec<String>) {
     // Macros are expanded first: the parser only sees ordinary code.
     let (tokens, macro_errors) = crate::macros::expand(tokens, file);
-    let mut parser = Parser { toks: tokens, pos: 0, file, template: Vec::new(), next_is_value: false, errors: Vec::new(), attrs: Vec::new(), attr_at: (0, 0) };
+    let mut parser = Parser { toks: tokens, pos: 0, file, template: Vec::new(), next_is_value: false, next_is_extern: false, errors: Vec::new(), attrs: Vec::new(), attr_at: (0, 0) };
     let program = match parser.program(default_name) {
         Ok(p) => p,
         Err(e) => {
@@ -412,6 +413,12 @@ impl<'a> Parser<'a> {
         }
 
         // `extern "c" i32 abs(i32 x)`: a function of a native library.
+        // `extern def Point { i32 X; i32 Y }`: a def laid out as a C struct.
+        if self.is_word("extern") && self.at(self.pos + 1).text == "def" {
+            self.pos += 2;
+            self.next_is_extern = true;
+            return self.def_item(exported, false, true);
+        }
         if self.eat_word("extern") {
             if self.tok().kind != Tk::Str {
                 return self.error("expected the library name in quotes after 'extern', as in extern \"c\"");
@@ -561,7 +568,7 @@ impl<'a> Parser<'a> {
         let end_line = self.tok().line;
         self.expect_sym("}")?;
         self.eat_sym(";");
-        Ok(Item::Def { decl: Rc::new(DefDecl { name, base, type_params, pos, end_line, fields, methods, is_abstract, is_final, is_value: std::mem::take(&mut self.next_is_value) }), exported })
+        Ok(Item::Def { decl: Rc::new(DefDecl { name, base, type_params, pos, end_line, fields, methods, is_abstract, is_final, is_value: std::mem::take(&mut self.next_is_value), is_extern: std::mem::take(&mut self.next_is_extern) }), exported })
     }
 
     fn function_rest(&mut self, name: String, ret: TypeName, line: usize, pos: Pos) -> PResult<Rc<FnDecl>> {
@@ -651,7 +658,19 @@ impl<'a> Parser<'a> {
 
     fn type_name(&mut self) -> PResult<TypeName> {
         if self.eat_word("func") {
-            return Ok(TypeName { base: "func".into(), args: Vec::new() });
+            // `func<i32, i32, i32>`: the type of a C callback, its parameters
+            // then its result.
+            let mut args = Vec::new();
+            if self.eat_sym("<") {
+                loop {
+                    args.push(self.type_name()?);
+                    if !self.eat_sym(",") {
+                        break;
+                    }
+                }
+                self.expect_sym(">")?;
+            }
+            return Ok(TypeName { base: "func".into(), args });
         }
         // `typeof(lives) more = 4`: the declared type of a global or of a
         // field path, written as the type `typeof:lives`.
@@ -1165,7 +1184,7 @@ impl<'a> Parser<'a> {
                     return Err(format!("{}:{}:{}: empty ${{}} in template string", self.file, t.line, t.column));
                 }
                 let tokens = crate::lex::lex(&inner, self.file).map_err(|m| format!("{} (inside a template string on line {})", m, line))?;
-                let mut sub = Parser { toks: tokens, pos: 0, file: self.file, template: Vec::new(), next_is_value: false, errors: Vec::new(), attrs: Vec::new(), attr_at: (0, 0) };
+                let mut sub = Parser { toks: tokens, pos: 0, file: self.file, template: Vec::new(), next_is_value: false, next_is_extern: false, errors: Vec::new(), attrs: Vec::new(), attr_at: (0, 0) };
                 let value = sub.expr(0)?;
                 if let Some(e) = sub.errors.first() {
                     return Err(e.clone());

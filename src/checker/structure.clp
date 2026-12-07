@@ -161,15 +161,123 @@ const array<string> C_TYPES = array<string>(
     "float", "f64", "f32", "bool", "string", "void"
 )
 
-<< `extern "c" i32 Sum(array<i32> values)`: an array cannot cross into C.
-void CheckExtern(StructureChecker checker, Ast.Node function) {
-    for (Ast.Node child in function.Children) {
-        if (child.Kind == Ast.NodeKind::Parameter and (find(C_TYPES, child.TypeName) < 0 or child.TypeName == "void")) {
-            checker.Error(function, "extern " .: function.Name .: " cannot take a " .: child.TypeName .: " as a parameter")
+<< C types with a size in memory: what arrays and struct fields hold.
+bool IsCNumber(string type) {
+    return find(C_TYPES, type) >= 0 and type != "string" and type != "void"
+}
+
+bool IsCFloat(string type) {
+    return type == "float" or type == "f64" or type == "f32"
+}
+
+number CSize(string type) {
+    if (type == "i32" or type == "u32" or type == "f32") {
+        return 4
+    }
+    if (type == "i16" or type == "u16") {
+        return 2
+    }
+    if (type == "i8" or type == "u8" or type == "bool") {
+        return 1
+    }
+    return 8
+}
+
+<< The `extern def` called `name` in this file, or a node without a name.
+Ast.Node ExternDef(array<Ast.Node> declarations, string name) {
+    for (Ast.Node declaration in declarations) {
+        if (declaration.Kind == Ast.NodeKind::DefDeclaration and declaration.Extern != "" and declaration.Name == name) {
+            return declaration
         }
     }
-    if (find(C_TYPES, function.TypeName) < 0) {
-        checker.Error(function, "extern " .: function.Name .: " cannot take a " .: function.TypeName .: " as a result")
+    return Ast.Node { Name = "" }
+}
+
+<< A struct C gives back in a register: 1, 2, 4 or 8 bytes of whole numbers
+<< (laid out as C does, each field at a multiple of its size).
+bool FitsRegister(Ast.Node definition) {
+    number at = 0
+    number align = 1
+    number fields = 0
+    for (Ast.Node member in definition.Children) {
+        if (member.Kind == Ast.NodeKind::FieldDeclaration) {
+            if (IsCFloat(member.TypeName) or not IsCNumber(member.TypeName)) {
+                return false
+            }
+            number size = CSize(member.TypeName)
+            while (at % size != 0) {
+                at += 1
+            }
+            at += size
+            if (size > align) {
+                align = size
+            }
+            fields += 1
+        }
+    }
+    while (at % align != 0) {
+        at += 1
+    }
+    return fields > 0 and (at == 1 or at == 2 or at == 4 or at == 8)
+}
+
+<< The parts of `type` (with the C types of a callback) that cannot cross
+<< into C as a `what`, added to `wrong` as "type as a what".
+void CheckCType(array<Ast.Node> declarations, string type, string callback, string what, array<string> wrong) {
+    bool fine = false
+    if (what == "parameter") {
+        if (type == "func" and callback != "") {
+            array<string> parts = Text.split(callback, ";")
+            if (len(parts) - 1 > 6) {
+                push(wrong, "callback with " .: (len(parts) - 1) .: " parameters (at most 6) as a parameter")
+            }
+            number i = 0
+            while (i < len(parts) - 1) {
+                CheckCType(declarations, parts[i], "", "callback parameter", wrong)
+                i += 1
+            }
+            CheckCType(declarations, parts[len(parts) - 1], "", "callback result", wrong)
+            return
+        }
+        bool numbers = len(type) > len("array<") and type[0 .. len("array<")] == "array<"
+            and IsCNumber(type[len("array<") .. len(type) - 1])
+        fine = (find(C_TYPES, type) >= 0 and type != "void") or numbers or ExternDef(declarations, type).Name != ""
+    } else if (what == "result") {
+        Ast.Node definition = ExternDef(declarations, type)
+        fine = find(C_TYPES, type) >= 0 or (definition.Name != "" and FitsRegister(definition))
+    } else if (what == "callback parameter") {
+        fine = (find(C_TYPES, type) >= 0 and type != "void" and not IsCFloat(type)) or ExternDef(declarations, type).Name != ""
+    } else {
+        fine = find(C_TYPES, type) >= 0 and not IsCFloat(type)
+    }
+    if (not fine) {
+        push(wrong, type .: " as a " .: what)
+    }
+}
+
+<< `extern "c" i32 Sum(array<string> values)`: only C types cross into C.
+void CheckExtern(StructureChecker checker, Ast.Node function, array<Ast.Node> declarations) {
+    array<string> wrong = {}
+    for (Ast.Node child in function.Children) {
+        if (child.Kind == Ast.NodeKind::Parameter) {
+            CheckCType(declarations, child.TypeName, child.Extern, "parameter", wrong)
+        }
+    }
+    CheckCType(declarations, function.TypeName, "", "result", wrong)
+    for (string part in wrong) {
+        checker.Error(function, "extern " .: function.Name .: " cannot take a " .: part)
+    }
+}
+
+<< `extern def Point { i32 X; i32 Y }`: fields C can hold, and no base.
+void CheckExternDef(StructureChecker checker, Ast.Node definition) {
+    for (Ast.Node member in definition.Children) {
+        if (member.Kind == Ast.NodeKind::FieldDeclaration and not IsCNumber(member.TypeName)) {
+            checker.Error(member, "field " .: member.Name .: " of extern def " .: definition.Name .: " must be a C number, not " .: member.TypeName)
+        }
+    }
+    if (definition.Value != "") {
+        checker.Error(definition, "extern def " .: definition.Name .: " cannot inherit from " .: definition.Value)
     }
 }
 
@@ -196,9 +304,9 @@ void CheckAttributes(StructureChecker checker, Ast.Node function, bool isMethod)
 }
 
 << `number Half(number x) { if (x > 0) { return x / 2 } }`.
-void CheckEnd(StructureChecker checker, Ast.Node function) {
+void CheckEnd(StructureChecker checker, Ast.Node function, array<Ast.Node> declarations) {
     if (function.Extern != "") {
-        CheckExtern(checker, function)
+        CheckExtern(checker, function, declarations)
         return
     }
     string type = function.TypeName
@@ -229,13 +337,16 @@ export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens) {
         checker.Walk(declaration)
         if (declaration.Kind == Ast.NodeKind::FunctionDeclaration) {
             CheckAttributes(checker, declaration, false)
-            CheckEnd(checker, declaration)
+            CheckEnd(checker, declaration, module.Declarations)
+        }
+        if (declaration.Kind == Ast.NodeKind::DefDeclaration and declaration.Extern != "") {
+            CheckExternDef(checker, declaration)
         }
         if (declaration.Kind == Ast.NodeKind::DefDeclaration) {
             for (Ast.Node member in declaration.Children) {
                 if (member.Kind == Ast.NodeKind::FunctionDeclaration) {
                     CheckAttributes(checker, member, true)
-                    CheckEnd(checker, member)
+                    CheckEnd(checker, member, module.Declarations)
                 }
             }
         }

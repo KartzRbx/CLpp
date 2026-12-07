@@ -1458,3 +1458,22 @@
 @11c352c39f uma macro de outro arquivo que não é exportada
 @cd1a36651d chamar uma macro `def` com `nome!(...)`
 @0ee0fdaeb2 `!derive` sem nada para derivar embaixo
+@9028e0cea6 Um `array<i32>` (ou de qualquer outro tipo de número acima) vai para o C como um ponteiro para o primeiro item, organizado como um array C. O C pode mudar os itens: quando a chamada termina, o que o C escreveu é copiado de volta para o array do CL++. Passe a quantidade você mesmo, como o C espera.
+@aa5d200e59 Um array congelado também pode ser passado, mas mantém os seus itens. Arrays de strings, dicionários e outros objetos não passam para o C: a memória deles pertence ao CL++. O checker avisa:
+@2ece6337fe Structs C: extern def
+@9adfe6a050 `extern def` declara um def organizado como uma struct C: os campos em ordem, cada um no lugar que o C dá a ele. Use onde o header C tem uma `struct`. Os campos são tipos de número (`i8` a `u64`, `number`, `float`, `f32`, `bool`).
+@a761d16adb Uma struct pequena volta como um objeto.
+@f7775aa2b9 Um parâmetro struct é um ponteiro: o que o C escreve volta.
+@75209bc7ca **Como parâmetro**, um objeto de extern def vai como um ponteiro para uma cópia dos seus campos (`struct Pair*` em C). Quando a chamada termina, os campos que o C mudou são escritos de volta no objeto.
+@b553760e20 **Como resultado**, o C dá a própria struct, que precisa caber em um registrador: 1, 2, 4 ou 8 bytes de números inteiros (`div_t`, um par de `i32`, um handle `u64`). Uma struct maior, ou com floats, é um erro; use um parâmetro ponteiro, como a maioria das APIs C faz.
+@79ac59ae92 Um extern def é final (nada herda dele) e não tem base. Pode ter métodos como qualquer def; só os campos vão para o C.
+@23f738c2d5 Declare o extern def no mesmo arquivo das funções extern que o usam.
+@d259417401 Algumas funções C recebem uma função para chamar de volta: `qsort` chama uma comparação, uma biblioteca de eventos chama um handler. Declare esse parâmetro como `func<...>` com os tipos C do callback, primeiro os parâmetros e por último o resultado, e passe qualquer função ou lambda do CL++:
+@16d78995ff int compare(const void* a, const void* b): ponteiros para dois itens.
+@cf09897352 A lambda vê as variáveis do programa enquanto o C a chama.
+@27ff52cb6e **Quando roda:** só enquanto a chamada extern roda. O C não pode guardar a função para chamar depois (quando a chamada extern já voltou); uma biblioteca que guarda handlers para depois precisa de um pequeno wrapper em C.
+@c6dd309517 **Parâmetros:** até 6, cada um de um tipo de número inteiro, `bool`, `string` ou um extern def (que o C passa como ponteiro, como o `Slot` acima). Floats não são aceitos em callbacks.
+@ba349ff2ba **Resultado:** um tipo de número inteiro, `bool` ou `void`.
+@c30ee86277 **Erros:** um erro dentro do callback o encerra (o C recebe 0) e, quando o C volta, a chamada extern falha com esse erro, que o `catch` pode pegar.
+@c725b5d5bf Até 8 callbacks podem estar rodando ao mesmo tempo, também um dentro do outro.
+@94f736ae0e **Ponteiros que você guarda:** APIs C que devolvem um ponteiro para guardar (um handle) o dão como `u64`; passe de volta do mesmo jeito.

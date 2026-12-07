@@ -364,7 +364,19 @@ world.Sleep("long")  << expect: argument 1 of Sleep: expected number, got string
 Tasks.Pipe<number> pipe = {}  << expect: module Tasks has no type 'Pipe'
 
 << extern: only types C understands cross into native code.
-extern "c" i32 SumAll(array<i32> values)  << expect: extern SumAll cannot take a array<i32> as a parameter
+extern "c" i32 SumAll(array<string> values)  << expect: extern SumAll cannot take a array<string> as a parameter
+extern def CPair {
+    i32 Left
+    string Name  << expect: field Name of extern def CPair must be a C number, not string
+}
+extern def CWide {
+    f64 X
+    f64 Y
+}
+extern "c" CWide MakeWide(i32 x)  << expect: extern MakeWide cannot take a CWide as a result
+extern "c" void Each(func<f64, i32> visit)  << expect: extern Each cannot take a f64 as a callback parameter
+extern "c" void Sorted(func<CPair, f64> compare)  << expect: extern Sorted cannot take a f64 as a callback result
+extern "c" void Plain(func visit)  << expect: extern Plain cannot take a func as a parameter
 extern "c" Tile MakeTile(i32 x)  << expect: extern MakeTile cannot take a Tile as a result
 
 << comptime: runs while compiling, so no variables, no @this and no output.

@@ -541,49 +541,145 @@ thread_local! {
     static EXTERNS: RefCell<HashMap<*const FnDecl, Rc<crate::ffi::Extern>>> = RefCell::new(HashMap::default());
 }
 
-/// Calls an `extern "lib"` function in its native library.
-fn call_extern(decl: &Rc<FnDecl>, lib: &str, args: Vec<Value>, label: &str) -> R<Value> {
-    use crate::ffi::{Arg, CType, Extern, Ret};
-    let key = Rc::as_ptr(decl);
-    let found = EXTERNS.with(|map| map.borrow().get(&key).cloned());
-    let ext = match found {
-        Some(e) => e,
-        None => {
-            let ty = |t: &TypeName| CType::from_name(&t.base).ok_or_else(|| format!("{}: '{}' is not a C type", label, t.render()));
-            let ret = match ty(&decl.ret) {
-                Ok(t) => t,
-                Err(e) => return fail(e),
-            };
-            let mut params = Vec::new();
-            for t in &decl.param_types {
-                match ty(t) {
-                    Ok(t) => params.push(t),
-                    Err(e) => return fail(e),
-                }
-            }
-            let e = Rc::new(Extern::new(lib, &decl.name, ret, params));
-            EXTERNS.with(|map| map.borrow_mut().insert(key, e.clone()));
-            e
-        }
-    };
-    let mut native = Vec::with_capacity(args.len());
-    for v in args {
-        native.push(match v {
-            Value::Int(n) => Arg::Int(n),
-            Value::Float(f) => Arg::Float(f),
-            Value::Bool(b) => Arg::Int(b as i64),
-            Value::Null => Arg::Int(0),
-            Value::Str(s) => Arg::Str(s.text.clone()),
-            other => return fail(format!("{}: a {} cannot be passed to native code", label, other.type_name())),
-        });
+/// A CL++ value as native code gets it: arrays as their items, objects (of
+/// an `extern def`) as their fields.
+fn to_c(v: &Value, label: &str) -> Result<crate::ffi::CValue, String> {
+    use crate::ffi::CValue;
+    Ok(match v {
+        Value::Int(n) => CValue::Int(*n),
+        Value::Float(f) => CValue::Float(*f),
+        Value::Bool(b) => CValue::Bool(*b),
+        Value::Null => CValue::Null,
+        Value::Str(s) => CValue::Str(s.text.clone()),
+        Value::Array(items) => CValue::List(items.borrow().iter().map(|i| to_c(i, label)).collect::<Result<_, _>>()?),
+        Value::Object(o) => CValue::List(o.fields.borrow().iter().map(|i| to_c(i, label)).collect::<Result<_, _>>()?),
+        other => return Err(format!("{}: a {} cannot be passed to native code", label, other.type_name())),
+    })
+}
+
+fn from_c(v: &crate::ffi::CValue) -> Value {
+    use crate::ffi::CValue;
+    match v {
+        CValue::Int(n) => Value::Int(*n),
+        CValue::Float(f) => Value::Float(*f),
+        CValue::Bool(b) => Value::Bool(*b),
+        CValue::Str(s) => Value::str(s.clone()),
+        CValue::Null => Value::Null,
+        CValue::List(items) => Value::Array(tracked(RefCell::new(items.iter().map(from_c).collect()))),
     }
-    match ext.call(native) {
-        Ok(Ret::Int(n)) => Ok(Value::Int(n)),
-        Ok(Ret::Float(f)) => Ok(Value::Float(f)),
-        Ok(Ret::Bool(b)) => Ok(Value::Bool(b)),
-        Ok(Ret::Str(t)) => Ok(Value::str(t)),
-        Ok(Ret::Void) => Ok(Value::Null),
-        Err(e) => fail(e),
+}
+
+/// The `extern def` called `name`, seen from `module`.
+fn extern_def(name: &str, module: &Rc<Module>) -> Option<Rc<DefInfo>> {
+    match module.globals.borrow().get(name) {
+        Some(Value::Type(info)) if info.decl.is_extern => Some(info.clone()),
+        _ => None,
+    }
+}
+
+/// What a parameter or result type of an extern function is to C.
+fn c_param(t: &TypeName, module: &Rc<Module>, label: &str) -> Result<crate::ffi::CParam, String> {
+    use crate::ffi::{CParam, CType, CallbackType, Layout};
+    let wrong = || format!("{}: '{}' is not a C type", label, t.render());
+    if let Some(c) = CType::from_name(&t.base).filter(|_| t.args.is_empty()) {
+        return Ok(CParam::Plain(c));
+    }
+    if t.base == "array" && t.args.len() == 1 {
+        return CType::from_name(&t.args[0].base).filter(|c| c.is_number()).map(CParam::Array).ok_or_else(wrong);
+    }
+    if t.base == "func" && !t.args.is_empty() {
+        let (last, params) = t.args.split_last().unwrap();
+        let ret = CType::from_name(&last.base).ok_or_else(wrong)?;
+        let params = params.iter().map(|p| c_param(p, module, label)).collect::<Result<Vec<_>, _>>()?;
+        return Ok(CParam::Callback(Rc::new(CallbackType { ret, params })));
+    }
+    let info = extern_def(&t.base, module).ok_or_else(wrong)?;
+    let fields = info.decl.fields.iter().map(|f| CType::from_name(&f.ty.base).ok_or_else(wrong)).collect::<Result<Vec<_>, _>>()?;
+    Ok(CParam::Struct(Rc::new(Layout::new(&info.decl.name, fields))))
+}
+
+impl Interp {
+    /// Calls an `extern "lib"` function in its native library.
+    fn call_extern(&mut self, decl: &Rc<FnDecl>, module: &Rc<Module>, lib: &str, args: Vec<Value>, label: &str) -> R<Value> {
+        use crate::ffi::{Arg, CParam, CValue, Extern};
+        let key = Rc::as_ptr(decl);
+        let found = EXTERNS.with(|map| map.borrow().get(&key).cloned());
+        let ext = match found {
+            Some(e) => e,
+            None => {
+                let ret = c_param(&decl.ret, module, label).map_err(|e| fail::<()>(e).unwrap_err())?;
+                let mut params = Vec::new();
+                for t in &decl.param_types {
+                    params.push(c_param(t, module, label).map_err(|e| fail::<()>(e).unwrap_err())?);
+                }
+                let e = Rc::new(Extern::new(lib, &decl.name, ret, params));
+                EXTERNS.with(|map| map.borrow_mut().insert(key, e.clone()));
+                e
+            }
+        };
+        let me: *mut Interp = self;
+        let mut native = Vec::with_capacity(args.len());
+        for (v, p) in args.iter().zip(&ext.params) {
+            native.push(match (p, v) {
+                (CParam::Callback(ty), f) if !matches!(f, Value::Null) => {
+                    let (f, ty, module) = (f.clone(), ty.clone(), module.clone());
+                    // Runs while `ext.call` runs, when nothing else uses the
+                    // interpreter: C calls back into it.
+                    Arg::Callback(Box::new(move |cargs: &mut Vec<CValue>| unsafe { (*me).run_callback(&f, cargs, &ty, &module) }))
+                }
+                _ => Arg::Value(to_c(v, label).map_err(|e| fail::<()>(e).unwrap_err())?),
+            });
+        }
+        let (ret, after) = ext.call(native).map_err(|e| fail::<()>(e).unwrap_err())?;
+        // What C wrote into arrays and structs goes back into them.
+        for ((v, p), c) in args.iter().zip(&ext.params).zip(&after) {
+            match (v, p, c) {
+                (Value::Array(items), CParam::Array(_), CValue::List(new)) if !crate::frozen::is_frozen(items) => {
+                    *items.borrow_mut() = new.iter().map(from_c).collect();
+                }
+                (Value::Object(o), CParam::Struct(_), CValue::List(new)) => {
+                    for (slot, n) in o.fields.borrow_mut().iter_mut().zip(new) {
+                        *slot = from_c(n);
+                    }
+                }
+                _ => {}
+            }
+        }
+        Ok(match (&ext.ret, ret) {
+            (CParam::Struct(l), CValue::List(fields)) => match extern_def(&l.name, module) {
+                Some(info) => Value::Object(tracked(Object { def: info, fields: RefCell::new(fields.iter().map(from_c).collect()) })),
+                None => return fail(format!("{}: unknown extern def {}", label, l.name)),
+            },
+            (_, v) => from_c(&v),
+        })
+    }
+
+    /// C called a callback: run `f` with the arguments (a struct pointer as
+    /// an object of its `extern def`, whose fields go back to C after).
+    fn run_callback(&mut self, f: &Value, cargs: &mut Vec<crate::ffi::CValue>, ty: &crate::ffi::CallbackType, module: &Rc<Module>) -> Result<crate::ffi::CValue, String> {
+        use crate::ffi::{CParam, CValue};
+        let mut values = Vec::with_capacity(cargs.len());
+        for (c, p) in cargs.iter().zip(&ty.params) {
+            values.push(match (p, c) {
+                (CParam::Struct(l), CValue::List(fields)) => match extern_def(&l.name, module) {
+                    Some(info) => Value::Object(tracked(Object { def: info, fields: RefCell::new(fields.iter().map(from_c).collect()) })),
+                    None => return Err(format!("unknown extern def {}", l.name)),
+                },
+                _ => from_c(c),
+            });
+        }
+        let result = match self.call_value(f.clone(), values.clone()) {
+            Ok(v) => v,
+            Err(Flow::Error(e)) => return Err(e.message),
+            Err(Flow::Return(v)) => v,
+            Err(_) => Value::Null,
+        };
+        for (c, v) in cargs.iter_mut().zip(&values) {
+            if let Value::Object(o) = v {
+                *c = to_c(&Value::Object(o.clone()), "callback")?;
+            }
+        }
+        to_c(&result, "callback")
     }
 }
 
@@ -977,6 +1073,7 @@ impl Interp {
                     is_abstract: decl.is_abstract,
                     is_final: decl.is_final,
                     is_value: decl.is_value,
+                    is_extern: decl.is_extern,
                 });
                 let info = Rc::new(DefInfo { decl: merged, module: module.clone(), field_index, methods, field_modules, base: Some(base) });
                 module.globals.borrow_mut().insert(decl.name.clone(), Value::Type(info));
@@ -2011,7 +2108,7 @@ impl Interp {
             ));
         }
         if let Some(lib) = &decl.ext {
-            return call_extern(decl, lib, args, label);
+            return self.call_extern(decl, &module, lib, args, label);
         }
         if self.depth >= MAX_CALL_DEPTH {
             return fail(format!("call depth limit ({}) exceeded in {}", MAX_CALL_DEPTH, label));

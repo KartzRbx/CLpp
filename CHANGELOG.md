@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- FFI com structs e callbacks: `extern def Div { i32 Quot; i32 Rem }` é um def organizado como struct C (vai por ponteiro e o que o C escreve volta; como resultado, se couber em 8 bytes de inteiros). `array<i32>` (e outros números) vai como array C e é copiado de volta. Um parâmetro `func<Slot, Slot, i32>` recebe uma função ou lambda do CL++ que o C chama durante a chamada (`qsort`); um erro no callback vira erro da chamada. Funciona no `clpp-boot` e na VM.
 - Macros fase 2: `export macro` deixa outro arquivo usar a macro, chamada pelo nome do link (`Tools.clampTo!(hp, 0, 100)`). E `macro Describe(def T) { ... }` com `!derive(Describe)` em cima de um def escreve métodos para ele: `fields!(T, f) { ... }` repete o bloco para cada campo e `nameof!(...)` dá o nome como texto. Os dois parsers também aceitam um `;` sozinho como comando vazio.
 - `comptime` agora pode devolver arrays (de números, floats, bools, strings ou outros arrays): `const array<number> SQUARES = comptime { ... }`. O compilador grava o array pronto no bytecode, e ele fica congelado porque todo uso compartilha o mesmo valor.
 - Guia para assistentes de IA: `docs/learn/llms.txt` (índice no padrão llms.txt) e `docs/learn/llms-full.txt` (a linguagem numa página, com tabela de erros comuns vindos de C++/TypeScript). Os exemplos do guia rodam em todo `build.py` (`llms_check.py`).

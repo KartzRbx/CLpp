@@ -1237,15 +1237,79 @@ post(pow(2, 10))'''),
         ["`string`", "`const char*`: the text is copied with a zero at the end; a returned `char*` is read up to its zero (`null` gives `\"\"`)"],
         ["`void`", "no result (only as the result type)"],
     ]),
-    ("p", "Arrays, dictionaries and objects cannot cross into C: their memory belongs to CL++. The checker says so:"),
-    ("error", '''extern "c" i32 Sum(array<i32> values)'''),
+    ("h2", "Arrays"),
+    ("p", "An `array<i32>` (or of any other number type above) goes to C as a pointer to its first item, laid out as a C array. C may change the items: when the call ends, what C wrote is copied back into the CL++ array. Pass the count yourself, as C expects."),
+    ("example", '''extern "c" u64 memset(array<u8> bytes, i32 value, u64 size)
+
+array<u8> bytes = { 1, 2, 3, 4 }
+memset(bytes, 9, 2)
+post(bytes)'''),
+    ("p", "A frozen array is passed too, but keeps its items. Arrays of strings, dictionaries and other objects cannot cross into C: their memory belongs to CL++. The checker says so:"),
+    ("error", '''extern "c" i32 Sum(array<string> values)'''),
+    ("h2", "C structs: extern def"),
+    ("p", "`extern def` declares a def that is laid out as a C struct: its fields in order, each at the place C gives it. Use it where the C header has a `struct`. The fields are number types (`i8` to `u64`, `number`, `float`, `f32`, `bool`)."),
+    ("example", '''extern def Div {
+    i32 Quot
+    i32 Rem
+}
+
+extern def Pair {
+    f64 A
+    f64 B
+}
+
+<< A small struct comes back as an object.
+extern "c" Div div(i32 top, i32 bottom)
+<< A struct parameter is a pointer: what C writes comes back.
+extern "c" u64 memcpy(Pair into, Pair from, u64 size)
+
+Div d = div(17, 5)
+post(d.Quot .: " remainder " .: d.Rem)
+
+Pair into = Pair { A = 0.0, B = 0.0 }
+memcpy(into, Pair { A = 1.5, B = -2.25 }, 16)
+post(into.B)'''),
+    ("list", [
+        "**As a parameter**, an extern def object goes as a pointer to a copy of its fields (`struct Pair*` in C). When the call ends, the fields C changed are written back into the object.",
+        "**As a result**, C gives the struct itself, which must fit in a register: 1, 2, 4 or 8 bytes of whole numbers (`div_t`, a pair of `i32`, a `u64` handle). A bigger struct, or one with floats, is an error; take a pointer parameter instead, as most C APIs do.",
+        "An extern def is final (nothing inherits from it), and has no base. It can have methods like any def; only the fields go to C.",
+        "Declare the extern def in the same file as the extern functions that use it.",
+    ]),
+    ("h2", "Callbacks"),
+    ("p", "Some C functions take a function to call back: `qsort` calls a comparison, an event library calls a handler. Declare that parameter as `func<...>` with the C types of the callback, its parameters first and its result last, and pass any CL++ function or lambda:"),
+    ("example", '''extern def Slot {
+    i32 Value
+}
+
+<< int compare(const void* a, const void* b): pointers to two items.
+extern "c" void qsort(array<i32> items, u64 count, u64 size, func<Slot, Slot, i32> compare)
+
+array<i32> numbers = { 5, 3, 9, 1, 7 }
+qsort(numbers, 5, 4, func(Slot a, Slot b) -> i32 { return a.Value - b.Value })
+post(numbers)
+
+<< The lambda sees the program's variables while C calls it.
+number calls = 0
+qsort(numbers, 5, 4, func(Slot a, Slot b) -> i32 {
+    calls += 1
+    return b.Value - a.Value
+})
+post(numbers)
+post(calls > 0)'''),
+    ("list", [
+        "**When it runs:** only while the extern call runs. C must not keep the function to call it later (after the extern call has returned); a library that stores handlers for later needs a small C wrapper.",
+        "**Parameters:** up to 6, each a whole-number type, `bool`, `string` or an extern def (which C passes as a pointer, like the `Slot` above). Floats are not supported in callbacks.",
+        "**Result:** a whole-number type, `bool` or `void`.",
+        "**Errors:** an error inside the callback stops it (C gets 0 back) and, when C returns, the extern call fails with that error, which `catch` can take.",
+        "Up to 8 callbacks can be running at once, also one inside another.",
+    ]),
     ("h2", "Rules"),
     ("list", [
         "**Both runtimes:** `clpp-boot` and the compiled program (`clpp-vm`) call native code the same way.",
         "**Processors:** x86-64 on Windows, Linux and macOS, with the C calling convention of the system; up to 16 arguments, also for variadic functions such as `printf`.",
         "**No safety net:** native code runs outside CL++. Wrong types, a wrong count or a bad pointer crash the program instead of raising an error you can `catch`. Declare each function exactly as its C header says.",
         "**A missing library or function** is an error at the first call (`'name' not found in native library 'lib'`), which `catch` can handle.",
-        "**Callbacks** (C calling a CL++ function) and C structs are not supported yet.",
+        "**Pointers you keep:** C APIs that return a pointer to keep (a handle) give it as a `u64`; pass it back the same way.",
         "`export extern ...` shares the declaration with files that link this one, like any function.",
     ]),
 ]}

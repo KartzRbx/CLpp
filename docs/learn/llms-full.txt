@@ -328,7 +328,7 @@ def Item {
 post(Item { Name = "sword" }.Describe())
 ```
 
-- `extern "c" i32 abs(i32 x)` calls native libraries (FFI).
+- `extern "c" i32 abs(i32 x)` calls native libraries (FFI). `extern def Div { i32 Quot; i32 Rem }` is a C struct (passed by pointer, copied back); `array<i32>` goes as a C array; a `func<Slot, Slot, i32>` parameter takes a CL++ function that C calls back during the call (`qsort`).
 
 ## Tests
 

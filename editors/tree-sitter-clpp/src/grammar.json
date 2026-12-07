@@ -563,8 +563,25 @@
             ]
           },
           {
-            "type": "STRING",
-            "value": "func"
+            "type": "SEQ",
+            "members": [
+              {
+                "type": "STRING",
+                "value": "func"
+              },
+              {
+                "type": "CHOICE",
+                "members": [
+                  {
+                    "type": "SYMBOL",
+                    "name": "type_arguments"
+                  },
+                  {
+                    "type": "BLANK"
+                  }
+                ]
+              }
+            ]
           },
           {
             "type": "SYMBOL",
@@ -1036,6 +1053,10 @@
                 {
                   "type": "STRING",
                   "value": "value"
+                },
+                {
+                  "type": "STRING",
+                  "value": "extern"
                 }
               ]
             },

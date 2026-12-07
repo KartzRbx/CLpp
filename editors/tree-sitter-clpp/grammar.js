@@ -82,7 +82,8 @@ module.exports = grammar({
 
     type: ($) => prec.right(choice(
       seq($.type_path, optional($.type_arguments)),
-      'func',
+      // `func<i32, i32, i32>`: a C callback, its parameters then its result.
+      seq('func', optional($.type_arguments)),
       $.typeof_type,
     )),
     type_path: ($) => seq(field('name', $.identifier), optional(seq('.', $.identifier))),
@@ -118,7 +119,8 @@ module.exports = grammar({
     parameter: ($) => seq($.type, field('name', $.identifier)),
 
     def_declaration: ($) => seq(
-      optional(choice('abstract', 'final', 'value')),
+      // `extern def Point { }`: a def laid out as a C struct.
+      optional(choice('abstract', 'final', 'value', 'extern')),
       'def',
       field('name', $.identifier),
       optional($.type_parameters),

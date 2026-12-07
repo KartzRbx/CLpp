@@ -452,3 +452,62 @@ Lib.swap!(a, b)
       (macro_arguments
         (identifier)
         (identifier)))))
+
+==================
+Extern structs and callbacks
+==================
+
+extern def Slot {
+    i32 Value
+}
+extern "c" void qsort(array<i32> items, u64 count, u64 size, func<Slot, Slot, i32> compare)
+
+---
+
+(source_file
+  (def_declaration
+    name: (identifier)
+    (field_declaration
+      (type
+        (type_path
+          name: (identifier)))
+      name: (identifier)))
+  (extern_declaration
+    library: (string)
+    (type
+      (type_path
+        name: (identifier)))
+    name: (identifier)
+    (parameters
+      (parameter
+        (type
+          (type_path
+            name: (identifier))
+          (type_arguments
+            (type
+              (type_path
+                name: (identifier)))))
+        name: (identifier))
+      (parameter
+        (type
+          (type_path
+            name: (identifier)))
+        name: (identifier))
+      (parameter
+        (type
+          (type_path
+            name: (identifier)))
+        name: (identifier))
+      (parameter
+        (type
+          (type_arguments
+            (type
+              (type_path
+                name: (identifier)))
+            (type
+              (type_path
+                name: (identifier)))
+            (type
+              (type_path
+                name: (identifier)))))
+        name: (identifier)))))

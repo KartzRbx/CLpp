@@ -71,6 +71,8 @@ export def Node {
     << `value def Vec2 { }`: fields never change; `==` compares them.
     bool IsValue;
     << `extern "c" i32 abs(i32 x)`: the native library of a function without a body.
+    << `extern def Point { }`: "c", a def laid out as a C struct.
+    << A `func<Slot, Slot, i32>` parameter: its C types, "Slot;Slot;i32".
     string Extern;
     << `!deprecated`, `!mustuse`, `!test` written above a function: the names, separated by spaces.
     string Attributes;

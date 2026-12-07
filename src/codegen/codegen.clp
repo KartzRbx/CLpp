@@ -150,6 +150,43 @@ export def Generator {
         return @Q(written)
     }
 
+    << A type as the native call sees it: `[i32` an array, `{Slot:i32}` an
+    << extern def, `(i32:Slot,Slot)` a callback (result, then parameters).
+    string CType(string typeName, string callback) {
+        if (len(typeName) > len("array<") and typeName[0 .. len("array<")] == "array<") {
+            return "[" .: typeName[len("array<") .. len(typeName) - 1]
+        }
+        if (typeName == "func" and callback != "") {
+            array<string> parts = Text.split(callback, ";")
+            string text = "(" .: @CType(parts[len(parts) - 1], "") .: ":"
+            number i = 0
+            while (i < len(parts) - 1) {
+                if (i > 0) {
+                    text = text .: ","
+                }
+                text = text .: @CType(parts[i], "")
+                i += 1
+            }
+            return text .: ")"
+        }
+        Ast.Node definition = @DefNode(typeName)
+        if (definition.Name != "" and definition.Extern != "") {
+            string text = "{" .: definition.Name .: ":"
+            bool first = true
+            for (Ast.Node member in definition.Children) {
+                if (member.Kind == Ast.NodeKind::FieldDeclaration) {
+                    if (not first) {
+                        text = text .: ","
+                    }
+                    text = text .: member.TypeName
+                    first = false
+                }
+            }
+            return text .: "}"
+        }
+        return typeName
+    }
+
     << The def node and the generator (module) that declares it.
     Ast.Node DefNode(string written) {
         number dot = Text.indexOf(written, ".")
@@ -892,14 +929,14 @@ export def Generator {
         }
         Ast.Node body = function.Children[len(function.Children) - 1]
         << `extern "c" i32 abs(i32 x)`: the C types travel with the call.
-        string signature = function.TypeName .: ":"
+        string signature = @CType(function.TypeName, "") .: ":"
         for (Ast.Node child in function.Children) {
             if (child.Kind == Ast.NodeKind::Parameter) {
                 @Declare(child.Name, @Alloc())
                 if (parameters > 0) {
                     signature = signature .: ","
                 }
-                signature = signature .: child.TypeName
+                signature = signature .: @CType(child.TypeName, child.Extern)
                 parameters += 1
             }
         }

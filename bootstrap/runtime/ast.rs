@@ -34,7 +34,8 @@ pub fn show_typeof(text: &str) -> String {
 
 impl TypeName {
     pub fn render(&self) -> String {
-        if self.args.is_empty() {
+        // `func<i32, i32>` (a C callback) is a func to the checkers.
+        if self.args.is_empty() || self.base == "func" {
             return self.base.clone();
         }
         let args: Vec<String> = self.args.iter().map(TypeName::render).collect();
@@ -203,6 +204,9 @@ pub struct DefDecl {
     /// `value def Vec2 { }`: fields never change after creation and `==`
     /// compares the fields.
     pub is_value: bool,
+    /// `extern def Point { i32 X; i32 Y }`: laid out as a C struct, so
+    /// extern functions can take and give it.
+    pub is_extern: bool,
 }
 
 /// A single variant of an enum, optionally with payload fields.

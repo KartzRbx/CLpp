@@ -69,8 +69,9 @@ Function      = [ "template" "<" TypeParams ">" ] ( Type | "auto" ) Name Params 
 Params        = "(" [ Type Name { "," Type Name } ] ")" ;
 TypeParams    = [ "typename" ] Name { "," [ "typename" ] Name } ;
 Extern        = "extern" String Type Name Params ;   (* C types only, no body *)
+CallbackType  = "func" "<" Type { "," Type } ">" ;  (* C callback: parameters, then the result *)
 
-Def           = [ "abstract" | "final" | "value" ] "def" Name [ "<" TypeParams ">" ]
+Def           = [ "abstract" | "final" | "value" | "extern" ] "def" Name [ "<" TypeParams ">" ]
                 [ ":" Type ] "{" { Member } "}" ;
 Member        = Visibility
               | { Attribute } [ "!private" | "!public" | "private" | "public" ]

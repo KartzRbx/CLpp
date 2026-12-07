@@ -15,6 +15,8 @@ export def Parser {
     string Template;
     << `extern "lib"` just read: the library, given to the next function.
     string Extern;
+    << `func<Slot, Slot, i32>` just read: "Slot;Slot;i32", given to the parameter.
+    string Callback;
     << Attributes read before the next function or method, and where the first one is.
     string Attributes;
     number AttributeToken;
@@ -481,6 +483,23 @@ export def Parser {
     }
 
     string ParseTypeName() {
+        @Callback = ""
+        << `func<i32, i32, i32>`: a C callback, its parameters then its
+        << result. The type is "func"; the C types go to @Callback.
+        if (
+            @Text(@Current) == "func"
+            and @Current + 1 < len(@Tokens)
+            and @Text(@Current + 1) == "<"
+        ) {
+            @Current += 2
+            string parts = @ParseTypeName()
+            while (@MatchKind(TokenModule.TokenKind::Comma)) {
+                parts = parts .: ";" .: @ParseTypeName()
+            }
+            @ExpectText(">", "'>' after the callback's types")
+            @Callback = parts
+            return "func"
+        }
         << `typeof(hero.Pos)` is written as the type "typeof:hero.Pos".
         if (
             @Text(@Current) == "typeof"
@@ -1029,14 +1048,17 @@ export def Parser {
                     TokenModule.TokenKind::Identifier,
                     "parameter name"
                 )
-                push(function.Children, @NewNode(
+                Ast.Node parameter = @NewNode(
                     Ast.NodeKind::Parameter,
                     TokenModule.GetLexeme(@Source, parameterName),
                     parameterType,
                     "",
                     parameterStart,
                     @Current
-                ))
+                )
+                parameter.Extern = @Callback
+                @Callback = ""
+                push(function.Children, parameter)
                 if (not @MatchKind(TokenModule.TokenKind::Comma)) {
                     break
                 }
@@ -1146,6 +1168,14 @@ export def Parser {
         }
         if (@CheckText("enum")) {
             return @ParseEnumDeclaration(isExported, startToken)
+        }
+        << `extern def Point { i32 X; i32 Y }`: a def laid out as a C struct.
+        if (@CheckText("extern") and @Current + 1 < len(@Tokens) and @Text(@Current + 1) == "def") {
+            @Current += 1
+            Ast.Node structure = @ParseTypeDeclaration(isExported, startToken)
+            structure.Extern = "c"
+            structure.IsFinal = true
+            return structure
         }
         << `extern "c" i32 abs(i32 x)`: a function of a native library.
         if (@MatchText("extern")) {

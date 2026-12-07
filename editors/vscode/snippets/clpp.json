@@ -41,6 +41,16 @@
     ],
     "description": "Function of a native library (C calling convention)"
   },
+  "Extern def": {
+    "prefix": "externdef",
+    "body": [
+      "extern def ${1:Point} {",
+      "\t${2:i32} ${3:X}",
+      "}",
+      "$0"
+    ],
+    "description": "Def laid out as a C struct, for extern functions"
+  },
   "Deprecated function": {
     "prefix": "!deprecated",
     "body": [

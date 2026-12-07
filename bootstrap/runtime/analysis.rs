@@ -1226,7 +1226,9 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                 sym.params = decl.type_params.clone();
                 let generic = if decl.type_params.is_empty() { String::new() } else { format!("<{}>", decl.type_params.join(", ")) };
                 let base = decl.base.as_ref().map(|b| format!(":{}", b.render())).unwrap_or_default();
-                let abstract_word = if decl.is_abstract {
+                let abstract_word = if decl.is_extern {
+                    "extern "
+                } else if decl.is_abstract {
                     "abstract "
                 } else if decl.is_final {
                     "final "
@@ -1495,6 +1497,33 @@ impl<'a> Checker<'a> {
             match item {
                 Item::Function { decl, .. } => self.check_function(decl, None),
                 Item::Def { decl, .. } => {
+                    if decl.is_extern {
+                        for field in &decl.fields {
+                            let fine = field.ty.args.is_empty() && crate::ffi::CType::from_name(&field.ty.base).map(|c| c.is_number()).unwrap_or(false);
+                            if !fine {
+                                let col = self.column_of(field.pos.line, &field.name);
+                                self.diags.push(Diag {
+                                    line: field.pos.line,
+                                    col,
+                                    len: field.name.chars().count(),
+                                    severity: Severity::Error,
+                                    message: format!("field {} of extern def {} must be a C number, not {}", field.name, decl.name, field.ty.render()),
+                                    help: Some("a C struct holds i8 to u64, number, float, f32 and bool fields".into()),
+                                });
+                            }
+                        }
+                        if let Some(b) = &decl.base {
+                            let col = self.column_of(decl.pos.line, &decl.name);
+                            self.diags.push(Diag {
+                                line: decl.pos.line,
+                                col,
+                                len: decl.name.chars().count(),
+                                severity: Severity::Error,
+                                message: format!("extern def {} cannot inherit from {}", decl.name, b.render()),
+                                help: Some("an extern def is laid out as a C struct, which has no base".into()),
+                            });
+                        }
+                    }
                     let def_sym = self.index.find(&decl.name);
                     // `def Orphan:Missing`: the base must be a def.
                     if let (Some(d), Some(written)) = (def_sym, decl.base.as_ref()) {
@@ -1511,7 +1540,7 @@ impl<'a> Checker<'a> {
                                 message: format!("'{}' is not a def, so {} cannot inherit from it", other.name, decl.name),
                                 help: Some("a def can only inherit from another def".into()),
                             });
-                        } else if let Some((_, base)) = base_of(d, self.index, &self.a.linked).filter(|(_, b)| b.signature.starts_with("final ")) {
+                        } else if let Some((_, base)) = base_of(d, self.index, &self.a.linked).filter(|(_, b)| (b.signature.starts_with("final ") || b.signature.starts_with("extern "))) {
                             let col = self.column_of(decl.pos.line, base_name);
                             self.diags.push(Diag {
                                 line: decl.pos.line,
@@ -1604,6 +1633,51 @@ impl<'a> Checker<'a> {
         self.scopes.pop();
     }
 
+    /// The C field types of the `extern def` called `name` in this file.
+    fn extern_fields(&self, name: &str) -> Option<Vec<crate::ffi::CType>> {
+        self.program?.items.iter().find_map(|item| match item {
+            Item::Def { decl, .. } if decl.is_extern && decl.name == name => {
+                Some(decl.fields.iter().filter_map(|f| crate::ffi::CType::from_name(&f.ty.base)).collect())
+            }
+            _ => None,
+        })
+    }
+
+    /// Adds to `wrong` each part of `t` that cannot cross into C as a
+    /// `what` ("parameter", "result", "callback parameter", "callback result").
+    fn extern_type(&self, t: &TypeName, what: &'static str, wrong: &mut Vec<(String, &'static str)>) {
+        use crate::ffi::CType;
+        let plain = if t.args.is_empty() { CType::from_name(&t.base) } else { None };
+        let ok = match what {
+            "parameter" => {
+                if t.base == "func" && !t.args.is_empty() {
+                    let (last, params) = t.args.split_last().unwrap();
+                    if params.len() > crate::ffi::MAX_CALLBACK_ARGS {
+                        wrong.push((format!("callback with {} parameters (at most {})", params.len(), crate::ffi::MAX_CALLBACK_ARGS), what));
+                    }
+                    for p in params {
+                        self.extern_type(p, "callback parameter", wrong);
+                    }
+                    self.extern_type(last, "callback result", wrong);
+                    return;
+                }
+                plain.map(|c| c != CType::Void).unwrap_or(false)
+                    || (t.base == "array" && t.args.len() == 1 && t.args[0].args.is_empty() && CType::from_name(&t.args[0].base).map(|c| c.is_number()).unwrap_or(false))
+                    || (t.args.is_empty() && self.extern_fields(&t.base).is_some())
+            }
+            "result" => {
+                plain.is_some()
+                    || (t.args.is_empty()
+                        && self.extern_fields(&t.base).map(|f| !f.is_empty() && crate::ffi::Layout::new(&t.base, f).fits_register()).unwrap_or(false))
+            }
+            "callback parameter" => plain.map(|c| !c.is_float() && c != CType::Void).unwrap_or(false) || (t.args.is_empty() && self.extern_fields(&t.base).is_some()),
+            _ => plain.map(|c| !c.is_float()).unwrap_or(false),
+        };
+        if !ok {
+            wrong.push((t.render(), what));
+        }
+    }
+
     fn check_function(&mut self, f: &'a FnDecl, def: Option<&'a Sym>) {
         let saved = self.def;
         let saved_loops = std::mem::take(&mut self.loops);
@@ -1644,20 +1718,20 @@ impl<'a> Checker<'a> {
         // `extern "c" i32 abs(i32 x)`: only types C understands cross over.
         if f.ext.is_some() {
             let col = self.column_of(f.pos.line, &f.name);
-            for (ty, what) in f.param_types.iter().map(|t| (t, "parameter")).chain(std::iter::once((&f.ret, "result"))) {
-                let ok = crate::ffi::CType::from_name(&ty.base).is_some()
-                    && ty.args.is_empty()
-                    && (what == "result" || ty.base != "void");
-                if !ok {
-                    self.diags.push(Diag {
-                        line: f.pos.line,
-                        col,
-                        len: f.name.chars().count(),
-                        severity: Severity::Error,
-                        message: format!("extern {} cannot take a {} as a {}", f.name, ty.render(), what),
-                        help: Some("native code takes number, i8 to u64, float, f32, bool and string (results may also be void)".into()),
-                    });
-                }
+            let mut wrong = Vec::new();
+            for t in &f.param_types {
+                self.extern_type(t, "parameter", &mut wrong);
+            }
+            self.extern_type(&f.ret, "result", &mut wrong);
+            for (ty, what) in wrong {
+                self.diags.push(Diag {
+                    line: f.pos.line,
+                    col,
+                    len: f.name.chars().count(),
+                    severity: Severity::Error,
+                    message: format!("extern {} cannot take a {} as a {}", f.name, ty, what),
+                    help: Some(EXTERN_TYPES_HELP.into()),
+                });
             }
         }
         let returns_value = !matches!(f.ret.base.as_str(), "void" | "auto") && f.ext.is_none();
@@ -3562,3 +3636,5 @@ mod style_tests {
         assert!(matches_convention("itemCount", "camelCase") && !matches_convention("ItemCount", "camelCase"));
     }
 }
+
+const EXTERN_TYPES_HELP: &str = "native code takes number, i8 to u64, float, f32, bool, string, array<i32> (and other numbers), an extern def and func<...> callbacks; results may be void or a small extern def";
