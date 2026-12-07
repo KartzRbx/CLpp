@@ -67,7 +67,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | FFI | done | `extern "c" i32 abs(i32 x)`: C types (`i8`..`u64`, `number`, `float`, `f32`, `bool`, `string`, `void`), libraries by name (`"c"`, `"m"` or a file), x86-64 Win64 and System V, both runtimes, no crate (lesson Native Functions). Callbacks and structs not yet. |
 | `comptime` | done | `comptime { return Fib(25) }`: the compiler runs the block on a VM while compiling and writes only the value (`number`, `float`, `bool`, `string`, `null`); `clpp-boot` computes each block once before the file runs. No variables, `@this` or output inside (lesson Compile-Time Values). Arrays as results not yet. |
 | Attributes | done | `!deprecated("use Start")`, `!mustuse` and `!test` above functions and methods: checker warnings (struck through in the editor) and test discovery; both checkers refuse attributes that cannot work (lesson Attributes). |
-| Macros | planned | Proposals in section 6. |
+| Macros | done (phase 1) | `macro swap(name a, name b) { ... }` and `macro twice(expr x) => x * 2`, called as `swap!(x, y)`; parameter kinds `expr`, `name`, `type`, `block` (a trailing block may follow the call); hygienic locals; expanded on the tokens before parsing, the same in `clpp-boot` (`runtime/macros.rs`) and in the compiler (`src/parser/macros.clp`); editor hover shows the expansion. Planned: exporting macros, macros that generate methods from a def's fields (`!derive`). |
 
 ## 2. Compiler and runtimes
 
@@ -146,7 +146,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | `comptime` (done) | `number size = comptime { return 1024 * 512 }` is evaluated by the compiler |
 | FFI (done) | `extern "c" u32 get_system_ticks()` |
 | Arena allocation | Free a whole block of memory at once, at the end of a frame or task |
-| Hygienic macros | `macro Serialize(Target) { ... }` |
+| Hygienic macros (phase 1 done) | Phase 2: `macro ToText(def T) { ... }` applied with `!derive(ToText)`, looping over the fields of a def |
 
 ## Design decisions
 
@@ -192,4 +192,4 @@ syntax was kept in each case:
 6. **Project build:** (`assert` and per-function tests done) `clpp build`
    over a folder (the package manager is done).
 7. `defer`, iterators, tagged unions, the REPL and the debugger (DAP) done.
-8. Concurrency, FFI, `comptime`, attributes and the WebAssembly playground done; macros, LLVM.
+8. Concurrency, FFI, `comptime`, attributes, the WebAssembly playground and macros done; LLVM.

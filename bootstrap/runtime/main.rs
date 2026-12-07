@@ -32,6 +32,7 @@ mod interp;
 mod json;
 mod lex;
 mod lsp;
+mod macros;
 mod parse;
 mod stdlib;
 mod types;

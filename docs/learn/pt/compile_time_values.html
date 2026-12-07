@@ -161,6 +161,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="file_headers.html">CL++ Cabeçalhos de Arquivo</a>
 <a href="native_functions.html">CL++ Funções Nativas</a>
 <a class="on" href="compile_time_values.html">CL++ Valores em Tempo de Compilação</a>
+<a href="macros.html">CL++ Macros</a>
 <a href="text.html">CL++ Texto</a>
 <a href="time.html">CL++ Tempo</a>
 <a href="json.html">CL++ JSON</a>
@@ -212,7 +213,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Referência</a>
 <a href="how_cl_is_built.html">Como a CL++ É Feita</a>
 <a href="exercises.html">CL++ Exercícios</a></aside>
-<main><h1>Valores em Tempo de Compilação</h1><div class="pager"><a href="native_functions.html">&#10094; Anterior</a><span></span><a href="text.html">Próxima &#10095;</a></div><hr>
+<main><h1>Valores em Tempo de Compilação</h1><div class="pager"><a href="native_functions.html">&#10094; Anterior</a><span></span><a href="macros.html">Próxima &#10095;</a></div><hr>
 <p><code>comptime { ... }</code> é um bloco cujo valor é calculado antes de o programa rodar. O compilador roda o bloco e grava só o resultado no programa, então o tamanho de uma tabela, um número pré-calculado ou um texto longo não custam nada enquanto o programa roda.</p>
 <div class="syntax"><pre><code><span class="decl">comptime</span> {
     <span class="var">statements</span>
@@ -253,7 +254,7 @@ help: compute the value inside the block, or move it into a function</pre></div>
 <p>Coloque o trabalho numa função e chame essa função dentro do bloco.</p>
 <h2>Regras</h2>
 <ul><li><strong>Resultado:</strong> um <code>number</code>, <code>float</code>, <code>bool</code>, <code>string</code> ou <code>null</code>. Um array, dicionário ou objeto dá o erro <code>comptime must give a number, float, bool, string or null</code>.</li><li><strong>Quando roda:</strong> com <code>clpp-boot build</code> o compilador roda o bloco e o bytecode guarda só o valor. <code>clpp-boot arquivo.clp</code> calcula cada bloco do arquivo uma vez, antes da primeira linha do arquivo rodar.</li><li><strong>Erros:</strong> um erro dentro do bloco interrompe o build (ou o programa, antes de começar) com <code>comptime failed: ...</code> e a linha do bloco.</li><li>O código chamado pelo bloco roda antes do código de nível superior de qualquer arquivo, então as variáveis globais que ele lê ainda não têm valor.</li></ul>
-<hr><div class="pager"><a href="native_functions.html">&#10094; Anterior</a><span></span><a href="text.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
+<hr><div class="pager"><a href="native_functions.html">&#10094; Anterior</a><span></span><a href="macros.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

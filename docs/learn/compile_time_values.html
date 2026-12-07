@@ -161,6 +161,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="file_headers.html">CL++ File Headers</a>
 <a href="native_functions.html">CL++ Native Functions</a>
 <a class="on" href="compile_time_values.html">CL++ Compile-Time Values</a>
+<a href="macros.html">CL++ Macros</a>
 <a href="text.html">CL++ Text</a>
 <a href="time.html">CL++ Time</a>
 <a href="json.html">CL++ JSON</a>
@@ -212,7 +213,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Compile-Time Values</h1><div class="pager"><a href="native_functions.html">&#10094; Previous</a><span></span><a href="text.html">Next &#10095;</a></div><hr>
+<main><h1>Compile-Time Values</h1><div class="pager"><a href="native_functions.html">&#10094; Previous</a><span></span><a href="macros.html">Next &#10095;</a></div><hr>
 <p><code>comptime { ... }</code> is a block whose value is computed before the program runs. The compiler runs it and writes only the result into the program, so a table size, a precomputed number or a long text costs nothing while the program runs.</p>
 <div class="syntax"><pre><code><span class="decl">comptime</span> {
     <span class="var">statements</span>
@@ -253,7 +254,7 @@ help: compute the value inside the block, or move it into a function</pre></div>
 <p>Put the work in a function and call it from the block instead.</p>
 <h2>Rules</h2>
 <ul><li><strong>Result:</strong> a <code>number</code>, <code>float</code>, <code>bool</code>, <code>string</code> or <code>null</code>. An array, dictionary or object gives the error <code>comptime must give a number, float, bool, string or null</code>.</li><li><strong>When it runs:</strong> with <code>clpp-boot build</code> the compiler runs the block and the bytecode holds only the value. <code>clpp-boot file.clp</code> computes every block of a file once, before the file&#x27;s first line runs.</li><li><strong>Errors:</strong> an error inside the block stops the build (or the program, before it starts) with <code>comptime failed: ...</code> and the line of the block.</li><li>Code called from the block runs before the top-level code of any file, so the global variables it reads are not set yet.</li></ul>
-<hr><div class="pager"><a href="native_functions.html">&#10094; Previous</a><span></span><a href="text.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="native_functions.html">&#10094; Previous</a><span></span><a href="macros.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

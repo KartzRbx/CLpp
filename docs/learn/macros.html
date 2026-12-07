@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>CL++ Macros</title><meta name="description" content="CL++ tutorial: Macros">
+<link rel="icon" href="icon.png"><style>
+:root{--bg:#0D1117;--top:#010409;--top2:#161B22;--side:#0F141B;--side-hover:#1A2230;--accent:#1F6FEB;--accent2:#1858C4;--hi:#58A6FF;
+--link:#58A6FF;--text:#C9D1D9;--strong:#F0F6FC;--muted:#8B949E;--panel:#161B22;--code:#0A0E14;--border:#2A3340;
+--note:#132238;--note-b:#58A6FF;--tip:#0E2629;--tip-b:#39C5CF;--bad:#F85149;--bad-text:#FF9B93;
+--kw:#569CD6;--decl:#4FC1FF;--ty:#4EC9B0;--var:#9CDCFE;--oper:#D4D4D4;--punct:#8B949E;--bracket:#C586C0;--name:#DCDCAA;--ns:#4EC9B0;--call:#DCDCAA;--fn:#DCDCAA;--prop:#9CDCFE;
+--this:#569CD6;--str:#CE9178;--num:#B5CEA8;--const:#4FC1FF;--com:#6A9955;--op:#D4D4D4}
+:root[data-theme=light]{--bg:#FFFFFF;--top:#0D1B2E;--top2:#1B2E4A;--side:#F3F6FA;--side-hover:#E3EBF5;--accent:#0969DA;--accent2:#0550AE;--hi:#0969DA;
+--link:#0969DA;--text:#24292F;--strong:#0B1220;--muted:#57606A;--panel:#F3F6FA;--code:#FFFFFF;--border:#D0D7DE;
+--note:#E7F1FD;--note-b:#0969DA;--tip:#E3F6F7;--tip-b:#1B8C95;--bad:#CF222E;--bad-text:#A40E26;
+--kw:#0000FF;--decl:#0550AE;--ty:#267F99;--var:#001080;--oper:#383A42;--punct:#57606A;--bracket:#8E2FB0;--name:#795E26;--ns:#267F99;--call:#795E26;--fn:#795E26;--prop:#001080;
+--this:#0000FF;--str:#A31515;--num:#098658;--const:#0550AE;--com:#008000;--op:#383A42}
+*{box-sizing:border-box}html,body{margin:0;background:var(--bg);color:var(--text);font:16px/1.65 "Segoe UI",Verdana,system-ui,sans-serif}
+a{color:var(--link)}strong{color:var(--strong)}
+header{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:18px;height:54px;padding:0 16px;background:var(--top);color:#fff;border-bottom:3px solid var(--accent)}
+header .logo{display:flex;align-items:center;gap:8px;font-weight:800;font-size:22px;color:#fff;text-decoration:none;letter-spacing:.5px}
+header .logo img{width:28px;height:28px;border-radius:6px}
+header .logo span{color:var(--hi)}
+header nav a{color:#D4D4D4;text-decoration:none;padding:16px 12px;font-size:15px}
+header nav a:hover,header nav a.on{background:var(--top2);color:#fff}
+header nav a.on{box-shadow:inset 0 -3px 0 var(--hi)}
+header .grow{flex:1}
+#menu{display:none;background:none;border:0;color:#fff;font-size:24px;cursor:pointer}
+#lang{color:#fff;text-decoration:none;border:1px solid #4A4D57;border-radius:5px;padding:4px 10px;font-size:14px;font-weight:600}
+#lang:hover{background:var(--top2)}
+#theme{background:var(--top2);color:#fff;border:1px solid #4A4D57;border-radius:5px;padding:5px 11px;cursor:pointer}
+.layout{display:flex;min-height:calc(100vh - 54px)}
+aside{width:235px;flex:none;background:var(--side);padding:10px 0 40px;position:sticky;top:54px;height:calc(100vh - 54px);overflow-y:auto;border-right:1px solid var(--border)}
+aside h4{margin:16px 16px 4px;font-size:13px;letter-spacing:.06em;text-transform:uppercase;color:var(--hi)}
+aside a{display:block;padding:4px 16px 4px 22px;color:var(--text);text-decoration:none;font-size:15px;border-left:3px solid transparent}
+aside a:hover{background:var(--side-hover);color:var(--strong)}
+aside a.on{background:var(--accent);color:#fff;border-left-color:var(--hi)}
+main{flex:1;min-width:0;max-width:920px;padding:18px 34px 60px}
+h1{font-size:40px;font-weight:600;margin:6px 0 12px;color:var(--strong)}
+h2{font-size:27px;font-weight:600;margin:34px 0 10px;color:var(--strong)}
+.pager{display:flex;justify-content:space-between;margin:14px 0 18px}
+.pager a{background:var(--accent);color:#fff;text-decoration:none;padding:8px 18px;border-radius:6px;font-size:15px;font-weight:600}
+.pager a:hover{background:var(--accent2)}.pager span{flex:1}
+hr{border:0;border-top:1px solid var(--border);margin:24px 0}
+code{font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;color:var(--hi);background:var(--panel);padding:1px 5px;border-radius:4px}
+pre code{color:var(--text);background:none;padding:0}
+.example{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:10px 18px 18px;margin:20px 0}
+.example h3{margin:4px 0 10px;font-size:21px;font-weight:600;color:var(--strong)}
+.code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
+.code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
+.copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
+.file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
+.file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
+.code>.main-name{color:var(--hi)}
+.file pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
+.file pre code{color:var(--bracket)}
+.output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
+.output pre{color:var(--strong)}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
+.syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
+.note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
+.tip{border-left-color:var(--tip-b);background:var(--tip)}
+table.ref{border-collapse:collapse;width:100%;margin:14px 0;font-size:15px}
+table.ref th{background:var(--accent);color:#fff;text-align:left}
+table.ref th,table.ref td{border:1px solid var(--border);padding:7px 10px;vertical-align:top}
+table.ref tr:nth-child(even) td{background:var(--panel)}
+.kw{color:var(--kw);font-weight:700}.decl{color:var(--decl);font-weight:700}.ty{color:var(--ty)}.name{color:var(--name)}
+.ns{color:var(--ns)}.call{color:var(--call)}.fn{color:var(--fn)}.prop{color:var(--prop)}.this{color:var(--this);font-style:italic}
+.str{color:var(--str)}.num{color:var(--num)}.const{color:var(--const);font-weight:700}.enum{color:var(--const);font-style:italic}
+.comment{color:var(--com);font-style:italic}.var{color:var(--var)}.oper{color:var(--oper)}.punct{color:var(--punct)}
+.code pre code,.syntax pre code{color:var(--bracket)}.op{color:var(--op)}.tpl{color:var(--this);font-weight:700}
+.hero{background:linear-gradient(135deg,#0B3D91 0%,#1F6FEB 55%,#58A6FF 100%);color:#fff;border-radius:10px;padding:28px 30px;margin:10px 0 22px;box-shadow:0 6px 24px #0006}
+.hero h1{margin:0 0 6px;font-size:48px;color:#fff}.hero p{margin:0 0 16px;font-size:18px}
+.hero a{display:inline-block;background:#0D1117;color:#58A6FF;font-weight:700;text-decoration:none;padding:10px 22px;border-radius:6px}
+.hero a:hover{background:#000}
+footer{color:var(--muted);font-size:13px;margin-top:40px}
+@media (max-width:820px){#menu{display:block}aside{position:fixed;left:-260px;top:54px;z-index:9;transition:left .2s;box-shadow:2px 0 10px #0008}
+aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
+</style></head>
+<body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="icon.png" alt="">CL<span>++</span></a>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a><a href="playground.html">Playground</a></nav>
+<span class="grow"></span><a id="lang" href="pt/macros.html" title="Em português" hreflang="pt-BR">PT</a>
+<button id="theme" title="Dark or light">&#9680; Theme</button></header>
+<div class="layout"><aside><h4>CL++ Tutorial</h4>
+<a href="home.html">CL++ Home</a>
+<a href="introduction.html">CL++ Intro</a>
+<a href="get_started.html">CL++ Get Started</a>
+<a href="playground.html">CL++ Playground</a>
+<a href="syntax.html">CL++ Syntax</a>
+<a href="output.html">CL++ Output</a>
+<a href="comments.html">CL++ Comments</a>
+<h4>Variables and Types</h4>
+<a href="variables.html">CL++ Variables</a>
+<a href="constants.html">CL++ Constants</a>
+<a href="scope.html">CL++ Scope</a>
+<a href="data_types.html">CL++ Data Types</a>
+<a href="numbers.html">CL++ Numbers</a>
+<a href="sized_numbers.html">CL++ Sized Numbers</a>
+<a href="booleans.html">CL++ Booleans</a>
+<a href="strings.html">CL++ Strings</a>
+<a href="template_strings.html">CL++ Template Strings</a>
+<a href="typed_values.html">CL++ Typed Values</a>
+<a href="type_conversion.html">CL++ Type Conversion</a>
+<a href="number_rules.html">CL++ Number Rules</a>
+<a href="typeof.html">CL++ typeof</a>
+<h4>Operators and Math</h4>
+<a href="operators.html">CL++ Operators</a>
+<a href="operator_precedence.html">CL++ Precedence</a>
+<a href="math.html">CL++ Math</a>
+<h4>Control Flow</h4>
+<a href="if_else.html">CL++ If...Else</a>
+<a href="match.html">CL++ Match</a>
+<a href="while_loop.html">CL++ While Loop</a>
+<a href="for_loop.html">CL++ For Loop</a>
+<a href="break_and_continue.html">CL++ Break/Continue</a>
+<a href="guard.html">CL++ Guard</a>
+<h4>Collections</h4>
+<a href="arrays.html">CL++ Arrays</a>
+<a href="arrays_in_depth.html">CL++ Arrays in Depth</a>
+<a href="dictionaries.html">CL++ Dictionaries</a>
+<a href="table_functions.html">CL++ Table Functions</a>
+<a href="collection_rules.html">CL++ Collection Rules</a>
+<h4>Functions</h4>
+<a href="functions.html">CL++ Functions</a>
+<a href="recursion.html">CL++ Recursion</a>
+<a href="command_line_arguments.html">CL++ Arguments</a>
+<a href="lambdas.html">CL++ Lambdas</a>
+<a href="attributes.html">CL++ Attributes</a>
+<h4>Defs</h4>
+<a href="defs.html">CL++ Defs</a>
+<a href="methods.html">CL++ Methods</a>
+<a href="private_and_public.html">CL++ Private and Public</a>
+<a href="operators_on_defs.html">CL++ Operators on Defs</a>
+<a href="value_defs.html">CL++ Value Defs</a>
+<a href="vectors.html">CL++ Vectors</a>
+<a href="collections.html">CL++ Collections</a>
+<a href="iterators.html">CL++ Iterators</a>
+<a href="tasks.html">CL++ Tasks and Channels</a>
+<a href="inheritance.html">CL++ Inheritance</a>
+<a href="abstract_and_final_defs.html">CL++ Abstract and Final</a>
+<a href="enums.html">CL++ Enums</a>
+<a href="enums_with_data.html">CL++ Enums with Data</a>
+<a href="generics.html">CL++ Generics</a>
+<a href="optional.html">CL++ Optional</a>
+<h4>Errors</h4>
+<a href="exceptions.html">CL++ Exceptions</a>
+<a href="typed_errors.html">CL++ Typed Errors</a>
+<a href="defer.html">CL++ Defer</a>
+<h4>Modules and Library</h4>
+<a href="modules.html">CL++ Modules</a>
+<a href="exporting_types.html">CL++ Exporting Types</a>
+<a href="packages.html">CL++ Packages</a>
+<a href="file_headers.html">CL++ File Headers</a>
+<a href="native_functions.html">CL++ Native Functions</a>
+<a href="compile_time_values.html">CL++ Compile-Time Values</a>
+<a class="on" href="macros.html">CL++ Macros</a>
+<a href="text.html">CL++ Text</a>
+<a href="time.html">CL++ Time</a>
+<a href="json.html">CL++ JSON</a>
+<a href="files.html">CL++ Files</a>
+<h4>Tools</h4>
+<a href="compile_and_run.html">CL++ Compile and Run</a>
+<a href="editor.html">CL++ Editor</a>
+<a href="editor_productivity.html">CL++ Editor Productivity</a>
+<a href="debugging.html">CL++ Debugging</a>
+<h4>Examples</h4>
+<a href="example_hello_game_loop.html">Game Loop</a>
+<a href="example_inventory.html">Inventory</a>
+<a href="example_bank_account.html">Bank Account</a>
+<a href="example_prime_numbers.html">Prime Numbers</a>
+<a href="example_sorting.html">Sorting</a>
+<a href="example_text_statistics.html">Text Statistics</a>
+<a href="example_save_and_load.html">Save and Load</a>
+<a href="example_shapes.html">Shapes</a>
+<h4>Tests</h4>
+<a href="writing_tests.html">Writing Tests</a>
+<a href="type_error_tests.html">Type Error Tests</a>
+<a href="golden_tests.html">Golden Tests</a>
+<h4>Performance</h4>
+<a href="benchmarks.html">Benchmarks</a>
+<a href="good_practices.html">CL++ Good Practices</a>
+<a href="writing_fast_cl.html">CL++ Performance</a>
+<h4>API Reference</h4>
+<a href="api_built_in_functions.html">Built-in functions</a>
+<a href="api_math.html">Math functions</a>
+<a href="api_text.html">Text functions</a>
+<a href="api_table.html">Table functions</a>
+<a href="api_time.html">Time functions</a>
+<a href="api_json.html">Json functions</a>
+<a href="api_fs.html">File functions</a>
+<a href="api_env.html">Env functions</a>
+<a href="api_path.html">Path functions</a>
+<a href="api_process.html">Process functions</a>
+<a href="api_sys.html">Sys functions</a>
+<a href="api_io.html">Io functions</a>
+<a href="api_url.html">Url functions</a>
+<a href="api_regex.html">Regex functions</a>
+<a href="api_crypto.html">Crypto functions</a>
+<a href="api_random.html">Random functions</a>
+<a href="api_encoding.html">Encoding functions</a>
+<a href="api_semver.html">Semver functions</a>
+<a href="api_net.html">Net functions</a>
+<a href="api_https.html">Https functions</a>
+<h4>Reference</h4>
+<a href="reference.html">CL++ Reference</a>
+<a href="how_cl_is_built.html">How CL++ Is Built</a>
+<a href="exercises.html">CL++ Exercises</a></aside>
+<main><h1>Macros</h1><div class="pager"><a href="compile_time_values.html">&#10094; Previous</a><span></span><a href="text.html">Next &#10095;</a></div><hr>
+<p>A macro is code that writes code. You declare it once with <code>macro</code>, and every call <code>name!(...)</code> is replaced by the macro&#x27;s code, with the arguments put in its place. This happens before the program is checked or run: the type checker, the interpreter and the compiler only ever see the code the macro wrote.</p>
+<div class="syntax"><pre><code><span class="var">macro</span> <span class="call">name</span>(<span class="var">kind</span> <span class="var">parameter</span><span class="punct">,</span> <span class="op">..</span><span class="punct">.</span>) {
+    <span class="var">statements</span>
+}
+
+<span class="var">macro</span> <span class="call">name</span>(<span class="var">kind</span> <span class="var">parameter</span><span class="punct">,</span> <span class="op">..</span><span class="punct">.</span>) <span class="op">=&gt;</span> <span class="var">expression</span>
+
+<span class="var">name</span><span class="oper">!</span>(<span class="var">arguments</span>)</code></pre></div>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">swap</span>(<span class="var">name</span> <span class="var">a</span><span class="punct">,</span> <span class="var">name</span> <span class="var">b</span>) {
+    <span class="ty">auto</span> <span class="var">tmp</span> <span class="oper">=</span> <span class="var">a</span>
+    <span class="var">a</span> <span class="oper">=</span> <span class="var">b</span>
+    <span class="var">b</span> <span class="oper">=</span> <span class="var">tmp</span>
+}
+
+<span class="ty">number</span> <span class="var">left</span> <span class="oper">=</span> <span class="num">1</span>
+<span class="ty">number</span> <span class="var">right</span> <span class="oper">=</span> <span class="num">2</span>
+<span class="var">swap</span><span class="oper">!</span>(<span class="var">left</span><span class="punct">,</span> <span class="var">right</span>)
+<span class="fn">post</span>(<span class="var">left</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">right</span>)</code></pre></div><div class="output "><span>Output</span><pre>2 1</pre></div></div>
+<p>The <code>!</code> after the name is how you see that a call is a macro: the code in that place was written by the macro. <code>swap!(left, right)</code> became the three lines of the macro, with <code>left</code> and <code>right</code> instead of <code>a</code> and <code>b</code>.</p>
+<h2>Why macros? Functions and macros</h2>
+<p>A function receives <strong>values</strong>. A macro receives <strong>code</strong>. That is why <code>swap</code> cannot be a function: a function gets copies of the two numbers and cannot change the caller&#x27;s variables. A macro writes <code>left = right</code> right where it is called.</p>
+<table class="ref"><tr><th>You need to</th><th>Use</th></tr><tr><td>compute a result from values</td><td>a function</td></tr><tr><td>compute a value before the program runs (a table size, a constant)</td><td><code>comptime</code> (see Compile-Time Values)</td></tr><tr><td>change the caller&#x27;s variables, by name</td><td>a macro with <code>name</code> parameters</td></tr><tr><td>take a piece of code to run (a loop body, an <code>if</code> body)</td><td>a macro with a <code>block</code> parameter</td></tr><tr><td>take a type, or declare a variable for the caller</td><td>a macro with <code>type</code> or <code>name</code> parameters</td></tr><tr><td>avoid writing the same few lines again and again</td><td>a macro, if a function cannot do it</td></tr></table>
+<div class="tip"><strong>Tip:</strong> Prefer a function whenever a function can do the job: it is checked once, it shows up in stack traces, and its arguments are computed once. Reach for a macro when you need what only code can do.</div>
+<h2>Parameter kinds</h2>
+<p>Each parameter has a kind that says what the call must pass. The macro checks it at the call, before anything else, so a wrong argument gets a clear error on that line.</p>
+<table class="ref"><tr><th>Kind</th><th>The call passes</th><th>It is put in</th></tr><tr><td><code>expr</code></td><td>any expression: <code>1 + 2</code>, <code>hero.Health</code>, <code>Next()</code></td><td>between parentheses, so <code>x * 2</code> with <code>1 + 2</code> is <code>(1 + 2) * 2</code></td></tr><tr><td><code>name</code></td><td>one name: a variable, a field name</td><td>as it is, so the macro can read, change or declare it</td></tr><tr><td><code>type</code></td><td>a type: <code>number</code>, <code>array&lt;string&gt;</code>, <code>Hero</code></td><td>as it is</td></tr><tr><td><code>block</code></td><td>a block <code>{ ... }</code>, which may come after the <code>)</code></td><td>as it is, braces included</td></tr></table>
+<h2>expr: an expression</h2>
+<p>An <code>expr</code> argument is put in between parentheses, so operators keep their meaning:</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">square</span>(<span class="var">expr</span> <span class="var">v</span>) <span class="op">=&gt;</span> <span class="var">v</span> <span class="oper">*</span> <span class="var">v</span>
+
+<span class="fn">post</span>(<span class="var">square</span><span class="oper">!</span>(<span class="num">1</span> <span class="oper">+</span> <span class="num">2</span>))
+<span class="fn">post</span>(<span class="var">square</span><span class="oper">!</span>(<span class="num">4</span>) <span class="oper">+</span> <span class="num">1</span>)</code></pre></div><div class="output "><span>Output</span><pre>9
+17</pre></div></div>
+<p>Without the parentheses <code>square!(1 + 2)</code> would be <code>1 + 2 * 1 + 2</code>, which is 5. With them it is <code>(1 + 2) * (1 + 2)</code>, which is 9.</p>
+<div class="note"><strong>Note:</strong> An <code>expr</code> argument is <strong>copied</strong>, not computed once: it runs every time the macro uses it. A call with a side effect runs twice here:</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">calls</span> <span class="oper">=</span> <span class="num">0</span>
+
+<span class="ty">number</span> <span class="call">Next</span>() {
+    <span class="var">calls</span> <span class="oper">+=</span> <span class="num">1</span>
+    <span class="kw">return</span> <span class="var">calls</span>
+}
+
+<span class="var">macro</span> <span class="call">square</span>(<span class="var">expr</span> <span class="var">v</span>) <span class="op">=&gt;</span> <span class="var">v</span> <span class="oper">*</span> <span class="var">v</span>
+
+<span class="fn">post</span>(<span class="var">square</span><span class="oper">!</span>(<span class="call">Next</span>()))
+<span class="fn">post</span>(<span class="str">&quot;Next ran &quot;</span> <span class="op">.:</span> <span class="var">calls</span> <span class="op">.:</span> <span class="str">&quot; times&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>2
+Next ran 2 times</pre></div></div>
+<p>When that matters, store the argument once in a variable inside a statement macro (<code>auto value = v</code>) and use the variable.</p>
+<h2>name: a variable of the caller</h2>
+<p>A <code>name</code> argument must be a single name. The macro can read it, assign to it, or even declare it, and the caller sees the result:</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">clampTo</span>(<span class="var">name</span> <span class="var">target</span><span class="punct">,</span> <span class="var">expr</span> <span class="var">low</span><span class="punct">,</span> <span class="var">expr</span> <span class="var">high</span>) {
+    <span class="kw">if</span> (<span class="var">target</span> <span class="oper">&lt;</span> <span class="var">low</span>) {
+        <span class="var">target</span> <span class="oper">=</span> <span class="var">low</span>
+    }
+    <span class="kw">if</span> (<span class="var">target</span> <span class="oper">&gt;</span> <span class="var">high</span>) {
+        <span class="var">target</span> <span class="oper">=</span> <span class="var">high</span>
+    }
+}
+
+<span class="var">macro</span> <span class="call">counter</span>(<span class="var">name</span> <span class="var">variable</span>) {
+    <span class="ty">number</span> <span class="var">variable</span> <span class="oper">=</span> <span class="num">0</span>
+}
+
+<span class="ty">number</span> <span class="var">health</span> <span class="oper">=</span> <span class="num">140</span>
+<span class="var">clampTo</span><span class="oper">!</span>(<span class="var">health</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">100</span>)
+<span class="fn">post</span>(<span class="var">health</span>)
+
+<span class="var">counter</span><span class="oper">!</span>(<span class="var">hits</span>)
+<span class="var">hits</span> <span class="oper">+=</span> <span class="num">3</span>
+<span class="fn">post</span>(<span class="var">hits</span>)</code></pre></div><div class="output "><span>Output</span><pre>100
+3</pre></div></div>
+<h2>type: a type</h2>
+<p>A <code>type</code> parameter stands where a type goes:</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">emptyList</span>(<span class="var">type</span> <span class="name">T</span><span class="punct">,</span> <span class="var">name</span> <span class="var">list</span>) {
+    <span class="ty">array</span><span class="oper">&lt;</span><span class="name">T</span><span class="oper">&gt;</span> <span class="var">list</span> <span class="oper">=</span> <span class="ty">array</span><span class="oper">&lt;</span><span class="name">T</span><span class="oper">&gt;</span>()
+}
+
+<span class="var">emptyList</span><span class="oper">!</span>(<span class="ty">string</span><span class="punct">,</span> <span class="var">names</span>)
+<span class="fn">push</span>(<span class="var">names</span><span class="punct">,</span> <span class="str">&quot;Ada&quot;</span>)
+<span class="fn">push</span>(<span class="var">names</span><span class="punct">,</span> <span class="str">&quot;Rui&quot;</span>)
+<span class="fn">post</span>(<span class="fn">len</span>(<span class="var">names</span>))</code></pre></div><div class="output "><span>Output</span><pre>2</pre></div></div>
+<h2>block: a piece of code</h2>
+<p>A <code>block</code> parameter takes a block <code>{ ... }</code>. When it is the last parameter, the block may follow the parentheses, so the call reads like <code>if</code> or <code>while</code>:</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">repeat</span>(<span class="var">expr</span> <span class="var">times</span><span class="punct">,</span> <span class="var">block</span> <span class="var">body</span>) {
+    <span class="kw">for</span> (<span class="ty">number</span> <span class="var">round</span> <span class="kw">in</span> <span class="num">0</span> <span class="op">..</span> <span class="var">times</span>) <span class="var">body</span>
+}
+
+<span class="var">macro</span> <span class="call">unless</span>(<span class="var">expr</span> <span class="var">condition</span><span class="punct">,</span> <span class="var">block</span> <span class="var">body</span>) {
+    <span class="kw">if</span> (<span class="kw">not</span> <span class="var">condition</span>) <span class="var">body</span>
+}
+
+<span class="var">repeat</span><span class="oper">!</span>(<span class="num">3</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;hello&quot;</span>)
+}
+
+<span class="ty">number</span> <span class="var">lives</span> <span class="oper">=</span> <span class="num">2</span>
+<span class="var">unless</span><span class="oper">!</span>(<span class="var">lives</span> <span class="oper">&gt;</span> <span class="num">3</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;few lives left&quot;</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>hello
+hello
+hello
+few lives left</pre></div></div>
+<p>The block can also go inside the parentheses, like any argument: <code>repeat!(2, { post(&quot;hi&quot;) })</code>.</p>
+<h2>Expression macros</h2>
+<p><code>macro name(...) =&gt; expression</code> makes a macro whose call is one value, usable anywhere an expression is: in <code>post</code>, in a condition, in another call. The whole expansion is put in between parentheses. A macro with <code>{ }</code> writes statements, so it is called on its own line.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">average</span>(<span class="var">expr</span> <span class="var">a</span><span class="punct">,</span> <span class="var">expr</span> <span class="var">b</span>) <span class="op">=&gt;</span> (<span class="var">a</span> <span class="oper">+</span> <span class="var">b</span>) <span class="oper">/</span> <span class="num">2</span>
+<span class="var">macro</span> <span class="call">isBetween</span>(<span class="var">expr</span> <span class="var">v</span><span class="punct">,</span> <span class="var">expr</span> <span class="var">low</span><span class="punct">,</span> <span class="var">expr</span> <span class="var">high</span>) <span class="op">=&gt;</span> <span class="var">v</span> <span class="oper">&gt;=</span> <span class="var">low</span> <span class="kw">and</span> <span class="var">v</span> <span class="oper">&lt;=</span> <span class="var">high</span>
+
+<span class="fn">post</span>(<span class="var">average</span><span class="oper">!</span>(<span class="num">10</span><span class="punct">,</span> <span class="num">20</span>))
+<span class="kw">if</span> (<span class="var">isBetween</span><span class="oper">!</span>(<span class="var">average</span><span class="oper">!</span>(<span class="num">3</span><span class="punct">,</span> <span class="num">5</span>)<span class="punct">,</span> <span class="num">1</span><span class="punct">,</span> <span class="num">10</span>)) {
+    <span class="fn">post</span>(<span class="str">&quot;inside&quot;</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>15
+inside</pre></div></div>
+<h2>Hygiene: the macro&#x27;s own variables stay its own</h2>
+<p>A variable the macro declares (like <code>tmp</code> in <code>swap</code>) gets a new name in each expansion. So it never clashes with a variable of the caller, and two calls never clash with each other:</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">swap</span>(<span class="var">name</span> <span class="var">a</span><span class="punct">,</span> <span class="var">name</span> <span class="var">b</span>) {
+    <span class="ty">auto</span> <span class="var">tmp</span> <span class="oper">=</span> <span class="var">a</span>
+    <span class="var">a</span> <span class="oper">=</span> <span class="var">b</span>
+    <span class="var">b</span> <span class="oper">=</span> <span class="var">tmp</span>
+}
+
+<span class="ty">number</span> <span class="var">tmp</span> <span class="oper">=</span> <span class="num">100</span>
+<span class="ty">number</span> <span class="var">other</span> <span class="oper">=</span> <span class="num">5</span>
+<span class="var">swap</span><span class="oper">!</span>(<span class="var">tmp</span><span class="punct">,</span> <span class="var">other</span>)
+<span class="fn">post</span>(<span class="var">tmp</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">other</span>)</code></pre></div><div class="output "><span>Output</span><pre>5 100</pre></div></div>
+<p>The same goes for the other direction: code you pass in a block uses <strong>your</strong> names. The loop variable of <code>repeat</code> below is the macro&#x27;s own, so <code>round</code> in the block is the caller&#x27;s variable:</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">repeat</span>(<span class="var">expr</span> <span class="var">times</span><span class="punct">,</span> <span class="var">block</span> <span class="var">body</span>) {
+    <span class="kw">for</span> (<span class="ty">number</span> <span class="var">round</span> <span class="kw">in</span> <span class="num">0</span> <span class="op">..</span> <span class="var">times</span>) <span class="var">body</span>
+}
+
+<span class="ty">number</span> <span class="var">round</span> <span class="oper">=</span> <span class="num">7</span>
+<span class="var">repeat</span><span class="oper">!</span>(<span class="num">2</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;round is still &quot;</span> <span class="op">.:</span> <span class="var">round</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>round is still 7
+round is still 7</pre></div></div>
+<p>When you <strong>want</strong> the block to see a variable of the macro, pass its name as a <code>name</code> parameter. A name that comes from the call is never renamed:</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">count</span>(<span class="var">name</span> <span class="var">index</span><span class="punct">,</span> <span class="var">expr</span> <span class="var">times</span><span class="punct">,</span> <span class="var">block</span> <span class="var">body</span>) {
+    <span class="kw">for</span> (<span class="ty">number</span> <span class="var">index</span> <span class="kw">in</span> <span class="num">0</span> <span class="op">..</span> <span class="var">times</span>) <span class="var">body</span>
+}
+
+<span class="var">count</span><span class="oper">!</span>(<span class="var">i</span><span class="punct">,</span> <span class="num">3</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;step &quot;</span> <span class="op">.:</span> <span class="var">i</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>step 0
+step 1
+step 2</pre></div></div>
+<h2>Macros that use macros</h2>
+<p>A macro may call other macros, and a call may have macro calls in its arguments. Each one is expanded in turn:</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">square</span>(<span class="var">expr</span> <span class="var">v</span>) <span class="op">=&gt;</span> <span class="var">v</span> <span class="oper">*</span> <span class="var">v</span>
+
+<span class="var">macro</span> <span class="call">check</span>(<span class="var">expr</span> <span class="var">value</span><span class="punct">,</span> <span class="var">expr</span> <span class="var">low</span><span class="punct">,</span> <span class="var">expr</span> <span class="var">high</span>) {
+    <span class="kw">if</span> (<span class="var">value</span> <span class="oper">&lt;</span> <span class="var">low</span> <span class="kw">or</span> <span class="var">value</span> <span class="oper">&gt;</span> <span class="var">high</span>) {
+        <span class="fn">report</span>(<span class="str">&quot;out of range: &quot;</span> <span class="op">.:</span> <span class="var">value</span>)
+    }
+}
+
+<span class="var">check</span><span class="oper">!</span>(<span class="var">square</span><span class="oper">!</span>(<span class="num">3</span>)<span class="punct">,</span> <span class="num">1</span><span class="punct">,</span> <span class="num">10</span>)
+<span class="fn">post</span>(<span class="str">&quot;in range&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>in range</pre></div></div>
+<p>A macro that calls itself would never end, so expansion stops after 64 levels with an error.</p>
+<h2>Errors</h2>
+<p>A call is checked against the macro before anything else, and the error points at the call:</p>
+<div class="example"><h3>Example with an error</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">swap</span>(<span class="var">name</span> <span class="var">a</span><span class="punct">,</span> <span class="var">name</span> <span class="var">b</span>) {
+    <span class="ty">auto</span> <span class="var">tmp</span> <span class="oper">=</span> <span class="var">a</span>
+    <span class="var">a</span> <span class="oper">=</span> <span class="var">b</span>
+    <span class="var">b</span> <span class="oper">=</span> <span class="var">tmp</span>
+}
+
+<span class="var">swap</span><span class="oper">!</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">2</span>)</code></pre></div><div class="output bad"><span>Error</span><pre>error: argument 1 of swap!: expected a name, got &#x27;1&#x27;</pre></div></div>
+<table class="ref"><tr><th>Mistake</th><th>Error</th></tr><tr><td>a macro that was never declared</td><td><code>unknown macro &#x27;nope!&#x27;</code></td></tr><tr><td>too many or too few arguments</td><td><code>swap! takes 2 argument(s), got 1</code></td></tr><tr><td>an argument of the wrong kind</td><td><code>argument 1 of swap!: expected a name, got &#x27;1&#x27;</code></td></tr><tr><td>a macro that calls itself forever</td><td><code>macro expansion is too deep (over 64 levels)</code></td></tr><tr><td>a parameter kind that does not exist</td><td><code>unknown macro parameter kind &#x27;thing&#x27; (expr, name, type or block)</code></td></tr></table>
+<p>Errors in the code a macro wrote (a wrong type, an unknown variable) are reported by the checker as usual, at the line of the call:</p>
+<div class="example"><h3>Example with an error</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="var">macro</span> <span class="call">announce</span>(<span class="var">expr</span> <span class="var">value</span>) {
+    <span class="ty">number</span> <span class="var">shown</span> <span class="oper">=</span> <span class="var">value</span>
+    <span class="fn">post</span>(<span class="var">shown</span>)
+}
+
+<span class="var">announce</span><span class="oper">!</span>(<span class="str">&quot;ten&quot;</span>)</code></pre></div><div class="output bad"><span>Error</span><pre>error: &#x27;shown__1&#x27;: expected number, got string
+help: convert the text with Text.toNumber(...)</pre></div></div>
+<p>A variable the macro declares shows its expansion number in messages: <code>shown__1</code> is the <code>shown</code> of the first expansion in the file.</p>
+<h2>Rules</h2>
+<ul><li>A macro is declared at the top level of a file and can be called anywhere in that file, also above its declaration.</li><li>A macro is not exported: each file declares the macros it uses (linking macros from other files is planned).</li><li>A <code>{ }</code> macro writes statements right where it is called; it is not a function call and has no scope of its own, which is why its variables are renamed.</li><li>A macro cannot declare another macro, and its body cannot use template strings yet (join text with <code>.:</code>).</li><li>Macros are expanded the same way by <code>clpp-boot</code> and by the compiler, so both runtimes run the same code.</li></ul>
+<h2>When to use a macro</h2>
+<ul><li><strong>Good:</strong> changing the caller&#x27;s variables (<code>swap!</code>, <code>clampTo!</code>), wrapping a block (<code>repeat!</code>, <code>unless!</code>), declaring things that follow a pattern (<code>counter!</code>, <code>emptyList!</code>), short checks that should show the caller&#x27;s line.</li><li><strong>Better as a function:</strong> anything that only computes a result from values. A function is checked once, its arguments run once, and it appears in stack traces.</li><li><strong>Better as <code>comptime</code>:</strong> a value that can be computed before the program runs.</li><li><strong>Avoid:</strong> big macros, macros that hide a <code>return</code> or a <code>break</code> from the reader, and <code>expr</code> arguments with side effects (they may run more than once).</li></ul>
+<h2>In the editor</h2>
+<ul><li>Hovering a call such as <code>swap!(left, right)</code> shows the macro and the exact code the call expands to.</li><li><strong>Go to Definition</strong> (F12) on a call jumps to its <code>macro</code> line.</li><li>The snippets <code>macro</code> and <code>macro=&gt;</code> write the two forms.</li></ul>
+<hr><div class="pager"><a href="compile_time_values.html">&#10094; Previous</a><span></span><a href="text.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
+for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}
+document.getElementById('menu').onclick=()=>document.querySelector('aside').classList.toggle('open');
+const root=document.documentElement,saved=(()=>{try{return localStorage.getItem('clpp-theme')}catch(e){return null}})();
+if(saved)root.dataset.theme=saved;
+document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
+try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
+const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
+</script></body></html>

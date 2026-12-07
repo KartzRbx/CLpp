@@ -522,6 +522,10 @@ impl Server {
         let (uri, line, col) = Self::position(params);
         let Some(a) = self.usable(&uri) else { return Json::Null };
         let Some(i) = analysis::token_at(&a.tokens, line, col) else { return Json::Null };
+        // `swap!(x, y)`: the macro and what the call expands to.
+        if let Some((_, _, text)) = crate::macros::hover(&a.tokens, i) {
+            return Json::obj(vec![("contents", Json::obj(vec![("kind", Json::str("markdown")), ("value", Json::str(text))]))]);
+        }
         match analysis::resolve(&a, i) {
             Some(sym) => Json::obj(vec![(
                 "contents",
@@ -543,6 +547,11 @@ impl Server {
                 }
             }
             return Json::Null;
+        }
+        // `swap!(...)`: jump to `macro swap`.
+        if let Some((l, c, _)) = crate::macros::hover(&a.tokens, i) {
+            let name_len = a.tokens[i].text.chars().count();
+            return Json::obj(vec![("uri", Json::str(uri.clone())), ("range", range(l, c, name_len))]);
         }
         match analysis::resolve(&a, i) {
             Some(sym) if sym.kind != SymKind::Builtin && !sym.path.to_string_lossy().starts_with('@') => {

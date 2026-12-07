@@ -658,3 +658,40 @@ void TestParseStopsAtTheFirstError() {
         assertEqual(error, "expected ')' after expression at 2:8")
     }
 }
+
+void TestMacrosExpandBeforeParsing() {
+    string source =
+        "macro swap(name a, name b) {\n"
+        .: "    auto tmp = a\n"
+        .: "    a = b\n"
+        .: "    b = tmp\n"
+        .: "}\n"
+        .: "macro twice(expr x) => x * 2\n"
+        .: "number tmp = twice!(1 + 2)\n"
+        .: "number other = 1\n"
+        .: "swap!(tmp, other)\n"
+    Ast.Module module = Parsing.ParseAll(source, Lexing.Lex(source))
+    assertEqual(len(module.Errors), 0)
+    << tmp, other, then the three statements of swap!: the macro's own tmp is renamed.
+    assertEqual(len(module.Declarations), 5)
+    assertEqual(module.Declarations[0].Name, "tmp")
+    assertEqual(module.Declarations[2].Name, "tmp__2")
+}
+
+void TestWrongMacroCallsAreErrors() {
+    string source =
+        "macro swap(name a, name b) { a = b }\n"
+        .: "swap!(1, y)\n"
+        .: "swap!(x)\n"
+        .: "nope!(1)\n"
+        .: "macro loop(expr x) { loop!(x) }\n"
+        .: "loop!(1)\n"
+        .: "macro bad(thing x) { }\n"
+    Ast.Module module = Parsing.ParseAll(source, Lexing.Lex(source))
+    assertEqual(len(module.Errors), 5)
+    assertEqual(module.Errors[0], "unknown macro parameter kind 'thing' (expr, name, type or block) at 7:11")
+    assertEqual(module.Errors[1], "argument 1 of swap!: expected a name, got '1' at 2:1")
+    assertEqual(module.Errors[2], "swap! takes 2 argument(s), got 1 at 3:1")
+    assertEqual(module.Errors[3], "unknown macro 'nope!': declare it with macro nope(...) { ... } at 4:1")
+    assertEqual(module.Errors[4], "macro expansion is too deep (over 64 levels): does loop! call itself? at 6:1")
+}

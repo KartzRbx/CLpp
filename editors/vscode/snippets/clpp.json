@@ -68,6 +68,22 @@
     ],
     "description": "Value computed by the compiler (no variables, no output)"
   },
+  "Macro": {
+    "prefix": "macro",
+    "body": [
+      "macro ${1:name}(${2|expr,name,type,block|} ${3:value}) {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Macro: its code takes the place of each name!(...) call, before the program is checked"
+  },
+  "Expression macro": {
+    "prefix": "macro=>",
+    "body": [
+      "macro ${1:name}(expr ${2:x}) => ${0:$2 * 2}"
+    ],
+    "description": "Macro whose call is one value: name!(...) becomes ( ... )"
+  },
   "Def": {
     "prefix": "def",
     "body": [

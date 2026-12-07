@@ -35,6 +35,8 @@ mod json;
 mod lex;
 #[path = "../runtime/lsp.rs"]
 mod lsp;
+#[path = "../runtime/macros.rs"]
+mod macros;
 #[path = "../runtime/packages.rs"]
 mod packages;
 #[path = "../runtime/parse.rs"]

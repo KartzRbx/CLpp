@@ -1359,3 +1359,80 @@
 @97cf823943 Uma execução para depois de 10 segundos, então um laço sem fim não trava a página.
 @e87b28f2af Aqui a recursão vai até 250 chamadas de profundidade (a pilha do navegador é pequena); o `clpp-boot` permite 20000.
 @85734e3c99 O navegador não pode rodar outros programas nem abrir sockets: `Process.run`, `Net` e `Https` falham aqui, e funções `extern` (FFI) não carregam bibliotecas nativas. Use o `clpp-boot` para isso.
+@ab6c3441a2 CL++ Macros
+@899bd694d2 Macros
+@92438f9a89 Uma macro é código que escreve código. Você a declara uma vez com `macro`, e cada chamada `nome!(...)` é trocada pelo código da macro, com os argumentos no lugar dos parâmetros. Isso acontece antes de o programa ser checado ou rodar: o checador de tipos, o interpretador e o compilador só veem o código que a macro escreveu.
+@aa37e66b4b O `!` depois do nome mostra que a chamada é de uma macro: o código naquele lugar foi escrito por ela. `swap!(left, right)` virou as três linhas da macro, com `left` e `right` no lugar de `a` e `b`.
+@d58ce21089 Por que macros? Funções e macros
+@908e785468 Uma função recebe **valores**. Uma macro recebe **código**. Por isso `swap` não pode ser uma função: a função recebe cópias dos dois números e não consegue mudar as variáveis de quem chamou. A macro escreve `left = right` bem no lugar da chamada.
+@70691ed849 Você precisa
+@4e77eeedbe calcular um resultado a partir de valores
+@fca5763a93 uma função
+@e6331a99dc calcular um valor antes de o programa rodar (o tamanho de uma tabela, uma constante)
+@d5bd0ab62a `comptime` (veja Valores em Tempo de Compilação)
+@1c71dfcc09 mudar as variáveis de quem chamou, pelo nome
+@59c8ee9582 uma macro com parâmetros `name`
+@158a52c9a6 receber um pedaço de código para rodar (o corpo de um laço, de um `if`)
+@438c98c249 uma macro com um parâmetro `block`
+@003d5d8b34 receber um tipo, ou declarar uma variável para quem chamou
+@13ac2703ec uma macro com parâmetros `type` ou `name`
+@5913dbb03a não escrever as mesmas poucas linhas de novo e de novo
+@e3b5350348 uma macro, se uma função não resolver
+@a7381c597f Prefira uma função sempre que uma função resolver: ela é checada uma vez, aparece no rastro de erros e seus argumentos são calculados uma vez só. Use uma macro quando precisar do que só código consegue fazer.
+@2d3f957f55 Tipos de parâmetro
+@78455d545d Cada parâmetro tem um tipo que diz o que a chamada deve passar. A macro confere isso na chamada, antes de tudo, então um argumento errado gera um erro claro naquela linha.
+@db62d1b308 A chamada passa
+@07f2a9c355 Entra no código
+@fd733c2174 qualquer expressão: `1 + 2`, `hero.Health`, `Next()`
+@8ceb63d46b entre parênteses, então `x * 2` com `1 + 2` vira `(1 + 2) * 2`
+@13f80707b8 um nome: uma variável, o nome de um campo
+@2f65c33a80 do jeito que veio, então a macro pode ler, mudar ou declarar
+@dc3fdfa707 um tipo: `number`, `array<string>`, `Hero`
+@42ca1d0b92 do jeito que veio
+@a3a4a136a6 um bloco `{ ... }`, que pode vir depois do `)`
+@95ce233fbe do jeito que veio, com as chaves
+@dd0efdb944 expr: uma expressão
+@f1c3a3d6eb Um argumento `expr` entra entre parênteses, então os operadores mantêm o sentido:
+@9ffd7a700f Sem os parênteses, `square!(1 + 2)` seria `1 + 2 * 1 + 2`, que dá 5. Com eles é `(1 + 2) * (1 + 2)`, que dá 9.
+@febe1b281d Um argumento `expr` é **copiado**, não calculado uma vez: ele roda toda vez que a macro o usa. Aqui uma chamada com efeito colateral roda duas vezes:
+@108d0a1c1f Quando isso importa, guarde o argumento uma vez numa variável dentro de uma macro de comandos (`auto value = v`) e use a variável.
+@7fd47cb9c9 name: uma variável de quem chamou
+@877920feda Um argumento `name` precisa ser um nome só. A macro pode ler, atribuir ou até declarar esse nome, e quem chamou vê o resultado:
+@41bde0df7a type: um tipo
+@8406e4d5fe Um parâmetro `type` fica onde vai um tipo:
+@90c47ae663 block: um pedaço de código
+@d300a0e29a Um parâmetro `block` recebe um bloco `{ ... }`. Quando é o último parâmetro, o bloco pode vir depois dos parênteses, e a chamada fica parecida com `if` ou `while`:
+@bb1c584f6d O bloco também pode ir dentro dos parênteses, como qualquer argumento: `repeat!(2, { post("hi") })`.
+@1cf29456f1 Macros de expressão
+@834a845b2d `macro nome(...) => expressão` cria uma macro cuja chamada é um valor, que pode ir em qualquer lugar onde cabe uma expressão: num `post`, numa condição, em outra chamada. A expansão inteira fica entre parênteses. Uma macro com `{ }` escreve comandos, então é chamada numa linha própria.
+@c7c4f0d3d9 Higiene: as variáveis da macro são só dela
+@63a407a3da Uma variável que a macro declara (como `tmp` em `swap`) ganha um nome novo em cada expansão. Assim ela nunca se mistura com uma variável de quem chamou, e duas chamadas nunca se misturam entre si:
+@30ecb7478e O mesmo vale no outro sentido: o código que você passa num bloco usa os **seus** nomes. A variável do laço de `repeat` abaixo é da macro, então `round` no bloco é a variável de quem chamou:
+@b3852ebded Quando você **quer** que o bloco veja uma variável da macro, passe o nome dela como parâmetro `name`. Um nome que veio da chamada nunca é renomeado:
+@e9954fe90a Macros que usam macros
+@d341512a5e Uma macro pode chamar outras macros, e uma chamada pode ter chamadas de macro nos argumentos. Cada uma é expandida na sua vez:
+@e77ad5c02b Uma macro que chama a si mesma não terminaria nunca, então a expansão para depois de 64 níveis com um erro.
+@fc9505b0d1 A chamada é conferida com a macro antes de tudo, e o erro aponta para a chamada:
+@76ea6c0ec4 Engano
+@7f2f6a15cf Erro
+@4053e279db uma macro que nunca foi declarada
+@eacd5632c9 argumentos de mais ou de menos
+@82226c6689 um argumento do tipo errado
+@64fad006f1 uma macro que chama a si mesma para sempre
+@9bcdbb0be3 um tipo de parâmetro que não existe
+@88cc2b0d2e Erros no código que a macro escreveu (um tipo errado, uma variável desconhecida) são apontados pelo checador como sempre, na linha da chamada:
+@cd439828e2 Uma variável declarada pela macro aparece nas mensagens com o número da expansão: `shown__1` é o `shown` da primeira expansão do arquivo.
+@9ef2ed1d84 Uma macro é declarada no nível de cima do arquivo e pode ser chamada em qualquer lugar desse arquivo, inclusive acima da declaração.
+@b280347255 Uma macro não é exportada: cada arquivo declara as macros que usa (usar macros de outros arquivos com `link` está planejado).
+@82d4231039 Uma macro com `{ }` escreve comandos bem no lugar da chamada; ela não é uma chamada de função e não tem escopo próprio, e é por isso que as variáveis dela são renomeadas.
+@9f5ce78de3 Uma macro não pode declarar outra macro, e o corpo dela ainda não pode usar template strings (junte texto com `.:`).
+@b36bd7c3cb O `clpp-boot` e o compilador expandem as macros do mesmo jeito, então os dois motores rodam o mesmo código.
+@2adc631005 Quando usar uma macro
+@199d636d83 **Bom:** mudar variáveis de quem chamou (`swap!`, `clampTo!`), envolver um bloco (`repeat!`, `unless!`), declarar coisas que seguem um padrão (`counter!`, `emptyList!`), checagens curtas que devem mostrar a linha de quem chamou.
+@b8876c4af6 **Melhor como função:** tudo que só calcula um resultado a partir de valores. A função é checada uma vez, os argumentos rodam uma vez e ela aparece no rastro de erros.
+@d7de6713e4 **Melhor como `comptime`:** um valor que dá para calcular antes de o programa rodar.
+@f680fadb91 **Evite:** macros grandes, macros que escondem um `return` ou um `break` de quem lê, e argumentos `expr` com efeito colateral (podem rodar mais de uma vez).
+@b36ba36510 No editor
+@1beea675d5 Passar o mouse sobre uma chamada como `swap!(left, right)` mostra a macro e o código exato que a chamada gera.
+@e6d0872699 **Ir para Definição** (F12) numa chamada leva até a linha da `macro`.
+@6d4e4f569d Os snippets `macro` e `macro=>` escrevem as duas formas.

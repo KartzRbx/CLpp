@@ -66,6 +66,8 @@ pub fn parse(tokens: Vec<Token>, file: &str, default_name: &str) -> PResult<Prog
 /// Parses the whole file, going on after a syntax error at the next statement:
 /// the program (without the broken statements) and every error, in order.
 pub fn parse_all(tokens: Vec<Token>, file: &str, default_name: &str) -> (Program, Vec<String>) {
+    // Macros are expanded first: the parser only sees ordinary code.
+    let (tokens, macro_errors) = crate::macros::expand(tokens, file);
     let mut parser = Parser { toks: tokens, pos: 0, file, template: Vec::new(), next_is_value: false, errors: Vec::new(), attrs: Vec::new(), attr_at: (0, 0) };
     let program = match parser.program(default_name) {
         Ok(p) => p,
@@ -74,7 +76,8 @@ pub fn parse_all(tokens: Vec<Token>, file: &str, default_name: &str) -> (Program
             Program { module_name: default_name.to_string(), items: Vec::new(), styles: Vec::new() }
         }
     };
-    let mut errors = parser.errors;
+    let mut errors = macro_errors;
+    errors.extend(parser.errors);
     errors.dedup();
     errors.truncate(MAX_SYNTAX_ERRORS);
     (program, errors)

@@ -16,6 +16,9 @@
       "include": "#strings"
     },
     {
+      "include": "#macros"
+    },
+    {
       "include": "#numbers"
     },
     {
@@ -707,6 +710,60 @@
           "name": "variable.other.property.clpp"
         }
       }
+    },
+    "macros": {
+      "patterns": [
+        {
+          "comment": "macro swap(name a, name b) { ... }",
+          "begin": "\\b(macro)\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*(\\()",
+          "beginCaptures": {
+            "1": {
+              "name": "keyword.other.macro.clpp"
+            },
+            "2": {
+              "name": "entity.name.function.macro.clpp"
+            },
+            "3": {
+              "name": "punctuation.definition.parameters.begin.clpp"
+            }
+          },
+          "end": "\\)",
+          "endCaptures": {
+            "0": {
+              "name": "punctuation.definition.parameters.end.clpp"
+            }
+          },
+          "patterns": [
+            {
+              "match": "\\b(expr|name|type|block)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+              "captures": {
+                "1": {
+                  "name": "storage.type.macro-parameter.clpp"
+                },
+                "2": {
+                  "name": "variable.parameter.clpp"
+                }
+              }
+            },
+            {
+              "match": ",",
+              "name": "punctuation.separator.parameter.clpp"
+            }
+          ]
+        },
+        {
+          "comment": "swap!(x, y): a macro call",
+          "match": "\\b([A-Za-z_][A-Za-z0-9_]*)(!)(?=\\s*\\()",
+          "captures": {
+            "1": {
+              "name": "entity.name.function.macro.clpp"
+            },
+            "2": {
+              "name": "keyword.operator.macro.clpp"
+            }
+          }
+        }
+      ]
     }
   }
 }

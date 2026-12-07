@@ -1353,13 +1353,238 @@ void Log(string text) {
     ]),
 ]}
 
+MACROS = {"title": "Macros", "menu": "CL++ Macros", "blocks": [
+    ("p", "A macro is code that writes code. You declare it once with `macro`, and every call `name!(...)` is replaced by the macro's code, with the arguments put in its place. This happens before the program is checked or run: the type checker, the interpreter and the compiler only ever see the code the macro wrote."),
+    ("syntax", """macro name(kind parameter, ...) {
+    statements
+}
+
+macro name(kind parameter, ...) => expression
+
+name!(arguments)"""),
+    ("example", """macro swap(name a, name b) {
+    auto tmp = a
+    a = b
+    b = tmp
+}
+
+number left = 1
+number right = 2
+swap!(left, right)
+post(left .: " " .: right)"""),
+    ("p", "The `!` after the name is how you see that a call is a macro: the code in that place was written by the macro. `swap!(left, right)` became the three lines of the macro, with `left` and `right` instead of `a` and `b`."),
+
+    ("h2", "Why macros? Functions and macros"),
+    ("p", "A function receives **values**. A macro receives **code**. That is why `swap` cannot be a function: a function gets copies of the two numbers and cannot change the caller's variables. A macro writes `left = right` right where it is called."),
+    ("table", [
+        ["You need to", "Use"],
+        ["compute a result from values", "a function"],
+        ["compute a value before the program runs (a table size, a constant)", "`comptime` (see Compile-Time Values)"],
+        ["change the caller's variables, by name", "a macro with `name` parameters"],
+        ["take a piece of code to run (a loop body, an `if` body)", "a macro with a `block` parameter"],
+        ["take a type, or declare a variable for the caller", "a macro with `type` or `name` parameters"],
+        ["avoid writing the same few lines again and again", "a macro, if a function cannot do it"],
+    ]),
+    ("tip", "Prefer a function whenever a function can do the job: it is checked once, it shows up in stack traces, and its arguments are computed once. Reach for a macro when you need what only code can do."),
+
+    ("h2", "Parameter kinds"),
+    ("p", "Each parameter has a kind that says what the call must pass. The macro checks it at the call, before anything else, so a wrong argument gets a clear error on that line."),
+    ("table", [
+        ["Kind", "The call passes", "It is put in"],
+        ["`expr`", "any expression: `1 + 2`, `hero.Health`, `Next()`", "between parentheses, so `x * 2` with `1 + 2` is `(1 + 2) * 2`"],
+        ["`name`", "one name: a variable, a field name", "as it is, so the macro can read, change or declare it"],
+        ["`type`", "a type: `number`, `array<string>`, `Hero`", "as it is"],
+        ["`block`", "a block `{ ... }`, which may come after the `)`", "as it is, braces included"],
+    ]),
+
+    ("h2", "expr: an expression"),
+    ("p", "An `expr` argument is put in between parentheses, so operators keep their meaning:"),
+    ("example", """macro square(expr v) => v * v
+
+post(square!(1 + 2))
+post(square!(4) + 1)"""),
+    ("p", "Without the parentheses `square!(1 + 2)` would be `1 + 2 * 1 + 2`, which is 5. With them it is `(1 + 2) * (1 + 2)`, which is 9."),
+    ("note", "An `expr` argument is **copied**, not computed once: it runs every time the macro uses it. A call with a side effect runs twice here:"),
+    ("example", """number calls = 0
+
+number Next() {
+    calls += 1
+    return calls
+}
+
+macro square(expr v) => v * v
+
+post(square!(Next()))
+post("Next ran " .: calls .: " times")"""),
+    ("p", "When that matters, store the argument once in a variable inside a statement macro (`auto value = v`) and use the variable."),
+
+    ("h2", "name: a variable of the caller"),
+    ("p", "A `name` argument must be a single name. The macro can read it, assign to it, or even declare it, and the caller sees the result:"),
+    ("example", """macro clampTo(name target, expr low, expr high) {
+    if (target < low) {
+        target = low
+    }
+    if (target > high) {
+        target = high
+    }
+}
+
+macro counter(name variable) {
+    number variable = 0
+}
+
+number health = 140
+clampTo!(health, 0, 100)
+post(health)
+
+counter!(hits)
+hits += 3
+post(hits)"""),
+
+    ("h2", "type: a type"),
+    ("p", "A `type` parameter stands where a type goes:"),
+    ("example", """macro emptyList(type T, name list) {
+    array<T> list = array<T>()
+}
+
+emptyList!(string, names)
+push(names, "Ada")
+push(names, "Rui")
+post(len(names))"""),
+
+    ("h2", "block: a piece of code"),
+    ("p", "A `block` parameter takes a block `{ ... }`. When it is the last parameter, the block may follow the parentheses, so the call reads like `if` or `while`:"),
+    ("example", """macro repeat(expr times, block body) {
+    for (number round in 0 .. times) body
+}
+
+macro unless(expr condition, block body) {
+    if (not condition) body
+}
+
+repeat!(3) {
+    post("hello")
+}
+
+number lives = 2
+unless!(lives > 3) {
+    post("few lives left")
+}"""),
+    ("p", "The block can also go inside the parentheses, like any argument: `repeat!(2, { post(\"hi\") })`."),
+
+    ("h2", "Expression macros"),
+    ("p", "`macro name(...) => expression` makes a macro whose call is one value, usable anywhere an expression is: in `post`, in a condition, in another call. The whole expansion is put in between parentheses. A macro with `{ }` writes statements, so it is called on its own line."),
+    ("example", """macro average(expr a, expr b) => (a + b) / 2
+macro isBetween(expr v, expr low, expr high) => v >= low and v <= high
+
+post(average!(10, 20))
+if (isBetween!(average!(3, 5), 1, 10)) {
+    post("inside")
+}"""),
+
+    ("h2", "Hygiene: the macro's own variables stay its own"),
+    ("p", "A variable the macro declares (like `tmp` in `swap`) gets a new name in each expansion. So it never clashes with a variable of the caller, and two calls never clash with each other:"),
+    ("example", """macro swap(name a, name b) {
+    auto tmp = a
+    a = b
+    b = tmp
+}
+
+number tmp = 100
+number other = 5
+swap!(tmp, other)
+post(tmp .: " " .: other)"""),
+    ("p", "The same goes for the other direction: code you pass in a block uses **your** names. The loop variable of `repeat` below is the macro's own, so `round` in the block is the caller's variable:"),
+    ("example", """macro repeat(expr times, block body) {
+    for (number round in 0 .. times) body
+}
+
+number round = 7
+repeat!(2) {
+    post("round is still " .: round)
+}"""),
+    ("p", "When you **want** the block to see a variable of the macro, pass its name as a `name` parameter. A name that comes from the call is never renamed:"),
+    ("example", """macro count(name index, expr times, block body) {
+    for (number index in 0 .. times) body
+}
+
+count!(i, 3) {
+    post("step " .: i)
+}"""),
+
+    ("h2", "Macros that use macros"),
+    ("p", "A macro may call other macros, and a call may have macro calls in its arguments. Each one is expanded in turn:"),
+    ("example", """macro square(expr v) => v * v
+
+macro check(expr value, expr low, expr high) {
+    if (value < low or value > high) {
+        report("out of range: " .: value)
+    }
+}
+
+check!(square!(3), 1, 10)
+post("in range")"""),
+    ("p", "A macro that calls itself would never end, so expansion stops after 64 levels with an error."),
+
+    ("h2", "Errors"),
+    ("p", "A call is checked against the macro before anything else, and the error points at the call:"),
+    ("error", """macro swap(name a, name b) {
+    auto tmp = a
+    a = b
+    b = tmp
+}
+
+swap!(1, 2)"""),
+    ("table", [
+        ["Mistake", "Error"],
+        ["a macro that was never declared", "`unknown macro 'nope!'`"],
+        ["too many or too few arguments", "`swap! takes 2 argument(s), got 1`"],
+        ["an argument of the wrong kind", "`argument 1 of swap!: expected a name, got '1'`"],
+        ["a macro that calls itself forever", "`macro expansion is too deep (over 64 levels)`"],
+        ["a parameter kind that does not exist", "`unknown macro parameter kind 'thing' (expr, name, type or block)`"],
+    ]),
+    ("p", "Errors in the code a macro wrote (a wrong type, an unknown variable) are reported by the checker as usual, at the line of the call:"),
+    ("error", """macro announce(expr value) {
+    number shown = value
+    post(shown)
+}
+
+announce!("ten")"""),
+
+    ("p", "A variable the macro declares shows its expansion number in messages: `shown__1` is the `shown` of the first expansion in the file."),
+
+    ("h2", "Rules"),
+    ("list", [
+        "A macro is declared at the top level of a file and can be called anywhere in that file, also above its declaration.",
+        "A macro is not exported: each file declares the macros it uses (linking macros from other files is planned).",
+        "A `{ }` macro writes statements right where it is called; it is not a function call and has no scope of its own, which is why its variables are renamed.",
+        "A macro cannot declare another macro, and its body cannot use template strings yet (join text with `.:`).",
+        "Macros are expanded the same way by `clpp-boot` and by the compiler, so both runtimes run the same code.",
+    ]),
+
+    ("h2", "When to use a macro"),
+    ("list", [
+        "**Good:** changing the caller's variables (`swap!`, `clampTo!`), wrapping a block (`repeat!`, `unless!`), declaring things that follow a pattern (`counter!`, `emptyList!`), short checks that should show the caller's line.",
+        "**Better as a function:** anything that only computes a result from values. A function is checked once, its arguments run once, and it appears in stack traces.",
+        "**Better as `comptime`:** a value that can be computed before the program runs.",
+        "**Avoid:** big macros, macros that hide a `return` or a `break` from the reader, and `expr` arguments with side effects (they may run more than once).",
+    ]),
+
+    ("h2", "In the editor"),
+    ("list", [
+        "Hovering a call such as `swap!(left, right)` shows the macro and the exact code the call expands to.",
+        "**Go to Definition** (F12) on a call jumps to its `macro` line.",
+        "The snippets `macro` and `macro=>` write the two forms.",
+    ]),
+]}
+
 CONCEPT_INSERTS = [
     ("Lambdas", [ATTRIBUTES]),
     ("Methods", [VISIBILITY, OPERATORS, VALUE_DEFS, VECTORS, COLLECTIONS, ITERATORS, TASKS]),
     ("Enums", [ENUM_DATA]),
     ("Inheritance", [ABSTRACT_FINAL]),
     ("Exceptions", [TYPED_ERRORS, DEFER]),
-    ("Modules", [EXPORTING, PACKAGES, FILE_HEADERS, NATIVE, COMPTIME]),
+    ("Modules", [EXPORTING, PACKAGES, FILE_HEADERS, NATIVE, COMPTIME, MACROS]),
     ("Type Conversion", [NUMBER_RULES, TYPEOF]),
     ("Table Functions", [COLLECTION_RULES]),
     ("Benchmarks", [PRACTICES, PERFORMANCE]),

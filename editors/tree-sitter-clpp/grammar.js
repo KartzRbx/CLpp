@@ -47,10 +47,22 @@ module.exports = grammar({
     style_header: ($) => seq('!', 'style', commaSep1($.naming_rule)),
     naming_rule: ($) => seq(field('target', $.identifier), '=', field('convention', $.identifier)),
 
-    _item: ($) => choice($.link, $.attribute, $.export_declaration, $._declaration, $._statement),
+    _item: ($) => choice($.link, $.attribute, $.macro_declaration, $.export_declaration, $._declaration, $._statement),
 
     // `!deprecated("use Start")`, `!mustuse`, `!test` above a function or method.
     attribute: ($) => prec.right(1, seq('!', field('name', choice('deprecated', 'mustuse', 'test')), optional(seq('(', $.string, ')')))),
+
+    // `macro swap(name a, name b) { ... }` or `macro twice(expr x) => x * 2`.
+    macro_declaration: ($) => seq(
+      'macro',
+      field('name', $.identifier),
+      '(',
+      commaSep($.macro_parameter),
+      ')',
+      field('body', choice($.block, seq('=>', $._expression))),
+    ),
+    // The kind is expr, name, type or block.
+    macro_parameter: ($) => seq(field('kind', $.identifier), field('name', $.identifier)),
 
     link: ($) => seq('link', field('path', choice($.string, $.std_module)), optional(seq('as', field('alias', $.identifier)))),
     std_module: ($) => seq('@', $.identifier, repeat(seq('.', $.identifier))),
@@ -163,6 +175,8 @@ module.exports = grammar({
     ),
 
     block: ($) => prec.dynamic(1, seq('{', repeat($._statement), '}')),
+    // Inside a macro a `block` parameter stands where a block goes.
+    _body: ($) => choice($.block, $.identifier),
 
     variable_declaration: ($) => prec.dynamic(2, prec.right(seq(
       optional('const'),
@@ -174,12 +188,12 @@ module.exports = grammar({
     if_statement: ($) => prec.right(seq(
       'if',
       $.condition,
-      field('consequence', $.block),
-      optional(seq('else', field('alternative', choice($.if_statement, $.block)))),
+      field('consequence', $._body),
+      optional(seq('else', field('alternative', choice($.if_statement, $._body)))),
     )),
     condition: ($) => seq('(', $._expression, ')'),
-    while_statement: ($) => seq('while', $.condition, field('body', $.block)),
-    do_statement: ($) => seq('do', field('body', $.block), 'while', $.condition),
+    while_statement: ($) => seq('while', $.condition, field('body', $._body)),
+    do_statement: ($) => seq('do', field('body', $._body), 'while', $.condition),
     for_statement: ($) => seq(
       'for',
       '(',
@@ -188,7 +202,7 @@ module.exports = grammar({
       'in',
       field('items', $._expression),
       ')',
-      field('body', $.block),
+      field('body', $._body),
     ),
     guard_statement: ($) => seq('guard', $.condition, 'else', $.block),
     match_statement: ($) => seq('match', $.condition, '{', repeat($.match_case), '}'),
@@ -224,6 +238,7 @@ module.exports = grammar({
       $.typed_collection,
       $.lambda,
       $.comptime,
+      $.macro_call,
       $.builtin_call,
       $.this_member,
       $.this,
@@ -280,6 +295,16 @@ module.exports = grammar({
     lambda: ($) => seq('func', $.parameters, optional(seq('->', $._return_type)), $.block),
     // `comptime { return 1024 * 512 }`: run by the compiler.
     comptime: ($) => seq('comptime', $.block),
+    // `swap!(x, y)`, `repeat!(3) { ... }`: replaced by the macro's code.
+    macro_call: ($) => prec.right(PREC.call, seq(
+      field('macro', $.identifier),
+      '!',
+      field('arguments', $.macro_arguments),
+      optional(field('block', $.block)),
+    )),
+    // A type argument only where it cannot be an expression (`array<T>`).
+    macro_arguments: ($) => seq('(', commaSep(choice($._expression, alias($._generic_type, $.type), $.block)), ')'),
+    _generic_type: ($) => seq($.type_path, $.type_arguments),
     builtin_call: ($) => seq(field('function', choice('post', 'report', 'warn')), $.arguments),
     this_member: ($) => seq('@', field('name', $.identifier)),
     this: (_) => '@this',

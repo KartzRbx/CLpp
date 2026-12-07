@@ -19,10 +19,21 @@ NamingRule    = ( "functions" | "variables" | "parameters" ) "="
                 ( "camelCase" | "PascalCase" | "UPPERCASE" | "UPPER_SNAKE_CASE" ) ;
 
 Declaration   = Link
+              | Macro
               | { Attribute } [ "export" ] ( Function | Extern | Def | Enum | TypeAlias | Global ) ;
                 (* attributes only above a Function or Extern *)
 
 Attribute     = "!" ( "deprecated" [ "(" String ")" ] | "mustuse" | "test" ) ;
+
+Macro         = "macro" Name "(" [ MacroParam { "," MacroParam } ] ")"
+                ( "{" { Token } "}" | "=>" Expression ) ;
+MacroParam    = ( "expr" | "name" | "type" | "block" ) Name ;
+MacroCall     = Name "!" "(" [ Tokens { "," Tokens } ] ")" [ Block ] ;
+                (* expanded before parsing: the call is replaced by the macro's
+                   body with the arguments put in (expr ones in parentheses, an
+                   `=>` macro's whole body too); names the body declares get a
+                   new name per expansion. A MacroCall may stand wherever the
+                   expansion fits: a statement, or an expression for `=>`. *)
 
 Link          = "link" ( String | "@" Name { "." Name } ) [ "as" Name ] ;
                 (* "./file.clp", "pkg:package/file.clp", @clpp.math *)

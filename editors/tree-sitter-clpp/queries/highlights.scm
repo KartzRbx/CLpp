@@ -15,7 +15,7 @@
 ["and" "or" "not" "shl" "shr"] @keyword.operator
 
 [
-  "def" "enum" "class" "link" "as" "export" "extern" "comptime" "const" "template"
+  "def" "enum" "class" "link" "as" "export" "extern" "comptime" "macro" "const" "template"
   "typename" "typeof" "operator" "abstract" "final" "value" "private" "public"
 ] @keyword
 
@@ -31,6 +31,9 @@
 (naming_rule target: (identifier) @property convention: (identifier) @constant)
 (visibility "!" @keyword)
 (attribute "!" @attribute name: _ @attribute)
+(macro_declaration name: (identifier) @function.macro)
+(macro_parameter kind: (identifier) @type.builtin name: (identifier) @variable.parameter)
+(macro_call macro: (identifier) @function.macro "!" @function.macro)
 (link alias: (identifier) @module)
 (std_module (identifier) @module)
 

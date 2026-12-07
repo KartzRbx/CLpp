@@ -1,6 +1,7 @@
 link "../ast/ast.clp" as Ast;
 link @clpp.text as Text
 link "../lexer/token.clp" as TokenModule;
+link "./macros.clp" as Macros
 
 const array<string> NUMERIC_TYPES = array<string>(
     "number", "float", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f16", "f32", "f64"
@@ -2423,17 +2424,30 @@ const number MAX_ERRORS = 20
     !return = "the module; its Errors lists every syntax error (\"message at line:column\"), and the declarations they broke are left out"
 }>>
 export Ast.Module ParseAll(string source, array<TokenModule.Token> tokens) {
+    << Macros are expanded first: the parser only sees ordinary code. The
+    << tokens change in place; their new text is at the end of the source.
+    Macros.Expansion expansion = Macros.Expand(source, tokens)
     Parser parser = Parser {
         Template = "",
         Extern = "",
         Attributes = "",
         AttributeToken = 0,
         Errors = array<string>(),
-        Source = source,
+        Source = expansion.Source,
         Tokens = tokens,
         Current = 0
     };
-    return parser.ParseModule();
+    Ast.Module module = parser.ParseModule()
+    if (len(expansion.Errors) > 0) {
+        array<string> errors = expansion.Errors
+        for (string error in module.Errors) {
+            if (len(errors) < MAX_ERRORS) {
+                push(errors, error)
+            }
+        }
+        module.Errors = errors
+    }
+    return module;
 }
 
 << Parses a whole file; the first syntax error stops it (as `report`).

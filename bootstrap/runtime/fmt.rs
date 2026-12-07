@@ -35,7 +35,9 @@ fn is_binary(t: &Token) -> bool {
 }
 
 fn is_type_token(t: &Token) -> bool {
-    t.kind == Tk::Ident || (t.kind == Tk::Sym && matches!(t.text.as_str(), "." | "," | "<" | ">"))
+    // `a < b or c > d` is a comparison: operator words never sit in a type.
+    (t.kind == Tk::Ident && !matches!(t.text.as_str(), "and" | "or" | "not" | "in" | "as" | "shl" | "shr"))
+        || (t.kind == Tk::Sym && matches!(t.text.as_str(), "." | "," | "<" | ">"))
 }
 
 /// Marks `<` and `>` that delimit type arguments, as in `array<string>`.
@@ -115,6 +117,13 @@ fn space_between(tokens: &[Token], generic: &[bool], a: usize, b: usize, line_ha
         return false;
     }
     if matches!(sb, ")" | "]" | "," | ";" | "." | "::") {
+        return false;
+    }
+    // A macro call: `swap!(x, y)`.
+    if sb == "!" && ta.kind == Tk::Ident && tokens.get(b + 1).map(|n| is_sym(n, "(")).unwrap_or(false) {
+        return false;
+    }
+    if sa == "!" && sb == "(" && a > 0 && tokens[a - 1].kind == Tk::Ident {
         return false;
     }
     if is_unary(tokens, a) {
