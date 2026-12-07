@@ -243,6 +243,11 @@ fn recover(path: &Path, text: &str, error: &Diag, loader: Loader) -> Option<Anal
 }
 
 pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
+    // Macros of linked files are found from the file's folder.
+    crate::macros::in_dir(path.parent(), || analyze_here(path, text, loader))
+}
+
+fn analyze_here(path: &Path, text: &str, loader: Loader) -> Analysis {
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Main").to_string();
     let (tokens, program, error) = parse_text(text, &stem);
     let mut analysis = Analysis {

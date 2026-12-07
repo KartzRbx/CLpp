@@ -314,6 +314,10 @@ export def Parser {
 
         while (not @IsAtEnd()) {
             number start = @Current
+            << A lone ';' is an empty statement.
+            if (@MatchKind(TokenModule.TokenKind::Semicolon)) {
+                continue
+            }
             try {
                 if (@CheckText("link")) {
                     push(module.Declarations, @ParseLink());
@@ -1265,6 +1269,10 @@ export def Parser {
             not @CheckKind(TokenModule.TokenKind::RightBrace)
             and not @IsAtEnd()
         ) {
+            << A lone ';' is an empty statement (macros leave them).
+            if (@MatchKind(TokenModule.TokenKind::Semicolon)) {
+                continue
+            }
             push(block.Children, @ParseStatement());
         }
         @ExpectKind(TokenModule.TokenKind::RightBrace, "'}' to close block");
@@ -2424,9 +2432,18 @@ const number MAX_ERRORS = 20
     !return = "the module; its Errors lists every syntax error (\"message at line:column\"), and the declarations they broke are left out"
 }>>
 export Ast.Module ParseAll(string source, array<TokenModule.Token> tokens) {
+    return ParseAllFile("", source, tokens)
+}
+
+<<{
+    !name = "ParseAllFile"
+    !desc = "ParseAll for the file at `path`, so macros exported by the files it links can be used."
+    !return = "the module; its Errors lists every syntax error (\"message at line:column\")"
+}>>
+export Ast.Module ParseAllFile(string path, string source, array<TokenModule.Token> tokens) {
     << Macros are expanded first: the parser only sees ordinary code. The
     << tokens change in place; their new text is at the end of the source.
-    Macros.Expansion expansion = Macros.Expand(source, tokens)
+    Macros.Expansion expansion = Macros.ExpandFile(path, source, tokens)
     Parser parser = Parser {
         Template = "",
         Extern = "",
@@ -2452,7 +2469,12 @@ export Ast.Module ParseAll(string source, array<TokenModule.Token> tokens) {
 
 << Parses a whole file; the first syntax error stops it (as `report`).
 export Ast.Module Parse(string source, array<TokenModule.Token> tokens) {
-    Ast.Module module = ParseAll(source, tokens)
+    return ParseFile("", source, tokens)
+}
+
+<< Parse for the file at `path` (see ParseAllFile).
+export Ast.Module ParseFile(string path, string source, array<TokenModule.Token> tokens) {
+    Ast.Module module = ParseAllFile(path, source, tokens)
     if (len(module.Errors) > 0) {
         report(module.Errors[0])
     }

@@ -305,6 +305,29 @@ post(square!(1 + 2))
 - `comptime { ... }` is computed by the compiler (no variables from outside, no output). It gives a number, float, bool, string, null or an array of them (frozen).
 - Attributes above functions and methods: `!deprecated("why")`, `!mustuse`, `!test`.
 - Macros are expanded before checking: parameter kinds `expr`, `name`, `type`, `block`; call with `name!(...)`; a last `block` may follow the call (`repeat!(3) { ... }`).
+- `export macro name(...)` lets other files use a macro: they call it through the link, `Tools.name!(...)`.
+- A macro whose only parameter is `def T` writes members of a def: put `!derive(Name)` on the line above the def. In its body `fields!(T, f) { ... }` repeats the block for each field (`@f`, `other.f`) and `nameof!(T)` / `nameof!(f)` give the names as strings:
+
+```clpp
+macro Describe(def T) {
+    string Describe() {
+        string out = nameof!(T)
+        fields!(T, f) {
+            out = out .: " " .: nameof!(f) .: "=" .: @f
+        }
+        return out
+    }
+}
+
+!derive(Describe)
+def Item {
+    string Name
+    number Price = 10
+}
+
+post(Item { Name = "sword" }.Describe())
+```
+
 - `extern "c" i32 abs(i32 x)` calls native libraries (FFI).
 
 ## Tests

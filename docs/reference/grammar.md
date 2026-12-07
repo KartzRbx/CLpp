@@ -25,10 +25,19 @@ Declaration   = Link
 
 Attribute     = "!" ( "deprecated" [ "(" String ")" ] | "mustuse" | "test" ) ;
 
-Macro         = "macro" Name "(" [ MacroParam { "," MacroParam } ] ")"
+Macro         = [ "export" ] "macro" Name "(" [ MacroParam { "," MacroParam } ] ")"
                 ( "{" { Token } "}" | "=>" Expression ) ;
-MacroParam    = ( "expr" | "name" | "type" | "block" ) Name ;
-MacroCall     = Name "!" "(" [ Tokens { "," Tokens } ] ")" [ Block ] ;
+MacroParam    = ( "expr" | "name" | "type" | "block" | "def" ) Name ;
+                (* a "def" parameter is the macro's only one; such a macro is
+                   used by Derive, and its body may use
+                   "fields" "!" "(" Name "," Name ")" Block  (once per field) and
+                   "nameof" "!" "(" Name ")"                  (a String) *)
+MacroCall     = [ Name "." ] Name "!" "(" [ Tokens { "," Tokens } ] ")" [ Block ] ;
+                (* "Alias.name!" calls an export macro of the file linked as Alias *)
+Derive        = "!" "derive" "(" MacroRef { "," MacroRef } ")" ;
+MacroRef      = [ Name "." ] Name ;
+                (* on the line above a Def: each macro's body goes at the end
+                   of the def's body *)
                 (* expanded before parsing: the call is replaced by the macro's
                    body with the arguments put in (expr ones in parentheses, an
                    `=>` macro's whole body too); names the body declares get a

@@ -21,7 +21,7 @@ guard (len(arguments) == 2) else {
 string source = Fs.read(arguments[0])
 auto tokens = Lexing.Lex(source)
 << Every syntax error of the file at once, then stop.
-auto module = Parsing.ParseAll(source, tokens)
+auto module = Parsing.ParseAllFile(arguments[0], source, tokens)
 if (len(module.Errors) > 0) {
     for (string message in module.Errors) {
         Io.writeError("error: " .: arguments[0] .: ": " .: message .: "\n")

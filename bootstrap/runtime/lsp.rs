@@ -748,7 +748,8 @@ impl Server {
         let tab = params.get("options").get("tabSize").as_usize().unwrap_or(4).max(1);
         let spaces = !matches!(params.get("options").get("insertSpaces"), Json::Bool(false));
         let options = crate::fmt::Options { indent: if spaces { " ".repeat(tab) } else { "\t".into() } };
-        match crate::fmt::format(text, &options) {
+        let folder = uri_to_path(&uri).parent().map(|d| d.to_path_buf());
+        match crate::macros::in_dir(folder.as_deref(), || crate::fmt::format(text, &options)) {
             Ok(formatted) if &formatted != text => {
                 let lines = text.split('\n').count();
                 Json::Arr(vec![Json::obj(vec![
@@ -1328,7 +1329,7 @@ fn auto_imports(path: &Path, text: &str, index: &analysis::FileIndex) -> Vec<Jso
         }
         let Ok(source) = std::fs::read_to_string(file) else { continue };
         let Ok(tokens) = crate::lex::lex(&source, "<source>") else { continue };
-        let Ok(program) = crate::parse::parse(tokens, "<source>", stem) else { continue };
+        let Ok(program) = crate::macros::in_dir(file.parent(), || crate::parse::parse(tokens, "<source>", stem)) else { continue };
         let exported = analysis::build_index(file, &program, &source);
         for sym in exported.symbols.iter().filter(|s| s.exported) {
             if !matches!(sym.kind, SymKind::Def | SymKind::Function | SymKind::Enum | SymKind::TypeAlias | SymKind::Interface) || index.find(&sym.name).is_some() {

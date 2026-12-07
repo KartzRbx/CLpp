@@ -34,6 +34,9 @@
 (macro_declaration name: (identifier) @function.macro)
 (macro_parameter kind: (identifier) @type.builtin name: (identifier) @variable.parameter)
 (macro_call macro: (identifier) @function.macro "!" @function.macro)
+(macro_call macro: (qualified_macro) @function.macro)
+(derived_macro module: (identifier) @module)
+(derived_macro name: (identifier) @function.macro)
 (link alias: (identifier) @module)
 (std_module (identifier) @module)
 

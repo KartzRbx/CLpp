@@ -1,0 +1,8 @@
+100
+[ready]!
+Hero { Name = Ada Health = 100 }
+true
+Hero { Name = Ada Health = 70 }
+false
+2
+Point { X = 1.5 Y = 2.0 }

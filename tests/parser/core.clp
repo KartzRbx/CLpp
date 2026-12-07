@@ -689,9 +689,46 @@ void TestWrongMacroCallsAreErrors() {
         .: "macro bad(thing x) { }\n"
     Ast.Module module = Parsing.ParseAll(source, Lexing.Lex(source))
     assertEqual(len(module.Errors), 5)
-    assertEqual(module.Errors[0], "unknown macro parameter kind 'thing' (expr, name, type or block) at 7:11")
+    assertEqual(module.Errors[0], "unknown macro parameter kind 'thing' (expr, name, type, block or def) at 7:11")
     assertEqual(module.Errors[1], "argument 1 of swap!: expected a name, got '1' at 2:1")
     assertEqual(module.Errors[2], "swap! takes 2 argument(s), got 1 at 3:1")
     assertEqual(module.Errors[3], "unknown macro 'nope!': declare it with macro nope(...) { ... } at 4:1")
     assertEqual(module.Errors[4], "macro expansion is too deep (over 64 levels): does loop! call itself? at 6:1")
+}
+
+void TestDeriveWritesMembersFromTheFields() {
+    string source =
+        "macro Count(def T) {\n"
+        .: "    number Count() {\n"
+        .: "        number n = 0\n"
+        .: "        fields!(T, f) {\n"
+        .: "            n += 1\n"
+        .: "        }\n"
+        .: "        return n\n"
+        .: "    }\n"
+        .: "    string Kind() { return nameof!(T) }\n"
+        .: "}\n"
+        .: "!derive(Count)\n"
+        .: "def P {\n"
+        .: "    number X = 1\n"
+        .: "    string Name\n"
+        .: "}\n"
+        .: "Count!(x)\n"
+    Ast.Module module = Parsing.ParseAll(source, Lexing.Lex(source))
+    assertEqual(module.Errors, { "Count! takes a def: write !derive(Count) on the line above a def at 16:1" })
+    Ast.Node definition = module.Declarations[0]
+    assertEqual(definition.Name, "P")
+    << The two fields, then the two methods the macro wrote.
+    assertEqual(len(definition.Children), 4)
+    assertEqual(definition.Children[2].Name, "Count")
+    assertEqual(definition.Children[3].Name, "Kind")
+}
+
+void TestExportedMacrosAreCalledThroughTheLink() {
+    string path = "tests/golden/macros_derive.clp"
+    string source = "link \"./lib/derives.clp\" as Derives\nnumber v = 5\nDerives.clampTo!(v, 0, 3)\npost(Derives.label!(1))\n"
+    Ast.Module module = Parsing.ParseAllFile(path, source, Lexing.Lex(source))
+    assertEqual(module.Errors, { "macro Derives.label! is not exported: write export macro label in Derives's file at 4:6" })
+    << link, v, the two ifs of clampTo! and post() without the wrong call.
+    assertEqual(len(module.Declarations), 5)
 }

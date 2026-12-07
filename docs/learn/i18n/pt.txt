@@ -1425,16 +1425,36 @@
 @88cc2b0d2e Erros no código que a macro escreveu (um tipo errado, uma variável desconhecida) são apontados pelo checador como sempre, na linha da chamada:
 @cd439828e2 Uma variável declarada pela macro aparece nas mensagens com o número da expansão: `shown__1` é o `shown` da primeira expansão do arquivo.
 @9ef2ed1d84 Uma macro é declarada no nível de cima do arquivo e pode ser chamada em qualquer lugar desse arquivo, inclusive acima da declaração.
-@b280347255 Uma macro não é exportada: cada arquivo declara as macros que usa (usar macros de outros arquivos com `link` está planejado).
+@582e2786b4 Uma macro é privada do seu arquivo, a menos que seja declarada com `export macro`; outros arquivos a chamam como `Alias.nome!(...)`.
 @82d4231039 Uma macro com `{ }` escreve comandos bem no lugar da chamada; ela não é uma chamada de função e não tem escopo próprio, e é por isso que as variáveis dela são renomeadas.
 @9f5ce78de3 Uma macro não pode declarar outra macro, e o corpo dela ainda não pode usar template strings (junte texto com `.:`).
 @b36bd7c3cb O `clpp-boot` e o compilador expandem as macros do mesmo jeito, então os dois motores rodam o mesmo código.
 @2adc631005 Quando usar uma macro
-@199d636d83 **Bom:** mudar variáveis de quem chamou (`swap!`, `clampTo!`), envolver um bloco (`repeat!`, `unless!`), declarar coisas que seguem um padrão (`counter!`, `emptyList!`), checagens curtas que devem mostrar a linha de quem chamou.
+@9deb0c1fcb **Bom:** mudar variáveis de quem chamou (`swap!`, `clampTo!`), envolver um bloco (`repeat!`, `unless!`), declarar coisas que seguem um padrão (`counter!`, `emptyList!`), verificações curtas que devem mostrar a linha de quem chamou, métodos que todo def precisa (`!derive(Describe, Equals)`).
 @b8876c4af6 **Melhor como função:** tudo que só calcula um resultado a partir de valores. A função é checada uma vez, os argumentos rodam uma vez e ela aparece no rastro de erros.
 @d7de6713e4 **Melhor como `comptime`:** um valor que dá para calcular antes de o programa rodar.
 @f680fadb91 **Evite:** macros grandes, macros que escondem um `return` ou um `break` de quem lê, e argumentos `expr` com efeito colateral (podem rodar mais de uma vez).
 @b36ba36510 No editor
 @1beea675d5 Passar o mouse sobre uma chamada como `swap!(left, right)` mostra a macro e o código exato que a chamada gera.
 @e6d0872699 **Ir para Definição** (F12) numa chamada leva até a linha da `macro`.
-@6d4e4f569d Os snippets `macro` e `macro=>` escrevem as duas formas.
+@06f07f9f94 Os snippets `macro`, `macro=>` e `macrodef` (uma macro `def` com o seu `!derive`) escrevem as três formas.
+@b27cf40c7d Macros de outros arquivos
+@de31baeb27 Escreva `export macro` para deixar outros arquivos usarem uma macro. Um arquivo que a linka chama pelo nome do link, como uma função daquele arquivo: `Alias.nome!(...)`.
+@d8d7f9696d Em tools.clp
+@526856ca25 No arquivo que a usa
+@706e3785c1 Só `export macro` pode ser chamada de outro arquivo. Uma macro sem `export` fica privada do seu arquivo, mas as macros exportadas desse arquivo ainda podem usá-la.
+@06cc0fb6fb O link precisa de um nome (`as Tools`): a chamada é sempre escrita `Tools.nome!(...)`, então dá para ver de onde a macro vem.
+@36e3ad4432 O código é escrito no **seu** arquivo, então os nomes que ele usa (fora os parâmetros e as variáveis da própria macro) precisam existir onde ela é chamada.
+@986f685206 Escrevendo membros de um def: !derive
+@6448ed65ab Uma macro cujo único parâmetro é do tipo `def` não é chamada com `nome!(...)`. Você coloca `!derive(Nome)` na linha acima de um def, e o corpo da macro é acrescentado no fim desse def: ela escreve métodos (ou campos) para ele. Dentro do corpo, três coisas trabalham sobre o def:
+@6859e53678 No corpo da macro
+@369e445c7f Vira
+@7f092ea92f `T` (o parâmetro)
+@213df07a11 o nome do def, como tipo: `bool Equals(T other)`
+@c2690865d6 o bloco uma vez para cada campo do def, com `f` como o nome daquele campo (também em `@f` e `other.f`)
+@04b4e40e67 o nome do def, ou do campo, como string
+@b91f7e8d99 Um campo acrescentado ao `Hero` depois já entra em `Describe` e `Equals`: é para isso que serve derivar. Os campos são os que o próprio def declara (não os parâmetros dos métodos, nem os campos de um def base). `!derive` funciona também em `value def`, `final def` e `export def`, e uma macro exportada é nomeada com o seu link: `!derive(Tools.Describe)`.
+@9b609e17e5 Boas coisas para derivar: uma forma em texto para logs (`Describe`), comparar todos os campos (`Equals`), copiar (`Clone`), salvar e carregar todos os campos. São os métodos que você escreveria à mão para cada def, e esqueceria de atualizar quando um campo fosse acrescentado.
+@11c352c39f uma macro de outro arquivo que não é exportada
+@cd1a36651d chamar uma macro `def` com `nome!(...)`
+@0ee0fdaeb2 `!derive` sem nada para derivar embaixo

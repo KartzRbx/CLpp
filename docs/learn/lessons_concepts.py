@@ -1546,6 +1546,69 @@ check!(square!(3), 1, 10)
 post("in range")"""),
     ("p", "A macro that calls itself would never end, so expansion stops after 64 levels with an error."),
 
+    ("h2", "Macros from other files"),
+    ("p", "Write `export macro` to let other files use a macro. A file that links it calls it through the link's name, like a function of that file: `Alias.name!(...)`."),
+    ("syntax", """<< In tools.clp
+export macro clampTo(name target, expr low, expr high) { ... }
+
+<< In the file that uses it
+link "./tools.clp" as Tools
+Tools.clampTo!(health, 0, 100)"""),
+    ("list", [
+        "Only `export macro` can be called from another file. A macro without `export` stays private to its file, but the exported macros of that file may still use it.",
+        "The link needs a name (`as Tools`): the call is always written `Tools.name!(...)`, so you can see where the macro comes from.",
+        "The code is written into **your** file, so the names it uses (other than its parameters and its own variables) must exist where it is called.",
+    ]),
+
+    ("h2", "Writing members of a def: !derive"),
+    ("p", "A macro whose only parameter has the kind `def` does not get called with `name!(...)`. You put `!derive(Name)` on the line above a def, and the macro's body is added at the end of that def: it writes methods (or fields) for it. Inside the body, three things work on the def:"),
+    ("table", [
+        ["In the macro body", "Becomes"],
+        ["`T` (the parameter)", "the def's name, as a type: `bool Equals(T other)`"],
+        ["`fields!(T, f) { ... }`", "the block once for each field of the def, with `f` as that field's name (also in `@f` and `other.f`)"],
+        ["`nameof!(T)`, `nameof!(f)`", "the name of the def, or of the field, as a string"],
+    ]),
+    ("example", """macro Describe(def T) {
+    string Describe() {
+        string out = nameof!(T) .: " {"
+        fields!(T, field) {
+            out = out .: " " .: nameof!(field) .: " = " .: @field
+        }
+        return out .: " }"
+    }
+}
+
+macro Equals(def T) {
+    bool Equals(T other) {
+        fields!(T, field) {
+            if (@field != other.field) {
+                return false
+            }
+        }
+        return true
+    }
+}
+
+!derive(Describe, Equals)
+def Hero {
+    string Name
+    number Health = 100
+
+    void Hit(number damage) {
+        @Health -= damage
+    }
+}
+
+Hero ada = Hero { Name = "Ada" }
+Hero copy = Hero { Name = "Ada" }
+post(ada.Describe())
+post(ada.Equals(copy))
+ada.Hit(30)
+post(ada.Describe())
+post(ada.Equals(copy))"""),
+    ("p", "A field added to `Hero` later is in `Describe` and `Equals` at once: that is the point of deriving. The fields are the ones the def itself declares (not the methods' parameters, and not the fields of a base def). `!derive` works on `value def`, `final def` and `export def` too, and an exported macro is named with its link: `!derive(Tools.Describe)`."),
+    ("tip", "Good things to derive: a text form for logs (`Describe`), comparing every field (`Equals`), copying (`Clone`), saving and loading every field. They are the methods you would otherwise write by hand for every def, and forget to update when a field is added."),
+
     ("h2", "Errors"),
     ("p", "A call is checked against the macro before anything else, and the error points at the call:"),
     ("error", """macro swap(name a, name b) {
@@ -1561,7 +1624,10 @@ swap!(1, 2)"""),
         ["too many or too few arguments", "`swap! takes 2 argument(s), got 1`"],
         ["an argument of the wrong kind", "`argument 1 of swap!: expected a name, got '1'`"],
         ["a macro that calls itself forever", "`macro expansion is too deep (over 64 levels)`"],
-        ["a parameter kind that does not exist", "`unknown macro parameter kind 'thing' (expr, name, type or block)`"],
+        ["a parameter kind that does not exist", "`unknown macro parameter kind 'thing' (expr, name, type, block or def)`"],
+        ["a macro of another file that is not exported", "`macro Tools.helper! is not exported: write export macro helper in Tools's file`"],
+        ["calling a `def` macro with `name!(...)`", "`Describe! takes a def: write !derive(Describe) on the line above a def`"],
+        ["`!derive` with nothing to derive below it", "`!derive(...) must be followed by a def`"],
     ]),
     ("p", "Errors in the code a macro wrote (a wrong type, an unknown variable) are reported by the checker as usual, at the line of the call:"),
     ("error", """macro announce(expr value) {
@@ -1576,7 +1642,7 @@ announce!("ten")"""),
     ("h2", "Rules"),
     ("list", [
         "A macro is declared at the top level of a file and can be called anywhere in that file, also above its declaration.",
-        "A macro is not exported: each file declares the macros it uses (linking macros from other files is planned).",
+        "A macro is private to its file unless it is declared with `export macro`; other files call it as `Alias.name!(...)`.",
         "A `{ }` macro writes statements right where it is called; it is not a function call and has no scope of its own, which is why its variables are renamed.",
         "A macro cannot declare another macro, and its body cannot use template strings yet (join text with `.:`).",
         "Macros are expanded the same way by `clpp-boot` and by the compiler, so both runtimes run the same code.",
@@ -1584,7 +1650,7 @@ announce!("ten")"""),
 
     ("h2", "When to use a macro"),
     ("list", [
-        "**Good:** changing the caller's variables (`swap!`, `clampTo!`), wrapping a block (`repeat!`, `unless!`), declaring things that follow a pattern (`counter!`, `emptyList!`), short checks that should show the caller's line.",
+        "**Good:** changing the caller's variables (`swap!`, `clampTo!`), wrapping a block (`repeat!`, `unless!`), declaring things that follow a pattern (`counter!`, `emptyList!`), short checks that should show the caller's line, methods every def needs (`!derive(Describe, Equals)`).",
         "**Better as a function:** anything that only computes a result from values. A function is checked once, its arguments run once, and it appears in stack traces.",
         "**Better as `comptime`:** a value that can be computed before the program runs.",
         "**Avoid:** big macros, macros that hide a `return` or a `break` from the reader, and `expr` arguments with side effects (they may run more than once).",
@@ -1594,7 +1660,7 @@ announce!("ten")"""),
     ("list", [
         "Hovering a call such as `swap!(left, right)` shows the macro and the exact code the call expands to.",
         "**Go to Definition** (F12) on a call jumps to its `macro` line.",
-        "The snippets `macro` and `macro=>` write the two forms.",
+        "The snippets `macro`, `macro=>` and `macrodef` (a `def` macro with its `!derive`) write the three forms.",
     ]),
 ]}
 

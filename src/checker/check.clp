@@ -32,7 +32,7 @@ guard (len(arguments) == 1) else {
 
 string source = Fs.read(arguments[0])
 auto tokens = Lexing.Lex(source)
-auto module = Parsing.Parse(source, tokens)
+auto module = Parsing.ParseFile(arguments[0], source, tokens)
 auto linked = Linked.Load(module, arguments[0])
 auto natives = Linked.LoadNatives(module)
 for (string line in Jumps.Check(module, tokens)) {

@@ -713,7 +713,7 @@ fn real_main() -> ExitCode {
                         continue;
                     }
                 };
-                match fmt::format(&source, &fmt::Options::default()) {
+                match macros::in_dir(std::path::Path::new(file).parent(), || fmt::format(&source, &fmt::Options::default())) {
                     Ok(formatted) if formatted == source => {}
                     Ok(formatted) => {
                         if check_only {

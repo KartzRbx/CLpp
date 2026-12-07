@@ -71,7 +71,7 @@
   "Macro": {
     "prefix": "macro",
     "body": [
-      "macro ${1:name}(${2|expr,name,type,block|} ${3:value}) {",
+      "macro ${1:name}(${2|expr,name,type,block,def|} ${3:value}) {",
       "\t$0",
       "}"
     ],
@@ -83,6 +83,26 @@
       "macro ${1:name}(expr ${2:x}) => ${0:$2 * 2}"
     ],
     "description": "Macro whose call is one value: name!(...) becomes ( ... )"
+  },
+  "Derive macro": {
+    "prefix": "macrodef",
+    "body": [
+      "macro ${1:Describe}(def T) {",
+      "\tstring ${1:Describe}() {",
+      "\t\tstring out = nameof!(T)",
+      "\t\tfields!(T, field) {",
+      "\t\t\tout = out .: \" \" .: nameof!(field) .: \"=\" .: @field",
+      "\t\t}",
+      "\t\treturn out",
+      "\t}",
+      "}",
+      "",
+      "!derive(${1:Describe})",
+      "def ${2:Name} {",
+      "\t$0",
+      "}"
+    ],
+    "description": "Macro used with !derive: writes members of a def from its fields"
   },
   "Def": {
     "prefix": "def",

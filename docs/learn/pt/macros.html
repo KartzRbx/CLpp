@@ -372,6 +372,61 @@ step 2</pre></div></div>
 <span class="var">check</span><span class="oper">!</span>(<span class="var">square</span><span class="oper">!</span>(<span class="num">3</span>)<span class="punct">,</span> <span class="num">1</span><span class="punct">,</span> <span class="num">10</span>)
 <span class="fn">post</span>(<span class="str">&quot;in range&quot;</span>)</code></pre></div><div class="output "><span>Saída</span><pre>in range</pre></div></div>
 <p>Uma macro que chama a si mesma não terminaria nunca, então a expansão para depois de 64 níveis com um erro.</p>
+<h2>Macros de outros arquivos</h2>
+<p>Escreva <code>export macro</code> para deixar outros arquivos usarem uma macro. Um arquivo que a linka chama pelo nome do link, como uma função daquele arquivo: <code>Alias.nome!(...)</code>.</p>
+<div class="syntax"><pre><code><span class="comment">&lt;&lt; Em tools.clp</span>
+<span class="decl">export</span> <span class="var">macro</span> <span class="call">clampTo</span>(<span class="var">name</span> <span class="var">target</span><span class="punct">,</span> <span class="var">expr</span> <span class="var">low</span><span class="punct">,</span> <span class="var">expr</span> <span class="var">high</span>) { <span class="op">..</span><span class="punct">.</span> }
+
+<span class="comment">&lt;&lt; No arquivo que a usa</span>
+<span class="decl">link</span> <span class="str">&quot;./tools.clp&quot;</span> <span class="decl">as</span> <span class="name">Tools</span>
+<span class="ns">Tools</span><span class="punct">.</span><span class="prop">clampTo</span><span class="oper">!</span>(<span class="var">health</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">100</span>)</code></pre></div>
+<ul><li>Só <code>export macro</code> pode ser chamada de outro arquivo. Uma macro sem <code>export</code> fica privada do seu arquivo, mas as macros exportadas desse arquivo ainda podem usá-la.</li><li>O link precisa de um nome (<code>as Tools</code>): a chamada é sempre escrita <code>Tools.nome!(...)</code>, então dá para ver de onde a macro vem.</li><li>O código é escrito no <strong>seu</strong> arquivo, então os nomes que ele usa (fora os parâmetros e as variáveis da própria macro) precisam existir onde ela é chamada.</li></ul>
+<h2>Escrevendo membros de um def: !derive</h2>
+<p>Uma macro cujo único parâmetro é do tipo <code>def</code> não é chamada com <code>nome!(...)</code>. Você coloca <code>!derive(Nome)</code> na linha acima de um def, e o corpo da macro é acrescentado no fim desse def: ela escreve métodos (ou campos) para ele. Dentro do corpo, três coisas trabalham sobre o def:</p>
+<table class="ref"><tr><th>No corpo da macro</th><th>Vira</th></tr><tr><td><code>T</code> (o parâmetro)</td><td>o nome do def, como tipo: <code>bool Equals(T other)</code></td></tr><tr><td><code>fields!(T, f) { ... }</code></td><td>o bloco uma vez para cada campo do def, com <code>f</code> como o nome daquele campo (também em <code>@f</code> e <code>other.f</code>)</td></tr><tr><td><code>nameof!(T)</code>, <code>nameof!(f)</code></td><td>o nome do def, ou do campo, como string</td></tr></table>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="var">macro</span> <span class="call">Describe</span>(<span class="decl">def</span> <span class="name">T</span>) {
+    <span class="ty">string</span> <span class="call">Describe</span>() {
+        <span class="ty">string</span> <span class="var">out</span> <span class="oper">=</span> <span class="var">nameof</span><span class="oper">!</span>(<span class="name">T</span>) <span class="op">.:</span> <span class="str">&quot; {&quot;</span>
+        <span class="var">fields</span><span class="oper">!</span>(<span class="name">T</span><span class="punct">,</span> <span class="var">field</span>) {
+            <span class="var">out</span> <span class="oper">=</span> <span class="var">out</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">nameof</span><span class="oper">!</span>(<span class="var">field</span>) <span class="op">.:</span> <span class="str">&quot; = &quot;</span> <span class="op">.:</span> <span class="this">@</span><span class="prop">field</span>
+        }
+        <span class="kw">return</span> <span class="var">out</span> <span class="op">.:</span> <span class="str">&quot; }&quot;</span>
+    }
+}
+
+<span class="var">macro</span> <span class="call">Equals</span>(<span class="decl">def</span> <span class="name">T</span>) {
+    <span class="ty">bool</span> <span class="call">Equals</span>(<span class="name">T</span> <span class="var">other</span>) {
+        <span class="var">fields</span><span class="oper">!</span>(<span class="name">T</span><span class="punct">,</span> <span class="var">field</span>) {
+            <span class="kw">if</span> (<span class="this">@</span><span class="prop">field</span> <span class="oper">!=</span> <span class="var">other</span><span class="punct">.</span><span class="prop">field</span>) {
+                <span class="kw">return</span> <span class="const">false</span>
+            }
+        }
+        <span class="kw">return</span> <span class="const">true</span>
+    }
+}
+
+<span class="oper">!</span><span class="call">derive</span>(<span class="name">Describe</span><span class="punct">,</span> <span class="name">Equals</span>)
+<span class="decl">def</span> <span class="name">Hero</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+    <span class="ty">number</span> <span class="name">Health</span> <span class="oper">=</span> <span class="num">100</span>
+
+    <span class="ty">void</span> <span class="call">Hit</span>(<span class="ty">number</span> <span class="var">damage</span>) {
+        <span class="this">@</span><span class="prop">Health</span> <span class="oper">-=</span> <span class="var">damage</span>
+    }
+}
+
+<span class="name">Hero</span> <span class="var">ada</span> <span class="oper">=</span> <span class="name">Hero</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Ada&quot;</span> }
+<span class="name">Hero</span> <span class="var">copy</span> <span class="oper">=</span> <span class="name">Hero</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Ada&quot;</span> }
+<span class="fn">post</span>(<span class="var">ada</span><span class="punct">.</span><span class="call">Describe</span>())
+<span class="fn">post</span>(<span class="var">ada</span><span class="punct">.</span><span class="call">Equals</span>(<span class="var">copy</span>))
+<span class="var">ada</span><span class="punct">.</span><span class="call">Hit</span>(<span class="num">30</span>)
+<span class="fn">post</span>(<span class="var">ada</span><span class="punct">.</span><span class="call">Describe</span>())
+<span class="fn">post</span>(<span class="var">ada</span><span class="punct">.</span><span class="call">Equals</span>(<span class="var">copy</span>))</code></pre></div><div class="output "><span>Saída</span><pre>Hero { Name = Ada Health = 100 }
+true
+Hero { Name = Ada Health = 70 }
+false</pre></div></div>
+<p>Um campo acrescentado ao <code>Hero</code> depois já entra em <code>Describe</code> e <code>Equals</code>: é para isso que serve derivar. Os campos são os que o próprio def declara (não os parâmetros dos métodos, nem os campos de um def base). <code>!derive</code> funciona também em <code>value def</code>, <code>final def</code> e <code>export def</code>, e uma macro exportada é nomeada com o seu link: <code>!derive(Tools.Describe)</code>.</p>
+<div class="tip"><strong>Dica:</strong> Boas coisas para derivar: uma forma em texto para logs (<code>Describe</code>), comparar todos os campos (<code>Equals</code>), copiar (<code>Clone</code>), salvar e carregar todos os campos. São os métodos que você escreveria à mão para cada def, e esqueceria de atualizar quando um campo fosse acrescentado.</div>
 <h2>Erros</h2>
 <p>A chamada é conferida com a macro antes de tudo, e o erro aponta para a chamada:</p>
 <div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="var">macro</span> <span class="call">swap</span>(<span class="var">name</span> <span class="var">a</span><span class="punct">,</span> <span class="var">name</span> <span class="var">b</span>) {
@@ -381,7 +436,7 @@ step 2</pre></div></div>
 }
 
 <span class="var">swap</span><span class="oper">!</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">2</span>)</code></pre></div><div class="output bad"><span>Erro</span><pre>error: argument 1 of swap!: expected a name, got &#x27;1&#x27;</pre></div></div>
-<table class="ref"><tr><th>Engano</th><th>Erro</th></tr><tr><td>uma macro que nunca foi declarada</td><td><code>unknown macro &#x27;nope!&#x27;</code></td></tr><tr><td>argumentos de mais ou de menos</td><td><code>swap! takes 2 argument(s), got 1</code></td></tr><tr><td>um argumento do tipo errado</td><td><code>argument 1 of swap!: expected a name, got &#x27;1&#x27;</code></td></tr><tr><td>uma macro que chama a si mesma para sempre</td><td><code>macro expansion is too deep (over 64 levels)</code></td></tr><tr><td>um tipo de parâmetro que não existe</td><td><code>unknown macro parameter kind &#x27;thing&#x27; (expr, name, type or block)</code></td></tr></table>
+<table class="ref"><tr><th>Engano</th><th>Erro</th></tr><tr><td>uma macro que nunca foi declarada</td><td><code>unknown macro &#x27;nope!&#x27;</code></td></tr><tr><td>argumentos de mais ou de menos</td><td><code>swap! takes 2 argument(s), got 1</code></td></tr><tr><td>um argumento do tipo errado</td><td><code>argument 1 of swap!: expected a name, got &#x27;1&#x27;</code></td></tr><tr><td>uma macro que chama a si mesma para sempre</td><td><code>macro expansion is too deep (over 64 levels)</code></td></tr><tr><td>um tipo de parâmetro que não existe</td><td><code>unknown macro parameter kind &#x27;thing&#x27; (expr, name, type, block or def)</code></td></tr><tr><td>uma macro de outro arquivo que não é exportada</td><td><code>macro Tools.helper! is not exported: write export macro helper in Tools&#x27;s file</code></td></tr><tr><td>chamar uma macro <code>def</code> com <code>nome!(...)</code></td><td><code>Describe! takes a def: write !derive(Describe) on the line above a def</code></td></tr><tr><td><code>!derive</code> sem nada para derivar embaixo</td><td><code>!derive(...) must be followed by a def</code></td></tr></table>
 <p>Erros no código que a macro escreveu (um tipo errado, uma variável desconhecida) são apontados pelo checador como sempre, na linha da chamada:</p>
 <div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="var">macro</span> <span class="call">announce</span>(<span class="var">expr</span> <span class="var">value</span>) {
     <span class="ty">number</span> <span class="var">shown</span> <span class="oper">=</span> <span class="var">value</span>
@@ -392,11 +447,11 @@ step 2</pre></div></div>
 help: convert the text with Text.toNumber(...)</pre></div></div>
 <p>Uma variável declarada pela macro aparece nas mensagens com o número da expansão: <code>shown__1</code> é o <code>shown</code> da primeira expansão do arquivo.</p>
 <h2>Regras</h2>
-<ul><li>Uma macro é declarada no nível de cima do arquivo e pode ser chamada em qualquer lugar desse arquivo, inclusive acima da declaração.</li><li>Uma macro não é exportada: cada arquivo declara as macros que usa (usar macros de outros arquivos com <code>link</code> está planejado).</li><li>Uma macro com <code>{ }</code> escreve comandos bem no lugar da chamada; ela não é uma chamada de função e não tem escopo próprio, e é por isso que as variáveis dela são renomeadas.</li><li>Uma macro não pode declarar outra macro, e o corpo dela ainda não pode usar template strings (junte texto com <code>.:</code>).</li><li>O <code>clpp-boot</code> e o compilador expandem as macros do mesmo jeito, então os dois motores rodam o mesmo código.</li></ul>
+<ul><li>Uma macro é declarada no nível de cima do arquivo e pode ser chamada em qualquer lugar desse arquivo, inclusive acima da declaração.</li><li>Uma macro é privada do seu arquivo, a menos que seja declarada com <code>export macro</code>; outros arquivos a chamam como <code>Alias.nome!(...)</code>.</li><li>Uma macro com <code>{ }</code> escreve comandos bem no lugar da chamada; ela não é uma chamada de função e não tem escopo próprio, e é por isso que as variáveis dela são renomeadas.</li><li>Uma macro não pode declarar outra macro, e o corpo dela ainda não pode usar template strings (junte texto com <code>.:</code>).</li><li>O <code>clpp-boot</code> e o compilador expandem as macros do mesmo jeito, então os dois motores rodam o mesmo código.</li></ul>
 <h2>Quando usar uma macro</h2>
-<ul><li><strong>Bom:</strong> mudar variáveis de quem chamou (<code>swap!</code>, <code>clampTo!</code>), envolver um bloco (<code>repeat!</code>, <code>unless!</code>), declarar coisas que seguem um padrão (<code>counter!</code>, <code>emptyList!</code>), checagens curtas que devem mostrar a linha de quem chamou.</li><li><strong>Melhor como função:</strong> tudo que só calcula um resultado a partir de valores. A função é checada uma vez, os argumentos rodam uma vez e ela aparece no rastro de erros.</li><li><strong>Melhor como <code>comptime</code>:</strong> um valor que dá para calcular antes de o programa rodar.</li><li><strong>Evite:</strong> macros grandes, macros que escondem um <code>return</code> ou um <code>break</code> de quem lê, e argumentos <code>expr</code> com efeito colateral (podem rodar mais de uma vez).</li></ul>
+<ul><li><strong>Bom:</strong> mudar variáveis de quem chamou (<code>swap!</code>, <code>clampTo!</code>), envolver um bloco (<code>repeat!</code>, <code>unless!</code>), declarar coisas que seguem um padrão (<code>counter!</code>, <code>emptyList!</code>), verificações curtas que devem mostrar a linha de quem chamou, métodos que todo def precisa (<code>!derive(Describe, Equals)</code>).</li><li><strong>Melhor como função:</strong> tudo que só calcula um resultado a partir de valores. A função é checada uma vez, os argumentos rodam uma vez e ela aparece no rastro de erros.</li><li><strong>Melhor como <code>comptime</code>:</strong> um valor que dá para calcular antes de o programa rodar.</li><li><strong>Evite:</strong> macros grandes, macros que escondem um <code>return</code> ou um <code>break</code> de quem lê, e argumentos <code>expr</code> com efeito colateral (podem rodar mais de uma vez).</li></ul>
 <h2>No editor</h2>
-<ul><li>Passar o mouse sobre uma chamada como <code>swap!(left, right)</code> mostra a macro e o código exato que a chamada gera.</li><li><strong>Ir para Definição</strong> (F12) numa chamada leva até a linha da <code>macro</code>.</li><li>Os snippets <code>macro</code> e <code>macro=&gt;</code> escrevem as duas formas.</li></ul>
+<ul><li>Passar o mouse sobre uma chamada como <code>swap!(left, right)</code> mostra a macro e o código exato que a chamada gera.</li><li><strong>Ir para Definição</strong> (F12) numa chamada leva até a linha da <code>macro</code>.</li><li>Os snippets <code>macro</code>, <code>macro=&gt;</code> e <code>macrodef</code> (uma macro <code>def</code> com o seu <code>!derive</code>) escrevem as três formas.</li></ul>
 <hr><div class="pager"><a href="compile_time_values.html">&#10094; Anterior</a><span></span><a href="text.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

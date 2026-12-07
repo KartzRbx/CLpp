@@ -383,6 +383,10 @@
             "named": false
           },
           {
+            "type": "derive",
+            "named": false
+          },
+          {
             "type": "mustuse",
             "named": false
           },
@@ -394,9 +398,13 @@
       }
     },
     "children": {
-      "multiple": false,
+      "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "derived_macro",
+          "named": true
+        },
         {
           "type": "string",
           "named": true
@@ -1351,6 +1359,32 @@
     }
   },
   {
+    "type": "derived_macro",
+    "named": true,
+    "fields": {
+      "module": {
+        "multiple": false,
+        "required": false,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      },
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "identifier",
+            "named": true
+          }
+        ]
+      }
+    }
+  },
+  {
     "type": "do_statement",
     "named": true,
     "fields": {
@@ -1543,6 +1577,10 @@
         },
         {
           "type": "function_declaration",
+          "named": true
+        },
+        {
+          "type": "macro_declaration",
           "named": true
         },
         {
@@ -2670,6 +2708,10 @@
         "types": [
           {
             "type": "identifier",
+            "named": true
+          },
+          {
+            "type": "qualified_macro",
             "named": true
           }
         ]
@@ -5128,6 +5170,10 @@
     "named": false
   },
   {
+    "type": "derive",
+    "named": false
+  },
+  {
     "type": "do",
     "named": false
   },
@@ -5226,6 +5272,10 @@
   {
     "type": "public",
     "named": false
+  },
+  {
+    "type": "qualified_macro",
+    "named": true
   },
   {
     "type": "report",

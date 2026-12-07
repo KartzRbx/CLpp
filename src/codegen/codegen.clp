@@ -421,7 +421,7 @@ export def Generator {
         push(@Modules.Paths, path)
         push(@Modules.Prefixes, prefix)
         push(@Modules.Modules, child)
-        child.Generate(Parsing.Parse(source, tokens))
+        child.Generate(Parsing.ParseFile(path, source, tokens))
         return prefix
     }
 

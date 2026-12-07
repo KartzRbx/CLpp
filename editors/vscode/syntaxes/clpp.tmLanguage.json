@@ -295,8 +295,8 @@
           "name": "keyword.control.import.clpp"
         },
         {
-          "comment": "!deprecated(\"why\"), !mustuse, !test above a function or method",
-          "match": "^\\s*(!)(deprecated|mustuse|test)\\b",
+          "comment": "!deprecated(\"why\"), !mustuse, !test above a function or method; !derive(Name) above a def",
+          "match": "^\\s*(!)(deprecated|mustuse|test|derive)\\b",
           "captures": {
             "1": {
               "name": "punctuation.definition.annotation.clpp"
@@ -735,7 +735,7 @@
           },
           "patterns": [
             {
-              "match": "\\b(expr|name|type|block)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+              "match": "\\b(expr|name|type|block|def)\\s+([A-Za-z_][A-Za-z0-9_]*)",
               "captures": {
                 "1": {
                   "name": "storage.type.macro-parameter.clpp"

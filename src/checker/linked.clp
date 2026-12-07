@@ -248,7 +248,7 @@ export array<LinkedModule> Load(Ast.Module module, string path) {
         try {
             string source = Fs.read(file)
             array<TokenModule.Token> tokens = Lexing.Lex(source)
-            Ast.Module parsed = Parsing.Parse(source, tokens)
+            Ast.Module parsed = Parsing.ParseFile(file, source, tokens)
             push(loaded, LinkedModule { Alias = AliasOf(declaration), Module = parsed, Tokens = tokens })
         } catch (error) {
             << A file that does not parse gives no types.

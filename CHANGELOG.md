@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- Macros fase 2: `export macro` deixa outro arquivo usar a macro, chamada pelo nome do link (`Tools.clampTo!(hp, 0, 100)`). E `macro Describe(def T) { ... }` com `!derive(Describe)` em cima de um def escreve métodos para ele: `fields!(T, f) { ... }` repete o bloco para cada campo e `nameof!(...)` dá o nome como texto. Os dois parsers também aceitam um `;` sozinho como comando vazio.
 - `comptime` agora pode devolver arrays (de números, floats, bools, strings ou outros arrays): `const array<number> SQUARES = comptime { ... }`. O compilador grava o array pronto no bytecode, e ele fica congelado porque todo uso compartilha o mesmo valor.
 - Guia para assistentes de IA: `docs/learn/llms.txt` (índice no padrão llms.txt) e `docs/learn/llms-full.txt` (a linguagem numa página, com tabela de erros comuns vindos de C++/TypeScript). Os exemplos do guia rodam em todo `build.py` (`llms_check.py`).
 - Macros: `macro swap(name a, name b) { ... }` e `macro twice(expr x) => x * 2`, chamadas com `swap!(x, y)`. Parâmetros `expr`, `name`, `type` e `block` (o bloco pode vir depois do `)`, como em `repeat!(3) { ... }`), variáveis da macro renomeadas a cada expansão (higiene), erros na linha da chamada e hover no editor mostrando o código gerado. Aula Macros (EN e PT).

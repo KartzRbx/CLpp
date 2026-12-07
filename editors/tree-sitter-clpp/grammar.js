@@ -50,7 +50,14 @@ module.exports = grammar({
     _item: ($) => choice($.link, $.attribute, $.macro_declaration, $.export_declaration, $._declaration, $._statement),
 
     // `!deprecated("use Start")`, `!mustuse`, `!test` above a function or method.
-    attribute: ($) => prec.right(1, seq('!', field('name', choice('deprecated', 'mustuse', 'test')), optional(seq('(', $.string, ')')))),
+    attribute: ($) => prec.right(1, choice(
+      seq('!', field('name', choice('deprecated', 'mustuse', 'test')), optional(seq('(', $.string, ')'))),
+      // `!derive(Describe, Lib.Equals)` above a def: macros that write members.
+      seq('!', field('name', 'derive'), '(', commaSep1($.derived_macro), ')'),
+    )),
+
+    // `Describe` or, for a macro another file exports, `Lib.Describe`.
+    derived_macro: ($) => seq(optional(seq(field('module', $.identifier), '.')), field('name', $.identifier)),
 
     // `macro swap(name a, name b) { ... }` or `macro twice(expr x) => x * 2`.
     macro_declaration: ($) => seq(
@@ -61,13 +68,13 @@ module.exports = grammar({
       ')',
       field('body', choice($.block, seq('=>', $._expression))),
     ),
-    // The kind is expr, name, type or block.
+    // The kind is expr, name, type, block or def.
     macro_parameter: ($) => seq(field('kind', $.identifier), field('name', $.identifier)),
 
     link: ($) => seq('link', field('path', choice($.string, $.std_module)), optional(seq('as', field('alias', $.identifier)))),
     std_module: ($) => seq('@', $.identifier, repeat(seq('.', $.identifier))),
 
-    export_declaration: ($) => seq('export', choice($._declaration, $.variable_declaration)),
+    export_declaration: ($) => seq('export', choice($._declaration, $.variable_declaration, $.macro_declaration)),
 
     _declaration: ($) => choice($.function_declaration, $.extern_declaration, $.def_declaration, $.enum_declaration, $.type_alias),
 
@@ -297,11 +304,13 @@ module.exports = grammar({
     comptime: ($) => seq('comptime', $.block),
     // `swap!(x, y)`, `repeat!(3) { ... }`: replaced by the macro's code.
     macro_call: ($) => prec.right(PREC.call, seq(
-      field('macro', $.identifier),
-      '!',
+      choice(seq(field('macro', $.identifier), '!'), field('macro', $.qualified_macro)),
       field('arguments', $.macro_arguments),
       optional(field('block', $.block)),
     )),
+    // `Lib.swap!`: a macro another file exports (one token, so `a.b` stays a
+    // member access).
+    qualified_macro: ($) => token(/[A-Za-z_][A-Za-z0-9_]*\.[A-Za-z_][A-Za-z0-9_]*!/),
     // A type argument only where it cannot be an expression (`array<T>`).
     macro_arguments: ($) => seq('(', commaSep(choice($._expression, alias($._generic_type, $.type), $.block)), ')'),
     _generic_type: ($) => seq($.type_path, $.type_arguments),
