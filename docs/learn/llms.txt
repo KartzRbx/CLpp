@@ -1,0 +1,52 @@
+# CL++
+
+> CL++ is a small, statically typed language for games, tools and scripts,
+> with a compiler written in CL++ itself. Files end in `.clp`. Programs run in
+> an interpreter (`clpp-boot`) or compile to bytecode for a register VM
+> (`clpp-vm`). The syntax looks like C++ without semicolons, `main()` or
+> header files, but comments are `<<`, text is joined with `.:`, arrays are
+> `{ 1, 2 }` and data types are `def`.
+
+Read llms-full.txt first: it is the whole language on one page, with the
+mistakes that code written from C++ or TypeScript habits makes, and every
+example in it runs. Check code with `clpp-boot check file.clp`.
+
+## Guide
+
+- [CL++ for AI assistants](llms-full.txt): syntax, types, defs, enums, errors, modules, macros, tools, common mistakes
+
+## Tutorial (runnable examples on every page)
+
+- [Introduction](introduction.html): what CL++ is and how a program looks
+- [Syntax](syntax.html): statements, blocks, line breaks
+- [Data Types](data_types.html): number, float, string, bool, sized numbers
+- [Functions](functions.html): parameters, results, recursion
+- [Defs](defs.html): data types with fields and methods
+- [Enums with Data](enums_with_data.html): tagged unions and `match`
+- [Exceptions](exceptions.html): `report`, `try` / `catch`, typed errors
+- [Modules](modules.html): `link`, `export`, the standard library
+- [Macros](macros.html): `macro` and `name!(...)`
+- [Playground](playground.html): run CL++ in the browser
+
+## Reference
+
+- [Reference](reference.html): every native module and function with its signature
+- [Built-in functions](api_built_in_functions.html): post, len, push, assert, ...
+- [Operator precedence](operator_precedence.html)
+
+## Optional
+
+- [How CL++ is built](how_cl_is_built.html): the self-hosted compiler, the VM and the bootstrap
+- [Writing fast CL++](writing_fast_cl.html): performance notes for the VM
+- [Good practices](good_practices.html)
+
+## Using CL++ with an AI assistant in your project
+
+Put this in the project's CLAUDE.md or AGENTS.md:
+
+    This project is written in CL++ (files *.clp). Before writing CL++, read
+    llms-full.txt from the CL++ docs (docs/learn/llms-full.txt in the CL++
+    repository). CL++ is not C++: comments are <<, text joins with .:, arrays
+    are { 1, 2 }, `not` instead of `!`, `def` instead of class, `post` prints.
+    After editing a .clp file, run `clpp-boot check <file>` and fix every
+    error; run `clpp-boot test` when tests exist.

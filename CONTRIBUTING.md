@@ -35,6 +35,7 @@ Um recurso da linguagem só está pronto quando:
   continua em 100% e sem nenhum "wrong";
 - o **editor** cobre o recurso (cores, hover, autocompletar quando fizer sentido);
 - existe uma **aula** em `docs/learn/lessons*.py` com exemplos que rodam, e o `ROADMAP.md` foi atualizado;
+- se a sintaxe mudou, o guia para IAs `docs/learn/llms-full.txt` também mudou (o `build.py` roda os exemplos dele);
 - a aula também está em português: `python docs/learn/build.py --todo` lista em `docs/learn/i18n/pt.todo.txt` os textos sem tradução; traduza cada linha (`@chave texto`) e acrescente em `docs/learn/i18n/pt.txt`.
 
 Correções de bug precisam de um teste que falhava antes da correção.

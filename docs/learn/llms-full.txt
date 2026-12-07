@@ -1,0 +1,352 @@
+# CL++ for AI assistants
+
+> CL++ is a small, statically typed language for games, tools and scripts,
+> with a compiler written in CL++ itself. This file is everything an AI
+> assistant needs to read and write correct CL++. Every ```clpp block below is
+> a complete program that runs as shown (checked by
+> docs/learn/llms_check.py). Files end in `.clp`.
+
+## Most common mistakes (read this first)
+
+CL++ looks like C++ or TypeScript, but these differ. Write the right column:
+
+| Do not write | Write |
+| --- | --- |
+| `// comment`, `/* ... */` | `<< comment`, `<<[ ... ]>>` (doc comments: `<<{ ... }>>`) |
+| `"total: " + score` | `"total: " .: score` (`.:` joins text and turns numbers into text) |
+| `[1, 2, 3]` | `{ 1, 2, 3 }` or `array<number>(1, 2, 3)` |
+| `!done`, `&&`, `\|\|` | `not done`, `and`, `or` (`!` also works for not) |
+| `x << 2`, `x >> 2` | `x shl 2`, `x shr 2` (`<<` starts a comment) |
+| `print(x)`, `console.log(x)` | `post(x)` (stderr: `warn(x)`) |
+| `throw new Error("x")` | `report("x")` |
+| `int`, `double`, `boolean`, `String` | `number` (whole numbers), `float`, `bool`, `string` |
+| `class Hero { }`, `struct` | `def Hero { }` |
+| `this.health` | `@Health` (inside a method; `@this` is the object) |
+| `int main() { ... }` | nothing: a program runs from the top of the file |
+| `(int) x`, `static_cast<f32>(x)` | `(f32 x)` |
+| `string?`, `T \| null` | `optional<string>` |
+| `for (int i = 0; i < n; i++)` | `for (number i in 0 .. n)` (`..` excludes the end) |
+| `import x from "y"` | `link "./y.clp" as Y` or `link @clpp.math as Math` |
+| `x.length`, `list.add(v)` | `len(x)`, `push(list, v)` |
+
+Other rules:
+
+- A line break ends a statement; `;` is optional (it joins statements on one line).
+- `number` holds whole numbers: `7 / 2` is `3`. Use `float` for fractions: `7.0 / 2.0` is `3.5`.
+- Variables need a type or `auto`: `number lives = 3`, `auto name = "Ada"`.
+- Type errors stop the program before it runs. Check code with `clpp-boot check file.clp`.
+
+## A first program
+
+```clpp
+post("Hello, CL++!")
+
+number lives = 3
+float speed = 2.5
+string name = "Ada"
+bool alive = lives > 0
+
+post(name .: " has " .: lives .: " lives")
+post(`speed: ${speed}, alive: ${alive}`)
+```
+
+Template strings use backticks and `${expression}`.
+
+## Types
+
+| Type | Holds | Example |
+| --- | --- | --- |
+| `number` | whole number (64-bit) | `42`, `0xFF`, `0b101`, `1_000` |
+| `float` | fraction (64-bit) | `2.5` |
+| `string` | text | `"hi"` or `'hi'` |
+| `bool` | `true` / `false` | |
+| `i8` .. `i64`, `u8` .. `u64`, `f16`, `f32`, `f64` | sized numbers | `255u8`, `(u8 200)` |
+| `array<T>` | list | `{ 1, 2 }`, `array<string>()` |
+| `dictionary<K, V>` | map | `{ a = 1, b = 2 }`, `{ ["key"] = 1 }` |
+| `optional<T>` | a value or `null` | |
+| `func` | function value | `func (number x) -> number { return x * 2 }` |
+| `auto` | the type of the value | |
+| `void` | no result (return type only) | |
+
+```clpp
+array<number> scores = { 30, 10, 20 }
+push(scores, 40)
+sort(scores)
+post(scores)
+post(len(scores))
+
+dictionary<string, number> stock = { apples = 3, pears = 5 }
+stock["plums"] = 1
+post(stock["pears"])
+post(find(stock, "kiwis"))
+
+for (number score in scores) {
+    post(score)
+}
+
+const number MAX_LIVES = 5
+post((float MAX_LIVES) / 2.0)
+```
+
+## Functions and lambdas
+
+```clpp
+number Add(number a, number b) {
+    return a + b
+}
+
+void Greet(string who) {
+    post("hi " .: who)
+}
+
+template<typename T> T Last(array<T> values) {
+    return values[len(values) - 1]
+}
+
+func double = func (number x) -> number {
+    return x * 2
+}
+
+Greet("Rui")
+post(Add(2, 3))
+post(Last(array<string>("a", "b", "c")))
+post(double(21))
+```
+
+## Control flow
+
+```clpp
+number hp = 40
+
+if (hp > 50) {
+    post("healthy")
+} else if (hp > 0) {
+    post("hurt")
+} else {
+    post("down")
+}
+
+number i = 0
+while (i < 3) {
+    i += 1
+}
+post(i)
+
+for (number n in 0 .. 3) {
+    if (n == 1) {
+        continue
+    }
+    post(n)
+}
+
+number Half(number value) {
+    guard (value >= 0) else {
+        return 0
+    }
+    return value / 2
+}
+post(Half(10))
+post(hp > 30 ? "ok" : "low")
+```
+
+## defs (data and methods)
+
+```clpp
+def Hero {
+    string Name
+    number Health = 100
+
+    void Hit(number damage) {
+        @Health -= damage
+    }
+
+    bool IsAlive() {
+        return @Health > 0
+    }
+}
+
+def Boss:Hero {
+    number Rage = 0
+}
+
+Hero ada = Hero { Name = "Ada" }
+ada.Hit(30)
+post(ada.Name .: " " .: ada.Health .: " " .: ada.IsAlive())
+
+Boss boss = Boss { Name = "Orc", Rage = 5 }
+boss.Hit(10)
+post(boss.Health)
+```
+
+- `def Name:Base` inherits. `abstract def` cannot be created, `final def` cannot be inherited.
+- `value def Vec { float X; float Y }`: immutable fields, `==` compares fields.
+- `!private` before a member hides it outside the def's methods.
+- Operators on defs: `Point operator +(Point other) { ... }`.
+
+## Enums, match, optional
+
+```clpp
+enum class Shape {
+    Circle(float r),
+    Rect(float w, float h),
+    Point
+}
+
+float Area(Shape s) {
+    match (s) {
+        Shape::Circle(r) => return 3.0 * r * r
+        Shape::Rect(w, h) => return w * h
+        _ => return 0.0
+    }
+}
+
+post(Area(Shape::Circle(2.0)))
+post(Area(Shape::Rect(3.0, 4.0)))
+post(Area(Shape::Point))
+
+def Player {
+    string Name
+}
+
+optional<Player> Find(array<Player> players, string name) {
+    for (Player player in players) {
+        if (player.Name == name) {
+            return player
+        }
+    }
+    return null
+}
+
+array<Player> team = { Player { Name = "Ada" } }
+optional<Player> found = Find(team, "Ada")
+if (found != null) {
+    post("found " .: found.Name)
+}
+```
+
+## Errors
+
+```clpp
+def NotFound {
+    string Message
+    string Key
+}
+
+void Load(string key) {
+    if (key != "save1") {
+        report(NotFound { Message = "no such save", Key = key })
+    }
+    post("loaded " .: key)
+}
+
+try {
+    Load("save1")
+    Load("save9")
+} catch (NotFound e) {
+    post("missing " .: e.Key)
+} catch (e) {
+    post("other error: " .: e)
+}
+
+void Work() {
+    defer post("cleanup runs last")
+    post("working")
+}
+Work()
+```
+
+`report("text")` raises a plain error; `catch (e)` gets its message.
+
+## Modules and the standard library
+
+```clpp
+link @clpp.math as Math
+link @clpp.text as Text
+
+post(Math.sqrt(16.0))
+post(Math.max(3, 9))
+post(Text.upper("loud"))
+post(Text.split("a,b,c", ","))
+```
+
+- Your own files: `link "./enemies.clp" as Enemies`, then `Enemies.Spawn()`. Only `export` declarations are visible.
+- Native modules (`@clpp.name`): `math`, `text`, `table`, `fs`, `path`, `json`, `time`, `random`, `io`, `env`, `process`, `sys`, `regex`, `crypto`, `encoding`, `url`, `semver`, `net`, `https`.
+- Written in CL++ (`std/`): `@clpp.vec` (`Vec2`, `Vec3`), `@clpp.collections`, `@clpp.tasks` (cooperative tasks for game logic).
+- Built-in functions (no link): `post`, `warn`, `report`, `len`, `push`, `pop`, `insert`, `remove`, `find`, `sort`, `args`, `freeze`, `unfreeze`, `isfreeze`, `assert`, `assertEqual`.
+
+## Compile time, attributes, macros
+
+```clpp
+const number TABLE_SIZE = comptime {
+    return 1024 * 4
+}
+post(TABLE_SIZE)
+
+!mustuse
+number Roll(number sides) {
+    return sides / 2 + 1
+}
+post(Roll(6))
+
+macro swap(name a, name b) {
+    auto tmp = a
+    a = b
+    b = tmp
+}
+macro square(expr v) => v * v
+
+number x = 1
+number y = 2
+swap!(x, y)
+post(x .: " " .: y)
+post(square!(1 + 2))
+```
+
+- `comptime { ... }` is computed by the compiler (no variables from outside, no output).
+- Attributes above functions and methods: `!deprecated("why")`, `!mustuse`, `!test`.
+- Macros are expanded before checking: parameter kinds `expr`, `name`, `type`, `block`; call with `name!(...)`; a last `block` may follow the call (`repeat!(3) { ... }`).
+- `extern "c" i32 abs(i32 x)` calls native libraries (FFI).
+
+## Tests
+
+Functions named `Test...` (or marked `!test`) are run by `clpp-boot test`:
+
+```clpp
+number Clamp(number v, number low, number high) {
+    if (v < low) {
+        return low
+    }
+    if (v > high) {
+        return high
+    }
+    return v
+}
+
+void TestClamp() {
+    assertEqual(Clamp(5, 0, 10), 5)
+    assertEqual(Clamp(-1, 0, 10), 0)
+}
+
+TestClamp()
+post("tests passed")
+```
+
+## Tools
+
+| Command | What it does |
+| --- | --- |
+| `clpp-boot file.clp` | type checks, then runs in the interpreter |
+| `clpp-boot check file.clp` | reports errors and warnings without running |
+| `clpp-boot test [dir]` | runs `Test...` functions |
+| `clpp-boot fmt file.clp` | formats the file |
+| `clpp-boot build file.clp --run` | compiles to bytecode and runs it on `clpp-vm` (faster) |
+| `clpp-boot repl` | interactive prompt |
+
+When you write CL++ for someone, run `clpp-boot check` on it if you can, and
+fix every error it reports: its messages say what to write instead.
+
+## More
+
+- Tutorial with runnable examples: docs/learn (one page per topic, English and Portuguese).
+- Grammar in EBNF: docs/reference/grammar.md.
+- Every native function with its signature: std/natives.txt.

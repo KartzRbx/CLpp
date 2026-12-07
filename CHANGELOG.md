@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- Guia para assistentes de IA: `docs/learn/llms.txt` (índice no padrão llms.txt) e `docs/learn/llms-full.txt` (a linguagem numa página, com tabela de erros comuns vindos de C++/TypeScript). Os exemplos do guia rodam em todo `build.py` (`llms_check.py`).
 - Macros: `macro swap(name a, name b) { ... }` e `macro twice(expr x) => x * 2`, chamadas com `swap!(x, y)`. Parâmetros `expr`, `name`, `type` e `block` (o bloco pode vir depois do `)`, como em `repeat!(3) { ... }`), variáveis da macro renomeadas a cada expansão (higiene), erros na linha da chamada e hover no editor mostrando o código gerado. Aula Macros (EN e PT).
 - O formatador não confunde mais `a < b or c > d` com um tipo genérico.
 - Playground no site: `docs/learn/playground.html` roda CL++ no navegador com o próprio interpretador e checador de tipos compilados para WebAssembly (`bootstrap/wasm`). Cada exemplo do tutorial ganhou um botão "Try it"/"Testar", o botão Compartilhar gera um link com o código, e um laço sem fim para depois de 10 s sem travar a página.

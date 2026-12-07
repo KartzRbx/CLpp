@@ -577,3 +577,7 @@ def main():
 
 if __name__ == "__main__":
     main()
+    # The guide for AI assistants (llms-full.txt) must stay true too.
+    import llms_check
+    if llms_check.main():
+        sys.exit(1)

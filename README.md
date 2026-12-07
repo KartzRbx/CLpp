@@ -55,6 +55,12 @@ O `docs/learn/playground.html` roda CL++ no próprio navegador (o
 interpretador compilado para WebAssembly; para refazer o `clpp-wasm.js`, rode
 `python docs/learn/playground/build_wasm.py`).
 
+Para assistentes de IA (Claude e outros): `docs/learn/llms.txt` é o índice
+e `docs/learn/llms-full.txt` é a linguagem inteira numa página, com os erros
+mais comuns de quem vem de C++ ou TypeScript. O `build.py` roda todos os
+exemplos dela. Num projeto em CL++, o fim do `llms.txt` traz um texto pronto
+para o `CLAUDE.md` ou `AGENTS.md`.
+
 ## Editor
 
 A extensão do VS Code fica em `editors/vscode/`. Ela traz cores,
