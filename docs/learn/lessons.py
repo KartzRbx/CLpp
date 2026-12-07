@@ -1026,6 +1026,7 @@ post(Fs.read("notes.txt"))'''),
             ["`clpp-boot --no-check game.clp`", "run without type checking first"],
             ["`clpp-boot check game.clp ...`", "find errors without running"],
             ["`clpp-boot build game.clp [-o out.clpb] [--run]`", "type check and compile to `game.clpb`; `--run` runs it on the VM. When nothing changed (the file, what it links, the compiler) the last `.clpb` is reused: `up to date`. `--force` compiles anyway"],
+            ["`clpp-boot build game.clp --exe`", "also make `game.exe` (`game` on Linux and macOS): one file that runs the program, with nothing else to install"],
             ["`clpp-vm game.clpb [args...]`", "run the bytecode"],
             ["`clpp-vm --profile game.clpb`", "run it, then show where the time went: instructions and calls per function (also `clpp-boot build game.clp --profile --run`)"],
             ["`clpp-boot fmt [--check] game.clp ...`", "format files in place; `--check` only reports which would change"],
@@ -1048,6 +1049,20 @@ post(Fs.read("notes.txt"))'''),
             ["`clpp-boot debug`", "the debug adapter the editor talks to (see Debugging)"],
         ]),
         ("p", "The compiler is written in CL++. `clpp-boot bootstrap` compiles the compiler with itself and checks that the result is identical."),
+        ("h2", "A program in one file"),
+        ("p", "`--exe` turns a program into an executable you can give to anyone: they do not need CL++ installed. In a project, `clpp-boot build --exe` makes `build/<name>.exe`."),
+        ("syntax", '''clpp-boot build game.clp --exe
+built game.clpb
+built game.exe
+
+game.exe easy 3'''),
+        ("list", [
+            "The executable is the virtual machine (`clpp-vm`) with the bytecode of the program at its end. When it starts, it finds the bytecode and runs it; every argument goes to `args()`.",
+            "It is about 2 MB, starts as fast as `clpp-vm` and runs at the same speed: the program is still bytecode, not machine code.",
+            "It runs on the system it was built on (a Windows `.exe` on Windows). Build on each system you ship to.",
+            "Native libraries used with `extern` are still loaded from the system, as when the program runs on `clpp-vm`.",
+            "`--exe --run` builds the executable and runs it.",
+        ]),
         ("h2", "The REPL"),
         ("p", "`clpp-boot repl` (or the command CL++: Open REPL in VS Code) reads code line by line. An expression shows its value; variables, functions, defs and links stay for the whole session; a line that opens `{` or `(` continues until it is closed. Each entry is type checked with everything typed before it, and an entry with an error does not run."),
         ("syntax", '''clp> 1 + 2 * 3

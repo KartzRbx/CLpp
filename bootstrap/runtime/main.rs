@@ -361,13 +361,14 @@ fn project_build(options: &[String], run: bool) -> bool {
 fn build(argv: &[String]) -> bool {
     use std::process::Command;
     let Some(input) = argv.first() else {
-        eprintln!("usage: clpp-boot build <file.clp> [-o out.clpb] [--force] [--profile] [--run [args...]]");
+        eprintln!("usage: clpp-boot build <file.clp> [-o out.clpb] [--exe] [--force] [--profile] [--run [args...]]");
         return false;
     };
     let mut output = Path::new(input).with_extension("clpb").to_string_lossy().to_string();
     let mut run_args: Option<Vec<String>> = None;
     let mut force = false;
     let mut profile = false;
+    let mut standalone = false;
     let mut i = 1;
     while i < argv.len() {
         match argv[i].as_str() {
@@ -377,6 +378,10 @@ fn build(argv: &[String]) -> bool {
             }
             "--profile" => {
                 profile = true;
+                i += 1;
+            }
+            "--exe" => {
+                standalone = true;
                 i += 1;
             }
             "-o" if i + 1 < argv.len() => {
@@ -452,9 +457,25 @@ fn build(argv: &[String]) -> bool {
         }
         println!("built {}", output);
     }
+    let vm = exe.with_file_name(if cfg!(windows) { "clpp-vm.exe" } else { "clpp-vm" });
+    // `--exe`: one file that runs the program, the VM with the bytecode at its end.
+    let mut output = output;
+    if standalone {
+        let target = Path::new(&output).with_extension(if cfg!(windows) { "exe" } else { "" });
+        match make_executable(&vm, Path::new(&output), &target) {
+            Ok(()) => println!("built {}", target.display()),
+            Err(e) => {
+                eprintln!("error: cannot make {}: {}", target.display(), e);
+                return false;
+            }
+        }
+        output = target.to_string_lossy().to_string();
+    }
     // 3. Optionally run it.
     if let Some(args) = run_args {
-        let vm = exe.with_file_name(if cfg!(windows) { "clpp-vm.exe" } else { "clpp-vm" });
+        if standalone {
+            return matches!(Command::new(&output).args(args).status(), Ok(s) if s.success());
+        }
         let mut command = Command::new(vm);
         if profile {
             command.arg("--profile");
@@ -462,6 +483,28 @@ fn build(argv: &[String]) -> bool {
         return matches!(command.arg(&output).args(args).status(), Ok(s) if s.success());
     }
     true
+}
+
+/// Copies the VM to `target` and puts the bytecode of `code` at its end
+/// (see `vm::embedded_bytecode`).
+fn make_executable(vm: &Path, code: &Path, target: &Path) -> std::io::Result<()> {
+    let program = std::fs::read(code)?;
+    let mut bytes = std::fs::read(vm).map_err(|e| std::io::Error::new(e.kind(), format!("{}: {}", vm.display(), e)))?;
+    // A VM that already holds a program (it should not) keeps only itself.
+    if bytes.len() >= 16 && &bytes[bytes.len() - 8..] == b"CLPPEXE1" {
+        let len = u64::from_le_bytes(bytes[bytes.len() - 16..bytes.len() - 8].try_into().unwrap()) as usize;
+        bytes.truncate(bytes.len() - 16 - len);
+    }
+    bytes.extend_from_slice(&program);
+    bytes.extend_from_slice(&(program.len() as u64).to_le_bytes());
+    bytes.extend_from_slice(b"CLPPEXE1");
+    std::fs::write(target, &bytes)?;
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(target, std::fs::Permissions::from_mode(0o755))?;
+    }
+    Ok(())
 }
 
 /// What a build depends on, as one hash: the program and every file it links,

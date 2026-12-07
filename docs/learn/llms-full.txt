@@ -363,6 +363,7 @@ post("tests passed")
 | `clpp-boot test [dir]` | runs `Test...` functions |
 | `clpp-boot fmt file.clp` | formats the file |
 | `clpp-boot build file.clp --run` | compiles to bytecode and runs it on `clpp-vm` (faster) |
+| `clpp-boot build file.clp --exe` | also makes `file.exe`: the VM with the program inside, one file to ship |
 | `clpp-boot repl` | interactive prompt |
 
 When you write CL++ for someone, run `clpp-boot check` on it if you can, and

@@ -76,6 +76,8 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Self-hosted lexer and parser (`src/lexer`, `src/parser`) | done | Parse every compiler and test source (`tests/selfhost`). |
 | Self-hosted codegen to register bytecode (`src/codegen`) | done | |
 | `clpp-vm` register VM | done | Inline caches for fields; typed field stores. |
+| Standalone executables | done | `clpp-boot build game.clp --exe`: the VM with the bytecode at its end (`CLPPEXE1` mark), one file with nothing to install (lesson Compile and Run). |
+| Native code (LLVM) | research | Not planned for now. A standalone executable already ships a program as one file, which is what most people want from "compile to native". LLVM would mean a second backend to keep identical to the VM (objects, the cycle collector, errors with traces, `report`/`catch`, callbacks, `comptime`), a large toolchain dependency for every user, and a build per target system; the gain is speed, and the VM is not the bottleneck of the programs written in CL++ so far. Revisit with typed opcodes or a JIT first, if a real program needs it. |
 | Type aliases `def Hero = Units.Player` | done | Work like the def: `{ }`, `Hero { }`, parameters, completion. |
 | Bytecode verifier | done | `clpp-vm` checks registers, ranges, jumps, call arity and limits before running; malformed `.clpb` is an error, never a crash. |
 | Type checker | done | In Rust (`types.rs`, `analysis.rs`) and in CL++ (`src/checker/check.clp`), which finds all errors of `errors.fail.clp`; `clpp-boot selfcheck --all` compares them. |
@@ -192,4 +194,4 @@ syntax was kept in each case:
 6. **Project build:** (`assert` and per-function tests done) `clpp build`
    over a folder (the package manager is done).
 7. `defer`, iterators, tagged unions, the REPL and the debugger (DAP) done.
-8. Concurrency, FFI, `comptime`, attributes, the WebAssembly playground and macros done; LLVM.
+8. Concurrency, FFI (structs and callbacks too), `comptime`, attributes, the WebAssembly playground, macros and standalone executables done; LLVM stays research (see section 2).

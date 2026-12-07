@@ -1477,3 +1477,11 @@
 @c30ee86277 **Erros:** um erro dentro do callback o encerra (o C recebe 0) e, quando o C volta, a chamada extern falha com esse erro, que o `catch` pode pegar.
 @c725b5d5bf Até 8 callbacks podem estar rodando ao mesmo tempo, também um dentro do outro.
 @94f736ae0e **Ponteiros que você guarda:** APIs C que devolvem um ponteiro para guardar (um handle) o dão como `u64`; passe de volta do mesmo jeito.
+@de3a0affd5 também gera `game.exe` (`game` no Linux e no macOS): um arquivo só que roda o programa, sem mais nada para instalar
+@776956fc2b Um programa em um arquivo
+@a222a0bedb `--exe` transforma um programa em um executável que você pode dar para qualquer pessoa: ela não precisa ter o CL++ instalado. Em um projeto, `clpp-boot build --exe` gera `build/<nome>.exe`.
+@6df055996a O executável é a máquina virtual (`clpp-vm`) com o bytecode do programa no fim. Ao iniciar, ele encontra o bytecode e o roda; todo argumento vai para `args()`.
+@9b96d2ff26 Ele tem uns 2 MB, inicia tão rápido quanto o `clpp-vm` e roda na mesma velocidade: o programa continua sendo bytecode, não código de máquina.
+@cc61b3f42c Ele roda no sistema em que foi gerado (um `.exe` do Windows no Windows). Gere em cada sistema para o qual você vai distribuir.
+@a5c469f209 Bibliotecas nativas usadas com `extern` continuam sendo carregadas do sistema, como quando o programa roda no `clpp-vm`.
+@bc05c266d9 `--exe --run` gera o executável e o roda.
