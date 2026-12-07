@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="pt/api_path.html" title="Em português" hreflang="pt-BR">PT</a>
 <button id="theme" title="Dark or light">&#9680; Theme</button></header>
 <div class="layout"><aside><h4>CL++ Tutorial</h4>
 <a href="home.html">CL++ Home</a>
 <a href="introduction.html">CL++ Intro</a>
 <a href="get_started.html">CL++ Get Started</a>
+<a href="playground.html">CL++ Playground</a>
 <a href="syntax.html">CL++ Syntax</a>
 <a href="output.html">CL++ Output</a>
 <a href="comments.html">CL++ Comments</a>
@@ -207,41 +218,41 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <table class="ref"><tr><th>Member</th><th>What it does</th></tr><tr><td><code>string Path.separator</code></td><td>The separator CL++ writes in paths: always &quot;/&quot; (Windows accepts it too).</td></tr><tr><td><code>string Path.join(string a, string b)</code></td><td>Joins two path parts with one separator.</td></tr><tr><td><code>string Path.dir(string path)</code></td><td>The folder part: &quot;a/b/c.txt&quot; gives &quot;a/b&quot;.</td></tr><tr><td><code>string Path.name(string path)</code></td><td>The last part: &quot;a/b/c.txt&quot; gives &quot;c.txt&quot;.</td></tr><tr><td><code>string Path.stem(string path)</code></td><td>The last part without its extension: &quot;c&quot;.</td></tr><tr><td><code>string Path.extension(string path)</code></td><td>The extension without the dot: &quot;txt&quot; (&quot;&quot; when there is none).</td></tr><tr><td><code>string Path.normalize(string path)</code></td><td>Removes &quot;.&quot;, resolves &quot;..&quot; and uses &quot;/&quot;.</td></tr><tr><td><code>bool Path.isAbsolute(string path)</code></td><td>True for &quot;/x&quot;, &quot;C:/x&quot; and &quot;C:\\x&quot;.</td></tr></table>
 <h2>Path.separator</h2>
 <p><code>string Path.separator</code>: The separator CL++ writes in paths: always &quot;/&quot; (Windows accepts it too).</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
 <span class="fn">post</span>(<span class="ns">Path</span><span class="punct">.</span><span class="prop">separator</span>)</code></pre></div><div class="output "><span>Output</span><pre>/</pre></div></div>
 <h2>Path.join</h2>
 <p><code>string Path.join(string a, string b)</code>: Joins two path parts with one separator.</p>
 <div class="tip"><strong>Tip:</strong> When the second part is absolute it wins, like in most languages. Use it instead of <code>&quot;a&quot; .: &quot;/&quot; .: b</code> so doubled or missing slashes never happen.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
 <span class="fn">post</span>(<span class="ns">Path</span><span class="punct">.</span><span class="call">join</span>(<span class="str">&quot;saves&quot;</span><span class="punct">,</span> <span class="str">&quot;slot1.json&quot;</span>))
 <span class="fn">post</span>(<span class="ns">Path</span><span class="punct">.</span><span class="call">join</span>(<span class="str">&quot;saves/&quot;</span><span class="punct">,</span> <span class="str">&quot;/abs/file&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>saves/slot1.json
 /abs/file</pre></div></div>
 <h2>Path.dir</h2>
 <p><code>string Path.dir(string path)</code>: The folder part: &quot;a/b/c.txt&quot; gives &quot;a/b&quot;.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
 <span class="fn">post</span>(<span class="ns">Path</span><span class="punct">.</span><span class="call">dir</span>(<span class="str">&quot;saves/2024/slot1.json&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>saves/2024</pre></div></div>
 <h2>Path.name</h2>
 <p><code>string Path.name(string path)</code>: The last part: &quot;a/b/c.txt&quot; gives &quot;c.txt&quot;.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
 <span class="fn">post</span>(<span class="ns">Path</span><span class="punct">.</span><span class="call">name</span>(<span class="str">&quot;C:\\games\\save.json&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>save.json</pre></div></div>
 <h2>Path.stem</h2>
 <p><code>string Path.stem(string path)</code>: The last part without its extension: &quot;c&quot;.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
 <span class="fn">post</span>(<span class="ns">Path</span><span class="punct">.</span><span class="call">stem</span>(<span class="str">&quot;backup.tar.gz&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>backup.tar</pre></div></div>
 <h2>Path.extension</h2>
 <p><code>string Path.extension(string path)</code>: The extension without the dot: &quot;txt&quot; (&quot;&quot; when there is none).</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
 <span class="fn">post</span>(<span class="ns">Path</span><span class="punct">.</span><span class="call">extension</span>(<span class="str">&quot;photo.PNG&quot;</span>))
 <span class="fn">post</span>(<span class="str">&quot;[&quot;</span> <span class="op">.:</span> <span class="ns">Path</span><span class="punct">.</span><span class="call">extension</span>(<span class="str">&quot;README&quot;</span>) <span class="op">.:</span> <span class="str">&quot;]&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>PNG
 []</pre></div></div>
 <h2>Path.normalize</h2>
 <p><code>string Path.normalize(string path)</code>: Removes &quot;.&quot;, resolves &quot;..&quot; and uses &quot;/&quot;.</p>
 <div class="tip"><strong>Tip:</strong> Only text: the file does not need to exist.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
 <span class="fn">post</span>(<span class="ns">Path</span><span class="punct">.</span><span class="call">normalize</span>(<span class="str">&quot;assets/./img/../sounds//hit.wav&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>assets/sounds/hit.wav</pre></div></div>
 <h2>Path.isAbsolute</h2>
 <p><code>bool Path.isAbsolute(string path)</code>: True for &quot;/x&quot;, &quot;C:/x&quot; and &quot;C:\\x&quot;.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
 <span class="fn">post</span>(<span class="ns">Path</span><span class="punct">.</span><span class="call">isAbsolute</span>(<span class="str">&quot;/home/ada&quot;</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Path</span><span class="punct">.</span><span class="call">isAbsolute</span>(<span class="str">&quot;C:/x&quot;</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Path</span><span class="punct">.</span><span class="call">isAbsolute</span>(<span class="str">&quot;x/y&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>true true false</pre></div></div>
 <hr><div class="pager"><a href="api_env.html">&#10094; Previous</a><span></span><a href="api_process.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
@@ -252,5 +263,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

@@ -1349,3 +1349,13 @@
 @ff7c6eab6e `!mustuse` numa função que não devolve nada, `!test` num método ou numa função com parâmetros: erros.
 @42f76d93f4 Um atributo acima de algo que não é função nem método (uma variável, um def) é erro de sintaxe.
 @1452e3c154 Só o `!deprecated` aceita texto entre parênteses. A tag `!deprecated` do comentário de documentação (veja Documentation Comments) dá o mesmo aviso.
+@d86c7aae31 CL++ Playground
+@ad8aadc7f1 Não precisa instalar nada para experimentar: o **Playground** roda CL++ nesta página, e todo exemplo tem um botão **Testar**.
+@a68eb23082 Playground
+@1890bd3d7a Escreva CL++ e rode aqui mesmo, no navegador. O interpretador é o próprio `clpp-boot`, compilado para WebAssembly: o mesmo checador de tipos e as mesmas mensagens de erro da sua máquina.
+@1a5e1420a3 **Ctrl+Enter** roda o programa; **Compartilhar** copia um link com o código dentro.
+@4dbc78715e Todo exemplo do tutorial tem um botão **Testar** que o abre aqui.
+@f4895b150e Os módulos padrão funcionam, inclusive `@clpp.vec`, `@clpp.collections` e `@clpp.tasks`. Os arquivos ficam na memória: `Fs.write` e depois `Fs.read` funciona durante uma execução.
+@97cf823943 Uma execução para depois de 10 segundos, então um laço sem fim não trava a página.
+@e87b28f2af Aqui a recursão vai até 250 chamadas de profundidade (a pilha do navegador é pequena); o `clpp-boot` permite 20000.
+@85734e3c99 O navegador não pode rodar outros programas nem abrir sockets: `Process.run`, `Net` e `Https` falham aqui, e funções `extern` (FFI) não carregam bibliotecas nativas. Use o `clpp-boot` para isso.

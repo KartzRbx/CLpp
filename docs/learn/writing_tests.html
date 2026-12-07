@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="pt/writing_tests.html" title="Em português" hreflang="pt-BR">PT</a>
 <button id="theme" title="Dark or light">&#9680; Theme</button></header>
 <div class="layout"><aside><h4>CL++ Tutorial</h4>
 <a href="home.html">CL++ Home</a>
 <a href="introduction.html">CL++ Intro</a>
 <a href="get_started.html">CL++ Get Started</a>
+<a href="playground.html">CL++ Playground</a>
 <a href="syntax.html">CL++ Syntax</a>
 <a href="output.html">CL++ Output</a>
 <a href="comments.html">CL++ Comments</a>
@@ -203,7 +214,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="exercises.html">CL++ Exercises</a></aside>
 <main><h1>Writing Tests</h1><div class="pager"><a href="example_shapes.html">&#10094; Previous</a><span></span><a href="type_error_tests.html">Next &#10095;</a></div><hr>
 <p>Tests check that code does what you expect. CL++ has two built-ins for it: <code>assert(condition, message)</code> fails with the message when the condition is false, and <code>assertEqual(actual, expected)</code> fails showing both values. When everything is right they print nothing.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="call">Clamp</span>(<span class="ty">number</span> <span class="var">value</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">low</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">high</span>) {
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="call">Clamp</span>(<span class="ty">number</span> <span class="var">value</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">low</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">high</span>) {
     <span class="kw">if</span> (<span class="var">value</span> <span class="oper">&lt;</span> <span class="var">low</span>) {
         <span class="kw">return</span> <span class="var">low</span>
     }
@@ -243,9 +254,9 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <p>A file without test functions is one test: it passes when it runs to the end without an error.</p>
 <h2>What a failure shows</h2>
 <p><code>assertEqual</code> shows the expected value, then what the code gave. Text is shown in quotes, so <code>&quot;5&quot;</code> and <code>5</code> look different. For text with several lines it points at the first line that differs. Arrays and dictionaries compare by contents; objects are equal when they are the same object, or a <code>value def</code> with the same fields.</p>
-<div class="example"><h3>Example with an error</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="call">assertEqual</span>(<span class="str">&quot;line 1\nline 2&quot;</span><span class="punct">,</span> <span class="str">&quot;line 1\nline two&quot;</span>)</code></pre></div><div class="output bad"><span>Error</span><pre>error: assertEqual failed at line 2 of 2</pre></div></div>
+<div class="example"><h3>Example with an error</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="call">assertEqual</span>(<span class="str">&quot;line 1\nline 2&quot;</span><span class="punct">,</span> <span class="str">&quot;line 1\nline two&quot;</span>)</code></pre></div><div class="output bad"><span>Error</span><pre>error: assertEqual failed at line 2 of 2</pre></div></div>
 <h2>Testing that an error happens</h2>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">bool</span> <span class="call">Fails</span>(<span class="ty">number</span> <span class="var">divisor</span>) {
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">bool</span> <span class="call">Fails</span>(<span class="ty">number</span> <span class="var">divisor</span>) {
     <span class="kw">try</span> {
         <span class="fn">post</span>(<span class="num">10</span> <span class="oper">/</span> <span class="var">divisor</span>)
     } <span class="kw">catch</span> (<span class="var">error</span>) {
@@ -268,5 +279,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

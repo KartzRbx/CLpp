@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="pt/api_url.html" title="Em português" hreflang="pt-BR">PT</a>
 <button id="theme" title="Dark or light">&#9680; Theme</button></header>
 <div class="layout"><aside><h4>CL++ Tutorial</h4>
 <a href="home.html">CL++ Home</a>
 <a href="introduction.html">CL++ Intro</a>
 <a href="get_started.html">CL++ Get Started</a>
+<a href="playground.html">CL++ Playground</a>
 <a href="syntax.html">CL++ Syntax</a>
 <a href="output.html">CL++ Output</a>
 <a href="comments.html">CL++ Comments</a>
@@ -208,25 +219,25 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <h2>Url.encode</h2>
 <p><code>string Url.encode(string text)</code>: Percent-encodes text for a URL part: spaces, &amp;, = and non-ASCII letters become %XX.</p>
 <div class="tip"><strong>Tip:</strong> Encode each part (a value, a path segment), not a whole URL: the <code>/</code>, <code>?</code> and <code>&amp;</code> of the URL itself must stay as they are.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">url</span> <span class="decl">as</span> <span class="name">Url</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">url</span> <span class="decl">as</span> <span class="name">Url</span>
 <span class="fn">post</span>(<span class="ns">Url</span><span class="punct">.</span><span class="call">encode</span>(<span class="str">&quot;café &amp; bar&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>caf%C3%A9%20%26%20bar</pre></div></div>
 <h2>Url.decode</h2>
 <p><code>string Url.decode(string text)</code>: Undoes Url.encode (+ also becomes a space).</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">url</span> <span class="decl">as</span> <span class="name">Url</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">url</span> <span class="decl">as</span> <span class="name">Url</span>
 <span class="fn">post</span>(<span class="ns">Url</span><span class="punct">.</span><span class="call">decode</span>(<span class="str">&quot;caf%C3%A9%20%26+bar&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>café &amp; bar</pre></div></div>
 <h2>Url.parse</h2>
 <p><code>dictionary&lt;string, string&gt; Url.parse(string url)</code>: The parts: scheme, user, host, port, path, query, fragment (&quot;&quot; when missing).</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">url</span> <span class="decl">as</span> <span class="name">Url</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">url</span> <span class="decl">as</span> <span class="name">Url</span>
 <span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">string</span><span class="oper">&gt;</span> <span class="var">u</span> <span class="oper">=</span> <span class="ns">Url</span><span class="punct">.</span><span class="call">parse</span>(<span class="str">&quot;https://example.com:8080/docs/api?page=2#top&quot;</span>)
 <span class="fn">post</span>(<span class="var">u</span>[<span class="str">&quot;host&quot;</span>] <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">u</span>[<span class="str">&quot;port&quot;</span>] <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">u</span>[<span class="str">&quot;path&quot;</span>] <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">u</span>[<span class="str">&quot;query&quot;</span>] <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">u</span>[<span class="str">&quot;fragment&quot;</span>])</code></pre></div><div class="output "><span>Output</span><pre>example.com 8080 /docs/api page=2 top</pre></div></div>
 <h2>Url.parseQuery</h2>
 <p><code>dictionary&lt;string, string&gt; Url.parseQuery(string query)</code>: &quot;a=1&amp;b=two&quot; as a dictionary, decoded.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">url</span> <span class="decl">as</span> <span class="name">Url</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">url</span> <span class="decl">as</span> <span class="name">Url</span>
 <span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">string</span><span class="oper">&gt;</span> <span class="var">q</span> <span class="oper">=</span> <span class="ns">Url</span><span class="punct">.</span><span class="call">parseQuery</span>(<span class="str">&quot;name=Ada%20L&amp;level=3&quot;</span>)
 <span class="fn">post</span>(<span class="var">q</span>[<span class="str">&quot;name&quot;</span>] <span class="op">.:</span> <span class="str">&quot; / &quot;</span> <span class="op">.:</span> <span class="var">q</span>[<span class="str">&quot;level&quot;</span>])</code></pre></div><div class="output "><span>Output</span><pre>Ada L / 3</pre></div></div>
 <h2>Url.query</h2>
 <p><code>string Url.query(dictionary&lt;string, string&gt; values)</code>: A dictionary as &quot;a=1&amp;b=two&quot;, encoded.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">url</span> <span class="decl">as</span> <span class="name">Url</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">url</span> <span class="decl">as</span> <span class="name">Url</span>
 <span class="fn">post</span>(<span class="str">&quot;https://api.example.com/search?&quot;</span> <span class="op">.:</span> <span class="ns">Url</span><span class="punct">.</span><span class="call">query</span>({ <span class="var">q</span> <span class="oper">=</span> <span class="str">&quot;dark sword&quot;</span><span class="punct">,</span> <span class="var">page</span> <span class="oper">=</span> <span class="str">&quot;1&quot;</span> }))</code></pre></div><div class="output "><span>Output</span><pre>https://api.example.com/search?q=dark%20sword&amp;page=1</pre></div></div>
 <hr><div class="pager"><a href="api_io.html">&#10094; Previous</a><span></span><a href="api_regex.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
@@ -237,5 +248,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

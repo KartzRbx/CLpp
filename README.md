@@ -51,6 +51,9 @@ Isso gera `bootstrap/target/release/clpp-boot` e `clpp-vm`.
 O tutorial completo, com exemplos que rodam, está em `docs/learn/`. Abra
 `docs/learn/index.html` no navegador. A referência de todas as funções
 nativas fica na seção Reference do mesmo site.
+O `docs/learn/playground.html` roda CL++ no próprio navegador (o
+interpretador compilado para WebAssembly; para refazer o `clpp-wasm.js`, rode
+`python docs/learn/playground/build_wasm.py`).
 
 ## Editor
 

@@ -1201,7 +1201,7 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                     } else {
                         // `!as Name` at the top of the linked file names it, as in
                         // the interpreter; else the file name.
-                        std::fs::read_to_string(&target_path)
+                        crate::stdlib::read_file(&target_path)
                             .ok()
                             .and_then(|text| module_name_in(&text))
                             .unwrap_or_else(|| target_path.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string())

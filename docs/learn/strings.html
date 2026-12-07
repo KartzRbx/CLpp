@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="pt/strings.html" title="Em português" hreflang="pt-BR">PT</a>
 <button id="theme" title="Dark or light">&#9680; Theme</button></header>
 <div class="layout"><aside><h4>CL++ Tutorial</h4>
 <a href="home.html">CL++ Home</a>
 <a href="introduction.html">CL++ Intro</a>
 <a href="get_started.html">CL++ Get Started</a>
+<a href="playground.html">CL++ Playground</a>
 <a href="syntax.html">CL++ Syntax</a>
 <a href="output.html">CL++ Output</a>
 <a href="comments.html">CL++ Comments</a>
@@ -203,14 +214,14 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="exercises.html">CL++ Exercises</a></aside>
 <main><h1>Strings</h1><div class="pager"><a href="booleans.html">&#10094; Previous</a><span></span><a href="template_strings.html">Next &#10095;</a></div><hr>
 <p>A <code>string</code> holds text. Write it in double quotes, single quotes or backticks (see <strong>Template Strings</strong>).</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">string</span> <span class="var">a</span> <span class="oper">=</span> <span class="str">&quot;double quotes&quot;</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">string</span> <span class="var">a</span> <span class="oper">=</span> <span class="str">&quot;double quotes&quot;</span>
 <span class="ty">string</span> <span class="var">b</span> <span class="oper">=</span> <span class="str">&#x27;single quotes&#x27;</span>
 <span class="fn">post</span>(<span class="var">a</span>)
 <span class="fn">post</span>(<span class="var">b</span>)</code></pre></div><div class="output "><span>Output</span><pre>double quotes
 single quotes</pre></div></div>
 <h2>Length and characters</h2>
 <p><code>len</code> counts characters, also accented letters and emoji. Positions start at 0. <code>text[i]</code> is a one-character string.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">string</span> <span class="var">greeting</span> <span class="oper">=</span> <span class="str">&quot;Olá, mundo&quot;</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">string</span> <span class="var">greeting</span> <span class="oper">=</span> <span class="str">&quot;Olá, mundo&quot;</span>
 <span class="fn">post</span>(<span class="fn">len</span>(<span class="var">greeting</span>))
 <span class="fn">post</span>(<span class="var">greeting</span>[<span class="num">0</span>])
 <span class="fn">post</span>(<span class="var">greeting</span>[<span class="num">2</span>])
@@ -220,19 +231,19 @@ O
 o</pre></div></div>
 <h2>Slices</h2>
 <p><code>text[start .. end]</code> takes the characters from <code>start</code> up to, but not including, <code>end</code>.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">string</span> <span class="var">word</span> <span class="oper">=</span> <span class="str">&quot;pizzeria&quot;</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">string</span> <span class="var">word</span> <span class="oper">=</span> <span class="str">&quot;pizzeria&quot;</span>
 <span class="fn">post</span>(<span class="var">word</span>[<span class="num">0</span> <span class="op">..</span> <span class="num">5</span>])
 <span class="fn">post</span>(<span class="var">word</span>[<span class="num">5</span> <span class="op">..</span> <span class="fn">len</span>(<span class="var">word</span>)])</code></pre></div><div class="output "><span>Output</span><pre>pizze
 ria</pre></div></div>
 <h2>Joining text</h2>
 <p><code>.:</code> joins two values as text. Numbers, booleans and collections are converted automatically.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">string</span> <span class="var">first</span> <span class="oper">=</span> <span class="str">&quot;Ada&quot;</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">string</span> <span class="var">first</span> <span class="oper">=</span> <span class="str">&quot;Ada&quot;</span>
 <span class="ty">number</span> <span class="var">age</span> <span class="oper">=</span> <span class="num">36</span>
 <span class="fn">post</span>(<span class="var">first</span> <span class="op">.:</span> <span class="str">&quot; is &quot;</span> <span class="op">.:</span> <span class="var">age</span> <span class="op">.:</span> <span class="str">&quot; years old&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>Ada is 36 years old</pre></div></div>
 <h2>Escape characters</h2>
 <p>A backslash starts an escape sequence inside quotes.</p>
 <table class="ref"><tr><th>Escape</th><th>Result</th></tr><tr><td><code>\n</code></td><td>new line</td></tr><tr><td><code>\t</code></td><td>tab</td></tr><tr><td><code>\&quot;</code></td><td>double quote</td></tr><tr><td><code>\&#x27;</code></td><td>single quote</td></tr><tr><td><code>\\</code></td><td>backslash</td></tr><tr><td><code>\0</code></td><td>null character</td></tr></table>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">post</span>(<span class="str">&quot;line one\nline two&quot;</span>)
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">post</span>(<span class="str">&quot;line one\nline two&quot;</span>)
 <span class="fn">post</span>(<span class="str">&quot;name:\tAda&quot;</span>)
 <span class="fn">post</span>(<span class="str">&quot;she said \&quot;hi\&quot;&quot;</span>)
 <span class="fn">post</span>(<span class="str">&quot;C:\\games&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>line one
@@ -242,7 +253,7 @@ she said &quot;hi&quot;
 C:\games</pre></div></div>
 <h2>Comparing strings</h2>
 <p><code>==</code> compares the text. <code>&lt;</code> and <code>&gt;</code> compare in alphabetical (Unicode) order.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">post</span>(<span class="str">&quot;abc&quot;</span> <span class="oper">==</span> <span class="str">&quot;abc&quot;</span>)
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">post</span>(<span class="str">&quot;abc&quot;</span> <span class="oper">==</span> <span class="str">&quot;abc&quot;</span>)
 <span class="fn">post</span>(<span class="str">&quot;apple&quot;</span> <span class="oper">&lt;</span> <span class="str">&quot;banana&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>true
 true</pre></div></div>
 <div class="note"><strong>Note:</strong> Strings cannot be changed in place: <code>text[0] = &quot;x&quot;</code> is an error. Build a new string instead.</div>
@@ -256,5 +267,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

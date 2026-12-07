@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- Playground no site: `docs/learn/playground.html` roda CL++ no navegador com o próprio interpretador e checador de tipos compilados para WebAssembly (`bootstrap/wasm`). Cada exemplo do tutorial ganhou um botão "Try it"/"Testar", o botão Compartilhar gera um link com o código, e um laço sem fim para depois de 10 s sem travar a página.
 - O compilador escrito em CL++ mostra todos os erros de sintaxe de um arquivo de uma vez (até 20), sem a pilha interna do parser, e segue lendo na próxima declaração.
 - VM: `value def` com até 3 campos numéricos e padrões constantes (`Vec2`, `Vec3`) fica nos registradores, sem alocar nem passar pelo coletor de ciclos; contas com vetores ficaram cerca de 3x mais rápidas e o tempo cresce de forma linear.
 - Atributos acima de funções e métodos: `!deprecated("motivo")` (aviso em cada chamada, riscada no editor), `!mustuse` (aviso quando o resultado é jogado fora) e `!test` (o `clpp-boot test` roda a função com qualquer nome). Aula Attributes.

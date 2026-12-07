@@ -10,23 +10,50 @@ use std::io::{BufRead, Read, Write};
 
 // The members are listed in stdlib.rs CATALOG, with the older modules.
 
+// The browser has no environment variables: there they live in this map.
+#[cfg(target_arch = "wasm32")]
+thread_local! {
+    static ENV: std::cell::RefCell<std::collections::BTreeMap<String, String>> = const { std::cell::RefCell::new(std::collections::BTreeMap::new()) };
+}
+
+fn env_get(key: &str) -> Option<String> {
+    #[cfg(target_arch = "wasm32")]
+    return ENV.with(|e| e.borrow().get(key).cloned());
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::env::var(key).ok();
+}
+
+fn env_set(key: &str, value: &str) {
+    #[cfg(target_arch = "wasm32")]
+    ENV.with(|e| e.borrow_mut().insert(key.to_string(), value.to_string()));
+    #[cfg(not(target_arch = "wasm32"))]
+    std::env::set_var(key, value);
+}
+
+fn env_all() -> Vec<(String, String)> {
+    #[cfg(target_arch = "wasm32")]
+    return ENV.with(|e| e.borrow().iter().map(|(k, v)| (k.clone(), v.clone())).collect());
+    #[cfg(not(target_arch = "wasm32"))]
+    return std::env::vars().collect();
+}
+
 pub fn call(module: &str, member: &str, args: &[SVal], name: &str) -> Result<SVal, String> {
     let a = |i: usize| &args[i];
     let s = |i: usize| string(&args[i], name);
     Ok(match (module, member) {
         // ------------------------------------------------------------ env
-        ("env", "get") => SVal::Str(std::env::var(s(0)?).unwrap_or_default()),
-        ("env", "has") => SVal::Bool(std::env::var_os(s(0)?).is_some()),
+        ("env", "get") => SVal::Str(env_get(s(0)?).unwrap_or_default()),
+        ("env", "has") => SVal::Bool(env_get(s(0)?).is_some()),
         ("env", "set") => {
             let key = s(0)?;
             if key.is_empty() || key.contains('=') || key.contains('\0') {
                 return Err(format!("{}: invalid variable name '{}'", name, key));
             }
-            std::env::set_var(key, s(1)?);
+            env_set(key, s(1)?);
             SVal::Null
         }
         ("env", "all") => {
-            let mut vars: Vec<(String, String)> = std::env::vars().collect();
+            let mut vars = env_all();
             vars.sort();
             SVal::Map(vars.into_iter().map(|(k, v)| (SVal::Str(k), SVal::Str(v))).collect())
         }
@@ -92,12 +119,27 @@ pub fn call(module: &str, member: &str, args: &[SVal], name: &str) -> Result<SVa
         ("process", "exit") => {
             let _ = std::io::stdout().flush();
             let _ = std::io::stderr().flush();
-            std::process::exit(int(a(0), name)? as i32);
+            let code = int(a(0), name)? as i32;
+            #[cfg(target_arch = "wasm32")]
+            {
+                #[link(wasm_import_module = "env")]
+                extern "C" {
+                    /// Ends the run (the page throws, which unwinds the program).
+                    fn clpp_exit(code: i32);
+                }
+                unsafe { clpp_exit(code) };
+            }
+            std::process::exit(code);
         }
-        ("process", "pid") => SVal::Int(std::process::id() as i64),
-        ("process", "cwd") => SVal::Str(std::env::current_dir().map(|d| slashes(&d.to_string_lossy())).unwrap_or_default()),
+        // The browser has no processes: the playground is process 1, in "/".
+        ("process", "pid") => SVal::Int(if cfg!(target_arch = "wasm32") { 1 } else { std::process::id() as i64 }),
+        ("process", "cwd") => SVal::Str(if cfg!(target_arch = "wasm32") {
+            "/".to_string()
+        } else {
+            std::env::current_dir().map(|d| slashes(&d.to_string_lossy())).unwrap_or_default()
+        }),
         // ------------------------------------------------------------ sys
-        ("sys", "os") => SVal::Str(std::env::consts::OS.into()),
+        ("sys", "os") => SVal::Str(if cfg!(target_arch = "wasm32") { "browser" } else { std::env::consts::OS }.into()),
         ("sys", "arch") => SVal::Str(std::env::consts::ARCH.into()),
         ("sys", "cpuCount") => SVal::Int(std::thread::available_parallelism().map(|n| n.get() as i64).unwrap_or(1)),
         ("sys", "hostname") => SVal::Str(first_env(&["COMPUTERNAME", "HOSTNAME"]).unwrap_or_else(|| {
@@ -105,7 +147,11 @@ pub fn call(module: &str, member: &str, args: &[SVal], name: &str) -> Result<SVa
         })),
         ("sys", "user") => SVal::Str(first_env(&["USERNAME", "USER", "LOGNAME"]).unwrap_or_default()),
         ("sys", "home") => SVal::Str(first_env(&["USERPROFILE", "HOME"]).map(|h| slashes(&h)).unwrap_or_default()),
-        ("sys", "tempDir") => SVal::Str(slashes(&std::env::temp_dir().to_string_lossy()).trim_end_matches('/').to_string()),
+        ("sys", "tempDir") => SVal::Str(if cfg!(target_arch = "wasm32") {
+            "/tmp".to_string()
+        } else {
+            slashes(&std::env::temp_dir().to_string_lossy()).trim_end_matches('/').to_string()
+        }),
         ("sys", "comptime") => SVal::Str(crate::vm::comptime_value(s(0)?).map_err(|e| format!("comptime failed: {}", e))?),
         ("sys", "newline") => SVal::Str(if cfg!(windows) { "\r\n" } else { "\n" }.into()),
         // ------------------------------------------------------------ io
@@ -509,7 +555,7 @@ fn normalize(p: &str) -> String {
 }
 
 fn first_env(names: &[&str]) -> Option<String> {
-    names.iter().find_map(|n| std::env::var(n).ok().filter(|v| !v.is_empty()))
+    names.iter().find_map(|n| env_get(n).filter(|v| !v.is_empty()))
 }
 
 fn command(program: &str, args: &[SVal], name: &str) -> Result<std::process::Command, String> {
@@ -1004,7 +1050,7 @@ fn random_bytes(n: usize) -> Vec<u8> {
             c.get()
         });
         h.write_u64(c);
-        h.write_u128(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos()).unwrap_or(0));
+        h.write_u64(crate::stdlib::now_millis().to_bits());
         out.extend_from_slice(&h.finish().to_le_bytes());
     }
     out.truncate(n);

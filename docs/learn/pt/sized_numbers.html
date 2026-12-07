@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="../icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Referência</a><a href="exercises.html">Exercícios</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Referência</a><a href="exercises.html">Exercícios</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="../sized_numbers.html" title="In English" hreflang="en">EN</a>
 <button id="theme" title="Escuro ou claro">&#9680; Tema</button></header>
 <div class="layout"><aside><h4>Tutorial de CL++</h4>
 <a href="home.html">CL++ Início</a>
 <a href="introduction.html">CL++ Introdução</a>
 <a href="get_started.html">CL++ Primeiros Passos</a>
+<a href="playground.html">CL++ Playground</a>
 <a href="syntax.html">CL++ Sintaxe</a>
 <a href="output.html">CL++ Saída</a>
 <a href="comments.html">CL++ Comentários</a>
@@ -213,7 +224,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <p>Floats guardam decimais usando o padrão IEEE 754. Menos bits significam menos dígitos corretos.</p>
 <table class="ref"><tr><th>Tipo</th><th>Bits</th><th>Dígitos corretos</th><th>Maior</th><th>Bom para</th></tr><tr><td><code>f16</code></td><td>16</td><td>cerca de 3</td><td>65 504</td><td>cores, pesos, dados enviados pela rede</td></tr><tr><td><code>f32</code></td><td>32</td><td>cerca de 7</td><td>cerca de 3,4 × 10³⁸</td><td>posições, física, gráficos</td></tr><tr><td><code>f64</code></td><td>64</td><td>cerca de 15 a 17</td><td>cerca de 1,8 × 10³⁰⁸</td><td>dinheiro, ciência; o mesmo que <code>float</code></td></tr></table>
 <h2>Declarando números com tamanho</h2>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">u8</span> <span class="var">red</span> <span class="oper">=</span> <span class="num">255</span>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">u8</span> <span class="var">red</span> <span class="oper">=</span> <span class="num">255</span>
 <span class="ty">u8</span> <span class="var">green</span> <span class="oper">=</span> <span class="num">128</span>
 <span class="ty">i16</span> <span class="var">offsetX</span> <span class="oper">=</span> <span class="oper">-</span><span class="num">300</span>
 <span class="ty">u32</span> <span class="var">entityId</span> <span class="oper">=</span> <span class="num">4000000000</span>
@@ -226,13 +237,13 @@ offset -300, id 4000000000
 speed 7.5, alpha 0.5</pre></div></div>
 <h2>Regra 1: um literal precisa caber</h2>
 <p>Um número escrito direto no código (um <strong>literal</strong>) precisa caber no tipo. Senão é um erro, encontrado antes de o programa rodar.</p>
-<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">u8</span> <span class="var">tooBig</span> <span class="oper">=</span> <span class="num">300</span></code></pre></div><div class="output bad"><span>Erro</span><pre>error: 300 does not fit in u8 (range 0 .. 255)
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">u8</span> <span class="var">tooBig</span> <span class="oper">=</span> <span class="num">300</span></code></pre></div><div class="output bad"><span>Erro</span><pre>error: 300 does not fit in u8 (range 0 .. 255)
 help: use a wider type such as i32, i64 or f64</pre></div></div>
-<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">u16</span> <span class="var">negative</span> <span class="oper">=</span> <span class="oper">-</span><span class="num">1</span></code></pre></div><div class="output bad"><span>Erro</span><pre>error: -1 does not fit in u16 (range 0 .. 65535)
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">u16</span> <span class="var">negative</span> <span class="oper">=</span> <span class="oper">-</span><span class="num">1</span></code></pre></div><div class="output bad"><span>Erro</span><pre>error: -1 does not fit in u16 (range 0 .. 65535)
 help: use a wider type such as i32, i64 or f64</pre></div></div>
 <h2>Regra 2: valores calculados dão a volta</h2>
 <p>Quando uma conta guardada numa variável com tamanho passa do limite, ela <strong>dá a volta</strong>, exatamente como a CPU faz: depois do maior valor vem o menor. Isso se chama <em>overflow</em>.</p>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">u8</span> <span class="var">counter</span> <span class="oper">=</span> <span class="num">250</span>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">u8</span> <span class="var">counter</span> <span class="oper">=</span> <span class="num">250</span>
 <span class="var">counter</span> <span class="oper">+=</span> <span class="num">10</span>
 <span class="fn">post</span>(<span class="var">counter</span>)
 
@@ -249,7 +260,7 @@ help: use a wider type such as i32, i64 or f64</pre></div></div>
 <div class="tip"><strong>Dica:</strong> Dar a volta é útil para hashes, geradores de números aleatórios e ângulos em passos. Se isso for um bug, use um tipo maior ou confira o valor antes.</div>
 <h2>Regra 3: inteiros viram floats, nunca o contrário</h2>
 <p>Um inteiro pode ser guardado em qualquer tipo float. Um decimal não pode ser guardado num tipo inteiro: você precisa decidir como arredondar com <code>Math.floor</code>, <code>Math.round</code> ou <code>Math.trunc</code>.</p>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
 
 <span class="ty">f32</span> <span class="var">ratio</span> <span class="oper">=</span> <span class="num">3</span>
 <span class="fn">post</span>(<span class="var">ratio</span>)
@@ -257,13 +268,13 @@ help: use a wider type such as i32, i64 or f64</pre></div></div>
 <span class="ty">i32</span> <span class="var">rounded</span> <span class="oper">=</span> <span class="ns">Math</span><span class="punct">.</span><span class="call">round</span>(<span class="var">measured</span>)
 <span class="fn">post</span>(<span class="var">rounded</span>)</code></pre></div><div class="output "><span>Saída</span><pre>3.0
 3</pre></div></div>
-<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">i32</span> <span class="var">rounded</span> <span class="oper">=</span> <span class="num">2.7</span></code></pre></div><div class="output bad"><span>Erro</span><pre>error: i32 needs a whole number, got 2.7 (convert with Math.floor, Math.round or Math.trunc)
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">i32</span> <span class="var">rounded</span> <span class="oper">=</span> <span class="num">2.7</span></code></pre></div><div class="output bad"><span>Erro</span><pre>error: i32 needs a whole number, got 2.7 (convert with Math.floor, Math.round or Math.trunc)
 help: use a whole number, or a float type: (f32 2.7)
 error: &#x27;rounded&#x27;: expected i32, got float
 help: use Math.floor, Math.round or Math.trunc, or declare a float</pre></div></div>
 <h2>Precisão dos floats</h2>
 <p><code>0.1</code> não pode ser guardado exatamente em binário. Quanto menos bits, mais longe fica o valor guardado.</p>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">f16</span> <span class="var">half</span> <span class="oper">=</span> <span class="num">0.1</span>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">f16</span> <span class="var">half</span> <span class="oper">=</span> <span class="num">0.1</span>
 <span class="ty">f32</span> <span class="var">single</span> <span class="oper">=</span> <span class="num">0.1</span>
 <span class="ty">f64</span> <span class="var">double</span> <span class="oper">=</span> <span class="num">0.1</span>
 <span class="fn">post</span>(<span class="var">half</span>)
@@ -271,7 +282,7 @@ help: use Math.floor, Math.round or Math.trunc, or declare a float</pre></div></
 <span class="fn">post</span>(<span class="var">double</span>)</code></pre></div><div class="output "><span>Saída</span><pre>0.1
 0.1
 0.1</pre></div></div>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">f16</span> <span class="var">big</span> <span class="oper">=</span> <span class="num">2049</span>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">f16</span> <span class="var">big</span> <span class="oper">=</span> <span class="num">2049</span>
 <span class="fn">post</span>(<span class="var">big</span>)
 <span class="ty">f16</span> <span class="var">limit</span> <span class="oper">=</span> <span class="num">65504</span>
 <span class="fn">post</span>(<span class="var">limit</span>)</code></pre></div><div class="output "><span>Saída</span><pre>2048.0
@@ -279,7 +290,7 @@ help: use Math.floor, Math.round or Math.trunc, or declare a float</pre></div></
 <p><code>2049</code> virou <code>2048</code>: acima de <code>2048</code>, um <code>f16</code> só consegue guardar números pares. Use <code>f16</code> só para valores que não precisam de muitos dígitos.</p>
 <h2>Misturando tamanhos</h2>
 <p>As contas são feitas com números completos de 64 bits. O resultado só é convertido quando é guardado numa variável ou campo com tamanho.</p>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">u8</span> <span class="var">a</span> <span class="oper">=</span> <span class="num">200</span>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">u8</span> <span class="var">a</span> <span class="oper">=</span> <span class="num">200</span>
 <span class="ty">u8</span> <span class="var">b</span> <span class="oper">=</span> <span class="num">100</span>
 <span class="ty">number</span> <span class="var">sum</span> <span class="oper">=</span> <span class="var">a</span> <span class="oper">+</span> <span class="var">b</span>
 <span class="ty">u8</span> <span class="var">wrapped</span> <span class="oper">=</span> <span class="var">a</span> <span class="oper">+</span> <span class="var">b</span>
@@ -288,7 +299,7 @@ help: use Math.floor, Math.round or Math.trunc, or declare a float</pre></div></
 44</pre></div></div>
 <h2>Campos com tamanho</h2>
 <p>Os campos de um def seguem as mesmas regras toda vez que mudam.</p>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Pixel</span> {
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Pixel</span> {
     <span class="ty">u8</span> <span class="name">Red</span>
     <span class="ty">u8</span> <span class="name">Green</span>
     <span class="ty">u8</span> <span class="name">Blue</span>
@@ -299,7 +310,7 @@ help: use Math.floor, Math.round or Math.trunc, or declare a float</pre></div></
 <span class="var">p</span><span class="punct">.</span><span class="prop">Red</span> <span class="oper">+=</span> <span class="num">10</span>
 <span class="fn">post</span>(<span class="str">`</span><span class="tpl">${</span><span class="var">p</span><span class="punct">.</span><span class="prop">Red</span><span class="tpl">}</span><span class="str"> </span><span class="tpl">${</span><span class="var">p</span><span class="punct">.</span><span class="prop">Green</span><span class="tpl">}</span><span class="str"> </span><span class="tpl">${</span><span class="var">p</span><span class="punct">.</span><span class="prop">Blue</span><span class="tpl">}</span><span class="str"> </span><span class="tpl">${</span><span class="var">p</span><span class="punct">.</span><span class="prop">Alpha</span><span class="tpl">}</span><span class="str">`</span>)</code></pre></div><div class="output "><span>Saída</span><pre>4 10 0 1.0</pre></div></div>
 <h2>Escolhendo um tipo exato com (Tipo valor)</h2>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="fn">post</span>((<span class="ty">u16</span> <span class="num">65535</span>))
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="fn">post</span>((<span class="ty">u16</span> <span class="num">65535</span>))
 <span class="fn">post</span>((<span class="ty">f16</span> <span class="num">0.333</span>))
 <span class="fn">post</span>((<span class="ty">i8</span> <span class="oper">-</span><span class="num">128</span>))</code></pre></div><div class="output "><span>Saída</span><pre>65535
 0.333
@@ -315,5 +326,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

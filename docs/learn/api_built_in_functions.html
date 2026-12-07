@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="pt/api_built_in_functions.html" title="Em português" hreflang="pt-BR">PT</a>
 <button id="theme" title="Dark or light">&#9680; Theme</button></header>
 <div class="layout"><aside><h4>CL++ Tutorial</h4>
 <a href="home.html">CL++ Home</a>
 <a href="introduction.html">CL++ Intro</a>
 <a href="get_started.html">CL++ Get Started</a>
+<a href="playground.html">CL++ Playground</a>
 <a href="syntax.html">CL++ Syntax</a>
 <a href="output.html">CL++ Output</a>
 <a href="comments.html">CL++ Comments</a>
@@ -207,7 +218,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <h2>post</h2>
 <p><code>void post(any value)</code>: Prints a value and a line break to standard output.</p>
 <div class="tip"><strong>Tip:</strong> Arrays, dictionaries and objects are printed with their contents. Use it for program output; use <code>warn</code> for diagnostics.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">post</span>(<span class="str">&quot;hello&quot;</span>)
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">post</span>(<span class="str">&quot;hello&quot;</span>)
 <span class="fn">post</span>(<span class="num">42</span>)
 <span class="fn">post</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">2</span><span class="punct">,</span> <span class="num">3</span>))
 <span class="fn">post</span>({ <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Ada&quot;</span> })</code></pre></div><div class="output "><span>Output</span><pre>hello
@@ -216,12 +227,12 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 {[&quot;Name&quot;] = &quot;Ada&quot;}</pre></div></div>
 <h2>warn</h2>
 <p><code>void warn(any value)</code>: Prints a warning to standard error.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">warn</span>(<span class="str">&quot;low on memory&quot;</span>)  <span class="comment">&lt;&lt; goes to the error output, not to post&#x27;s output</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">warn</span>(<span class="str">&quot;low on memory&quot;</span>)  <span class="comment">&lt;&lt; goes to the error output, not to post&#x27;s output</span>
 <span class="fn">post</span>(<span class="str">&quot;still running&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>still running</pre></div></div>
 <h2>report</h2>
 <p><code>void report(string message)</code>: Raises an error. <code>try</code>/<code>catch</code> can catch it.</p>
 <div class="tip"><strong>Tip:</strong> Raises an error that stops the program unless a <code>try</code>/<code>catch</code> takes it. <code>report(SomeErrorDef { ... })</code> raises an object that a typed <code>catch (SomeErrorDef e)</code> can catch.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="call">Divide</span>(<span class="ty">number</span> <span class="var">a</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">b</span>) {
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="call">Divide</span>(<span class="ty">number</span> <span class="var">a</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">b</span>) {
     <span class="kw">if</span> (<span class="var">b</span> <span class="oper">==</span> <span class="num">0</span>) {
         <span class="fn">report</span>(<span class="str">&quot;cannot divide by zero&quot;</span>)
     }
@@ -236,7 +247,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <h2>len</h2>
 <p><code>number len(string | array | dictionary value)</code>: Number of characters, elements or entries.</p>
 <div class="tip"><strong>Tip:</strong> Counts characters (not bytes) in text. O(1) for arrays and dictionaries.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">post</span>(<span class="fn">len</span>(<span class="str">&quot;héllo&quot;</span>))
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">post</span>(<span class="fn">len</span>(<span class="str">&quot;héllo&quot;</span>))
 <span class="fn">post</span>(<span class="fn">len</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span>(<span class="num">4</span><span class="punct">,</span> <span class="num">5</span><span class="punct">,</span> <span class="num">6</span>)))
 <span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">ages</span> <span class="oper">=</span> { <span class="name">Ada</span> <span class="oper">=</span> <span class="num">36</span><span class="punct">,</span> <span class="name">Bob</span> <span class="oper">=</span> <span class="num">20</span> }
 <span class="fn">post</span>(<span class="fn">len</span>(<span class="var">ages</span>))</code></pre></div><div class="output "><span>Output</span><pre>5
@@ -245,27 +256,27 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <h2>push</h2>
 <p><code>void push(array&lt;T&gt; items, T value)</code>: Appends a value to the end of an array.</p>
 <div class="tip"><strong>Tip:</strong> Changes the array in place (amortized O(1)). Fails on a frozen array.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">log</span> <span class="oper">=</span> {}
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">log</span> <span class="oper">=</span> {}
 <span class="fn">push</span>(<span class="var">log</span><span class="punct">,</span> <span class="str">&quot;start&quot;</span>)
 <span class="fn">push</span>(<span class="var">log</span><span class="punct">,</span> <span class="str">&quot;middle&quot;</span><span class="punct">,</span> <span class="str">&quot;end&quot;</span>)
 <span class="fn">post</span>(<span class="var">log</span>)</code></pre></div><div class="output "><span>Output</span><pre>{&quot;start&quot;, &quot;middle&quot;, &quot;end&quot;}</pre></div></div>
 <h2>pop</h2>
 <p><code>T pop(array&lt;T&gt; items)</code>: Removes and returns the last element.</p>
 <div class="tip"><strong>Tip:</strong> Fails on an empty array: check <code>len(items) &gt; 0</code> first.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">stack</span> <span class="oper">=</span> { <span class="num">1</span><span class="punct">,</span> <span class="num">2</span><span class="punct">,</span> <span class="num">3</span> }
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">stack</span> <span class="oper">=</span> { <span class="num">1</span><span class="punct">,</span> <span class="num">2</span><span class="punct">,</span> <span class="num">3</span> }
 <span class="ty">number</span> <span class="var">top</span> <span class="oper">=</span> <span class="fn">pop</span>(<span class="var">stack</span>)
 <span class="fn">post</span>(<span class="var">top</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="fn">len</span>(<span class="var">stack</span>))</code></pre></div><div class="output "><span>Output</span><pre>3 2</pre></div></div>
 <h2>insert</h2>
 <p><code>void insert(array&lt;T&gt; items, number index, T value)</code>: Inserts a value at an index.</p>
 <div class="tip"><strong>Tip:</strong> O(n): items after the index move. Inserting at the end is the same as <code>push</code>.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">queue</span> <span class="oper">=</span> { <span class="str">&quot;b&quot;</span><span class="punct">,</span> <span class="str">&quot;c&quot;</span> }
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">queue</span> <span class="oper">=</span> { <span class="str">&quot;b&quot;</span><span class="punct">,</span> <span class="str">&quot;c&quot;</span> }
 <span class="fn">insert</span>(<span class="var">queue</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="str">&quot;a&quot;</span>)
 <span class="fn">insert</span>(<span class="var">queue</span><span class="punct">,</span> <span class="fn">len</span>(<span class="var">queue</span>)<span class="punct">,</span> <span class="str">&quot;d&quot;</span>)
 <span class="fn">post</span>(<span class="var">queue</span>)</code></pre></div><div class="output "><span>Output</span><pre>{&quot;a&quot;, &quot;b&quot;, &quot;c&quot;, &quot;d&quot;}</pre></div></div>
 <h2>remove</h2>
 <p><code>T remove(array&lt;T&gt; items, number index)</code>: Removes and returns the element at an index (or a dictionary key).</p>
 <div class="tip"><strong>Tip:</strong> With an array, O(n) and the index must exist; with a dictionary, the key must exist.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">items</span> <span class="oper">=</span> { <span class="str">&quot;a&quot;</span><span class="punct">,</span> <span class="str">&quot;b&quot;</span><span class="punct">,</span> <span class="str">&quot;c&quot;</span> }
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">items</span> <span class="oper">=</span> { <span class="str">&quot;a&quot;</span><span class="punct">,</span> <span class="str">&quot;b&quot;</span><span class="punct">,</span> <span class="str">&quot;c&quot;</span> }
 <span class="ty">string</span> <span class="var">removed</span> <span class="oper">=</span> <span class="fn">remove</span>(<span class="var">items</span><span class="punct">,</span> <span class="num">1</span>)
 <span class="fn">post</span>(<span class="var">removed</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="fn">len</span>(<span class="var">items</span>))
 
@@ -276,7 +287,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <h2>find</h2>
 <p><code>number find(array&lt;T&gt; items, T value)</code>: Index of a value, or -1. With a string, the index of a substring.</p>
 <div class="tip"><strong>Tip:</strong> Returns -1 when the value is missing (arrays, text) and a bool for dictionaries.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">names</span> <span class="oper">=</span> { <span class="str">&quot;Ada&quot;</span><span class="punct">,</span> <span class="str">&quot;Bob&quot;</span> }
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">names</span> <span class="oper">=</span> { <span class="str">&quot;Ada&quot;</span><span class="punct">,</span> <span class="str">&quot;Bob&quot;</span> }
 <span class="fn">post</span>(<span class="fn">find</span>(<span class="var">names</span><span class="punct">,</span> <span class="str">&quot;Bob&quot;</span>))
 <span class="fn">post</span>(<span class="fn">find</span>(<span class="var">names</span><span class="punct">,</span> <span class="str">&quot;Zoe&quot;</span>))
 <span class="fn">post</span>(<span class="fn">find</span>(<span class="str">&quot;banana&quot;</span><span class="punct">,</span> <span class="str">&quot;nan&quot;</span>))
@@ -288,7 +299,7 @@ true</pre></div></div>
 <h2>sort</h2>
 <p><code>void sort(array&lt;T&gt; items)</code>: Sorts numbers or strings in place.</p>
 <div class="tip"><strong>Tip:</strong> Sorts numbers or texts in place, ascending. <code>Table.sorted</code> returns a sorted copy instead.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">scores</span> <span class="oper">=</span> { <span class="num">30</span><span class="punct">,</span> <span class="num">10</span><span class="punct">,</span> <span class="num">20</span> }
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">scores</span> <span class="oper">=</span> { <span class="num">30</span><span class="punct">,</span> <span class="num">10</span><span class="punct">,</span> <span class="num">20</span> }
 <span class="fn">sort</span>(<span class="var">scores</span>)
 <span class="fn">post</span>(<span class="var">scores</span>)
 <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">names</span> <span class="oper">=</span> { <span class="str">&quot;rui&quot;</span><span class="punct">,</span> <span class="str">&quot;ada&quot;</span><span class="punct">,</span> <span class="str">&quot;bob&quot;</span> }
@@ -297,12 +308,12 @@ true</pre></div></div>
 {&quot;ada&quot;, &quot;bob&quot;, &quot;rui&quot;}</pre></div></div>
 <h2>args</h2>
 <p><code>array&lt;string&gt; args()</code>: Command-line arguments passed after the file name.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">given</span> <span class="oper">=</span> <span class="fn">args</span>()
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">given</span> <span class="oper">=</span> <span class="fn">args</span>()
 <span class="fn">post</span>(<span class="str">`started with </span><span class="tpl">${</span><span class="fn">len</span>(<span class="var">given</span>)<span class="tpl">}</span><span class="str"> argument(s)`</span>)</code></pre></div><div class="output "><span>Output</span><pre>started with 0 argument(s)</pre></div></div>
 <h2>freeze</h2>
 <p><code>T freeze(T value)</code>: Makes an array, dictionary or object read-only and returns it. Changing it afterwards is an error.</p>
 <div class="tip"><strong>Tip:</strong> Shallow: tables inside a frozen table can still change. Use it for configuration and constants shared by many modules.</div>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">settings</span> <span class="oper">=</span> <span class="call">freeze</span>({ <span class="name">Speed</span> <span class="oper">=</span> <span class="num">16</span> })
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">settings</span> <span class="oper">=</span> <span class="call">freeze</span>({ <span class="name">Speed</span> <span class="oper">=</span> <span class="num">16</span> })
 <span class="kw">try</span> {
     <span class="var">settings</span>[<span class="str">&quot;Speed&quot;</span>] <span class="oper">=</span> <span class="num">99</span>
 } <span class="kw">catch</span> (<span class="var">e</span>) {
@@ -312,20 +323,20 @@ true</pre></div></div>
 16</pre></div></div>
 <h2>unfreeze</h2>
 <p><code>T unfreeze(T value)</code>: Makes a frozen array, dictionary or object writable again and returns it.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">fixed</span> <span class="oper">=</span> <span class="call">freeze</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">2</span>))
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">fixed</span> <span class="oper">=</span> <span class="call">freeze</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">2</span>))
 <span class="call">unfreeze</span>(<span class="var">fixed</span>)
 <span class="fn">push</span>(<span class="var">fixed</span><span class="punct">,</span> <span class="num">3</span>)
 <span class="fn">post</span>(<span class="var">fixed</span>)</code></pre></div><div class="output "><span>Output</span><pre>{1, 2, 3}</pre></div></div>
 <h2>isfreeze</h2>
 <p><code>bool isfreeze(any value)</code>: Whether an array, dictionary or object is frozen.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">values</span> <span class="oper">=</span> { <span class="num">1</span> }
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">values</span> <span class="oper">=</span> { <span class="num">1</span> }
 <span class="fn">post</span>(<span class="call">isfreeze</span>(<span class="var">values</span>))
 <span class="call">freeze</span>(<span class="var">values</span>)
 <span class="fn">post</span>(<span class="call">isfreeze</span>(<span class="var">values</span>))</code></pre></div><div class="output "><span>Output</span><pre>false
 true</pre></div></div>
 <h2>assert</h2>
 <p><code>void assert(bool condition, string message)</code>: Raises an error with the message when the condition is false. For tests (see clpp-boot test).</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">lives</span> <span class="oper">=</span> <span class="num">3</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">lives</span> <span class="oper">=</span> <span class="num">3</span>
 <span class="call">assert</span>(<span class="var">lives</span> <span class="oper">&gt;</span> <span class="num">0</span><span class="punct">,</span> <span class="str">&quot;the player has lives&quot;</span>)
 <span class="kw">try</span> {
     <span class="call">assert</span>(<span class="var">lives</span> <span class="oper">&gt;</span> <span class="num">5</span><span class="punct">,</span> <span class="str">&quot;more than five lives&quot;</span>)
@@ -334,7 +345,7 @@ true</pre></div></div>
 }</code></pre></div><div class="output "><span>Output</span><pre>assertion failed: more than five lives</pre></div></div>
 <h2>assertEqual</h2>
 <p><code>void assertEqual(T actual, T expected)</code>: Raises an error showing the expected and the actual value when they differ. Arrays and dictionaries compare by contents.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="call">assertEqual</span>(<span class="num">2</span> <span class="oper">+</span> <span class="num">2</span><span class="punct">,</span> <span class="num">4</span>)
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="call">assertEqual</span>(<span class="num">2</span> <span class="oper">+</span> <span class="num">2</span><span class="punct">,</span> <span class="num">4</span>)
 <span class="call">assertEqual</span>({ <span class="num">1</span><span class="punct">,</span> <span class="num">2</span> }<span class="punct">,</span> { <span class="num">1</span><span class="punct">,</span> <span class="num">2</span> })
 <span class="kw">try</span> {
     <span class="call">assertEqual</span>(<span class="str">&quot;hp: &quot;</span> <span class="op">.:</span> <span class="num">9</span><span class="punct">,</span> <span class="str">&quot;hp: 10&quot;</span>)
@@ -352,5 +363,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="../icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Referência</a><a href="exercises.html">Exercícios</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Referência</a><a href="exercises.html">Exercícios</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="../native_functions.html" title="In English" hreflang="en">EN</a>
 <button id="theme" title="Escuro ou claro">&#9680; Tema</button></header>
 <div class="layout"><aside><h4>Tutorial de CL++</h4>
 <a href="home.html">CL++ Início</a>
 <a href="introduction.html">CL++ Introdução</a>
 <a href="get_started.html">CL++ Primeiros Passos</a>
+<a href="playground.html">CL++ Playground</a>
 <a href="syntax.html">CL++ Sintaxe</a>
 <a href="output.html">CL++ Saída</a>
 <a href="comments.html">CL++ Comentários</a>
@@ -204,7 +215,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <main><h1>Funções Nativas</h1><div class="pager"><a href="file_headers.html">&#10094; Anterior</a><span></span><a href="compile_time_values.html">Próxima &#10095;</a></div><hr>
 <p><code>extern</code> chama uma função de uma biblioteca nativa escrita em C, C++, Rust ou qualquer linguagem que exporte funções C. Escreva uma linha com a biblioteca, o tipo do resultado, o nome e os parâmetros, sem corpo: a partir daí ela é uma função CL++ comum.</p>
 <div class="syntax"><pre><code><span class="decl">extern</span> <span class="str">&quot;library&quot;</span> <span class="name">ResultType</span> <span class="call">Name</span>(<span class="name">Type</span> <span class="var">parameter</span><span class="punct">,</span> <span class="op">..</span><span class="punct">.</span>)</code></pre></div>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">extern</span> <span class="str">&quot;c&quot;</span> <span class="ty">i32</span> <span class="call">abs</span>(<span class="ty">i32</span> <span class="var">x</span>)
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">extern</span> <span class="str">&quot;c&quot;</span> <span class="ty">i32</span> <span class="call">abs</span>(<span class="ty">i32</span> <span class="var">x</span>)
 <span class="decl">extern</span> <span class="str">&quot;c&quot;</span> <span class="ty">u64</span> <span class="call">strlen</span>(<span class="ty">string</span> <span class="var">text</span>)
 <span class="decl">extern</span> <span class="str">&quot;m&quot;</span> <span class="ty">float</span> <span class="call">sqrt</span>(<span class="ty">float</span> <span class="var">x</span>)
 <span class="decl">extern</span> <span class="str">&quot;m&quot;</span> <span class="ty">f64</span> <span class="call">pow</span>(<span class="ty">f64</span> <span class="var">x</span><span class="punct">,</span> <span class="ty">f64</span> <span class="var">y</span>)
@@ -220,7 +231,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <h2>Tipos</h2>
 <table class="ref"><tr><th>Tipo CL++</th><th>Tipo C</th></tr><tr><td><code>number</code>, <code>i64</code>, <code>u64</code></td><td>inteiro de 64 bits (<code>int64_t</code>, <code>uint64_t</code>, <code>size_t</code>, ponteiros e handles)</td></tr><tr><td><code>i32</code>, <code>u32</code>, <code>i16</code>, <code>u16</code>, <code>i8</code>, <code>u8</code></td><td>o inteiro desse tamanho; o resultado é cortado para ele (um <code>int</code> do C é <code>i32</code>)</td></tr><tr><td><code>float</code>, <code>f64</code></td><td><code>double</code></td></tr><tr><td><code>f32</code></td><td><code>float</code></td></tr><tr><td><code>bool</code></td><td><code>bool</code> (0 ou 1)</td></tr><tr><td><code>string</code></td><td><code>const char*</code>: o texto é copiado com um zero no fim; um <code>char*</code> devolvido é lido até o seu zero (<code>null</code> vira <code>&quot;&quot;</code>)</td></tr><tr><td><code>void</code></td><td>sem resultado (só como tipo do resultado)</td></tr></table>
 <p>Arrays, dicionários e objetos não passam para o C: a memória deles pertence à CL++. O verificador avisa:</p>
-<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">extern</span> <span class="str">&quot;c&quot;</span> <span class="ty">i32</span> <span class="call">Sum</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">i32</span><span class="oper">&gt;</span> <span class="var">values</span>)</code></pre></div><div class="output bad"><span>Erro</span><pre>error: extern Sum cannot take a array&lt;i32&gt; as a parameter
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">extern</span> <span class="str">&quot;c&quot;</span> <span class="ty">i32</span> <span class="call">Sum</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">i32</span><span class="oper">&gt;</span> <span class="var">values</span>)</code></pre></div><div class="output bad"><span>Erro</span><pre>error: extern Sum cannot take a array&lt;i32&gt; as a parameter
 help: native code takes number, i8 to u64, float, f32, bool and string (results may also be void)</pre></div></div>
 <h2>Regras</h2>
 <ul><li><strong>Nos dois runtimes:</strong> o <code>clpp-boot</code> e o programa compilado (<code>clpp-vm</code>) chamam código nativo do mesmo jeito.</li><li><strong>Processadores:</strong> x86-64 no Windows, Linux e macOS, com a convenção de chamada C do sistema; até 16 argumentos, também em funções variádicas como <code>printf</code>.</li><li><strong>Sem rede de proteção:</strong> o código nativo roda fora da CL++. Tipos errados, quantidade errada ou um ponteiro inválido derrubam o programa em vez de gerar um erro que o <code>catch</code> pega. Declare cada função exatamente como o cabeçalho C dela diz.</li><li><strong>Biblioteca ou função que não existe</strong> é um erro na primeira chamada (<code>&#x27;name&#x27; not found in native library &#x27;lib&#x27;</code>), e o <code>catch</code> consegue tratar.</li><li><strong>Callbacks</strong> (o C chamando uma função CL++) e structs do C ainda não são suportados.</li><li><code>export extern ...</code> compartilha a declaração com os arquivos que linkam este, como qualquer função.</li></ul>
@@ -233,5 +244,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

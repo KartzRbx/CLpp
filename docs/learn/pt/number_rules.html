@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="../icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Referência</a><a href="exercises.html">Exercícios</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Referência</a><a href="exercises.html">Exercícios</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="../number_rules.html" title="In English" hreflang="en">EN</a>
 <button id="theme" title="Escuro ou claro">&#9680; Tema</button></header>
 <div class="layout"><aside><h4>Tutorial de CL++</h4>
 <a href="home.html">CL++ Início</a>
 <a href="introduction.html">CL++ Introdução</a>
 <a href="get_started.html">CL++ Primeiros Passos</a>
+<a href="playground.html">CL++ Playground</a>
 <a href="syntax.html">CL++ Sintaxe</a>
 <a href="output.html">CL++ Saída</a>
 <a href="comments.html">CL++ Comentários</a>
@@ -204,7 +215,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <main><h1>Regras dos Números</h1><div class="pager"><a href="type_conversion.html">&#10094; Anterior</a><span></span><a href="typeof.html">Próxima &#10095;</a></div><hr>
 <p>Estas regras decidem todo resultado numérico. Elas são as mesmas no interpretador e na VM.</p>
 <table class="ref"><tr><th>Situação</th><th>Regra</th><th>Exemplo</th></tr><tr><td>inteiros <code>+ - *</code></td><td>continuam inteiros; um tipo com tamanho dá a volta no overflow</td><td><code>u8 x = 250</code> e depois <code>x += 10</code> dá <code>4</code></td></tr><tr><td>inteiro <code>/</code> inteiro</td><td>resultado inteiro, arredondado em direção a zero (como em C, Rust, Java)</td><td><code>7 / 2</code> é <code>3</code>, <code>-7 / 2</code> é <code>-3</code></td></tr><tr><td><code>%</code></td><td>resto com o sinal do lado esquerdo</td><td><code>-7 % 3</code> é <code>-1</code>, <code>7 % -3</code> é <code>1</code></td></tr><tr><td>inteiro e float juntos</td><td>a conta é feita em float</td><td><code>7 / 2.0</code> é <code>3.5</code></td></tr><tr><td><code>f16</code>/<code>f32</code> numa conta</td><td>calculado em 64 bits, arredondado ao ser guardado numa variável <code>f16</code>/<code>f32</code></td><td><code>f32 x = 0.1</code> e depois <code>post(x)</code> dá <code>0.1</code></td></tr><tr><td>float num tipo inteiro</td><td>nunca automático: use <code>Math.floor</code>, <code>round</code> ou <code>trunc</code></td><td><code>number n = Math.round(2.6)</code></td></tr><tr><td>literal fora do intervalo</td><td>erro antes de o programa rodar</td><td><code>u8 x = 300</code>, <code>256u8</code></td></tr><tr><td>divisão inteira por zero</td><td>erro durante a execução</td><td><code>10 / 0</code></td></tr><tr><td>divisão de float por zero</td><td>infinito ou NaN (IEEE 754)</td><td><code>1.0 / 0.0</code>, <code>0.0 / 0.0</code></td></tr><tr><td>NaN em comparações</td><td>toda comparação é falsa, <code>!=</code> é verdadeira</td><td><code>Math.nan == Math.nan</code> é <code>false</code></td></tr><tr><td>NaN no <code>sort</code></td><td>fica depois de todos os números</td><td><code>{3.0, NaN, 1.0}</code> ordena para <code>{1.0, 3.0, NaN}</code></td></tr></table>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
 
 <span class="fn">post</span>(<span class="num">7</span> <span class="oper">/</span> <span class="num">2</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="num">7</span> <span class="oper">/</span> <span class="num">2.0</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="oper">-</span><span class="num">7</span> <span class="oper">%</span> <span class="num">3</span>)
 <span class="ty">u8</span> <span class="var">small</span> <span class="oper">=</span> <span class="num">250</span>
@@ -222,7 +233,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 {1.0, 3.0, NaN}</pre></div></div>
 <h2>Um aviso que você vai encontrar</h2>
 <p>Guardar num float a divisão de dois inteiros perde a fração antes de o float existir. O verificador avisa:</p>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">total</span> <span class="oper">=</span> <span class="num">7</span>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">total</span> <span class="oper">=</span> <span class="num">7</span>
 <span class="ty">float</span> <span class="var">half</span> <span class="oper">=</span> <span class="var">total</span> <span class="oper">/</span> <span class="num">2.0</span>
 <span class="fn">post</span>(<span class="var">half</span>)</code></pre></div><div class="output "><span>Saída</span><pre>3.5</pre></div></div>
 <div class="tip"><strong>Dica:</strong> <code>float half = total / 2</code> gera um aviso e o valor 3.0; escreva <code>total / 2.0</code> ou <code>(float total) / 2</code>.</div>
@@ -235,5 +246,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

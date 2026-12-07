@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="pt/syntax.html" title="Em português" hreflang="pt-BR">PT</a>
 <button id="theme" title="Dark or light">&#9680; Theme</button></header>
 <div class="layout"><aside><h4>CL++ Tutorial</h4>
 <a href="home.html">CL++ Home</a>
 <a href="introduction.html">CL++ Intro</a>
 <a href="get_started.html">CL++ Get Started</a>
+<a href="playground.html">CL++ Playground</a>
 <a class="on" href="syntax.html">CL++ Syntax</a>
 <a href="output.html">CL++ Output</a>
 <a href="comments.html">CL++ Comments</a>
@@ -201,11 +212,11 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Syntax</h1><div class="pager"><a href="get_started.html">&#10094; Previous</a><span></span><a href="output.html">Next &#10095;</a></div><hr>
+<main><h1>Syntax</h1><div class="pager"><a href="playground.html">&#10094; Previous</a><span></span><a href="output.html">Next &#10095;</a></div><hr>
 <p>This lesson explains every rule of how a CL++ file is written. Read it once; the rest of the tutorial builds on it.</p>
 <h2>A program is a list of statements</h2>
 <p>A <code>.clp</code> file runs from the first line to the last. Each line holds one <strong>statement</strong>: a declaration (<code>number x = 1</code>), an assignment (<code>x = 2</code>), a call (<code>post(x)</code>) or a control statement (<code>if</code>, <code>while</code>...). Functions, defs and enums can be declared anywhere at the top level and used from anywhere in the file.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">post</span>(<span class="str">&quot;first&quot;</span>)
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="fn">post</span>(<span class="str">&quot;first&quot;</span>)
 <span class="ty">number</span> <span class="var">x</span> <span class="oper">=</span> <span class="num">2</span>
 <span class="fn">post</span>(<span class="var">x</span> <span class="oper">*</span> <span class="num">10</span>)
 <span class="fn">post</span>(<span class="call">Double</span>(<span class="var">x</span>))
@@ -217,12 +228,12 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 4</pre></div></div>
 <h2>Statements end at the end of the line</h2>
 <p>A line break ends a statement, so the <code>;</code> you know from C++ is <strong>optional</strong>. Use <code>;</code> only to put two statements on the same line.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">a</span> <span class="oper">=</span> <span class="num">1</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">a</span> <span class="oper">=</span> <span class="num">1</span>
 <span class="ty">number</span> <span class="var">b</span> <span class="oper">=</span> <span class="num">2</span><span class="punct">;</span> <span class="ty">number</span> <span class="var">c</span> <span class="oper">=</span> <span class="num">3</span>
 <span class="fn">post</span>(<span class="var">a</span> <span class="oper">+</span> <span class="var">b</span> <span class="oper">+</span> <span class="var">c</span>)</code></pre></div><div class="output "><span>Output</span><pre>6</pre></div></div>
 <h2>When a statement continues on the next line</h2>
 <p>A statement continues on the next line when the line ends inside open brackets <code>( [ {</code>, ends with an operator, or the next line starts with an operator.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">total</span> <span class="oper">=</span> <span class="num">1</span> <span class="oper">+</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">total</span> <span class="oper">=</span> <span class="num">1</span> <span class="oper">+</span>
     <span class="num">2</span> <span class="oper">+</span>
     <span class="num">3</span>
 <span class="ty">string</span> <span class="var">message</span> <span class="oper">=</span> <span class="str">&quot;CL++ &quot;</span>
@@ -243,7 +254,7 @@ CL++ is readable
 <div class="note"><strong>Note:</strong> A call&#x27;s <code>(</code> must be on the same line as the function name: <code>post(x)</code>, not <code>post</code> and <code>(x)</code> on the next line.</div>
 <h2>Blocks</h2>
 <p>Braces <code>{ }</code> group statements into a <strong>block</strong>. <code>if</code>, <code>while</code>, <code>for</code>, functions, defs and <code>match</code> arms use blocks. The opening <code>{</code> goes on the same line as the statement that owns it.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">level</span> <span class="oper">=</span> <span class="num">5</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">level</span> <span class="oper">=</span> <span class="num">5</span>
 <span class="kw">if</span> (<span class="var">level</span> <span class="oper">&gt;</span> <span class="num">3</span>) {
     <span class="fn">post</span>(<span class="str">&quot;high level&quot;</span>)
     <span class="fn">post</span>(<span class="str">&quot;well done&quot;</span>)
@@ -251,18 +262,18 @@ CL++ is readable
 well done</pre></div></div>
 <h2>Names</h2>
 <ul><li>A name starts with a letter or <code>_</code>, followed by letters, digits or <code>_</code>: <code>score</code>, <code>player2</code>, <code>_temp</code>.</li><li>Names are <strong>case-sensitive</strong>: <code>score</code> and <code>Score</code> are different.</li><li>Keywords (<code>if</code>, <code>def</code>, <code>match</code>, ...) cannot be used as names.</li><li>Convention: <code>camelCase</code> for variables, <code>PascalCase</code> for functions, defs, fields and methods, <code>UPPER_CASE</code> for constants.</li></ul>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">score</span> <span class="oper">=</span> <span class="num">1</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">score</span> <span class="oper">=</span> <span class="num">1</span>
 <span class="ty">number</span> <span class="name">Score</span> <span class="oper">=</span> <span class="num">2</span>
 <span class="decl">const</span> <span class="ty">number</span> <span class="const">MAX_SCORE</span> <span class="oper">=</span> <span class="num">100</span>
 <span class="fn">post</span>(<span class="var">score</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="name">Score</span> <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="const">MAX_SCORE</span>)</code></pre></div><div class="output "><span>Output</span><pre>1 2 100</pre></div></div>
 <h2>Optional module name</h2>
 <p>A file may start with <code>!as Name</code>. The name is used when another file links it without <code>as</code>. It is optional. A file can also choose naming conventions with <code>!style</code>: both are explained in File Headers.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">!as</span> <span class="name">Greetings</span>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">!as</span> <span class="name">Greetings</span>
 
 <span class="fn">post</span>(<span class="str">&quot;Hello from the Greetings module&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>Hello from the Greetings module</pre></div></div>
 <h2>Summary</h2>
 <table class="ref"><tr><th>Rule</th><th>Example</th></tr><tr><td>one statement per line</td><td><code>number x = 1</code></td></tr><tr><td><code>;</code> only to join statements on one line</td><td><code>a = 1; b = 2</code></td></tr><tr><td>blocks in braces, <code>{</code> on the same line</td><td><code>if (x &gt; 1) {</code></td></tr><tr><td>strings in <code>&quot;...&quot;</code>, <code>&#x27;...&#x27;</code> or `<code> </code>...<code> </code>`</td><td><code>&quot;hi&quot;</code></td></tr><tr><td>comments start with <code>&lt;&lt;</code></td><td><code>&lt;&lt; note</code></td></tr><tr><td>no <code>main()</code>: the file runs top to bottom</td><td></td></tr></table>
-<hr><div class="pager"><a href="get_started.html">&#10094; Previous</a><span></span><a href="output.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="playground.html">&#10094; Previous</a><span></span><a href="output.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}
@@ -271,5 +282,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

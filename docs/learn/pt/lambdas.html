@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="../icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Referência</a><a href="exercises.html">Exercícios</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Referência</a><a href="exercises.html">Exercícios</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="../lambdas.html" title="In English" hreflang="en">EN</a>
 <button id="theme" title="Escuro ou claro">&#9680; Tema</button></header>
 <div class="layout"><aside><h4>Tutorial de CL++</h4>
 <a href="home.html">CL++ Início</a>
 <a href="introduction.html">CL++ Introdução</a>
 <a href="get_started.html">CL++ Primeiros Passos</a>
+<a href="playground.html">CL++ Playground</a>
 <a href="syntax.html">CL++ Sintaxe</a>
 <a href="output.html">CL++ Saída</a>
 <a href="comments.html">CL++ Comentários</a>
@@ -203,12 +214,12 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="exercises.html">CL++ Exercícios</a></aside>
 <main><h1>Lambdas</h1><div class="pager"><a href="command_line_arguments.html">&#10094; Anterior</a><span></span><a href="attributes.html">Próxima &#10095;</a></div><hr>
 <p><code>func (parâmetros) -&gt; tipo { ... }</code> cria um valor de função. Ele pode ser guardado, passado e chamado.</p>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">auto</span> <span class="var">double</span> <span class="oper">=</span> <span class="decl">func</span> (<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> {
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">auto</span> <span class="var">double</span> <span class="oper">=</span> <span class="decl">func</span> (<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> {
     <span class="kw">return</span> <span class="var">x</span> <span class="oper">*</span> <span class="num">2</span>
 }
 <span class="fn">post</span>(<span class="call">double</span>(<span class="num">21</span>))</code></pre></div><div class="output "><span>Saída</span><pre>42</pre></div></div>
 <h2>Callbacks</h2>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="call">Map</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">values</span><span class="punct">,</span> <span class="ty">auto</span> <span class="var">transform</span>) {
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="call">Map</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">values</span><span class="punct">,</span> <span class="ty">auto</span> <span class="var">transform</span>) {
     <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">result</span> <span class="oper">=</span> {}
     <span class="kw">for</span> (<span class="ty">number</span> <span class="var">value</span> <span class="kw">in</span> <span class="var">values</span>) {
         <span class="fn">push</span>(<span class="var">result</span><span class="punct">,</span> <span class="call">transform</span>(<span class="var">value</span>))
@@ -219,7 +230,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>(<span class="call">Map</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">2</span><span class="punct">,</span> <span class="num">3</span>)<span class="punct">,</span> <span class="decl">func</span> (<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> { <span class="kw">return</span> <span class="var">x</span> <span class="oper">*</span> <span class="num">10</span> }))</code></pre></div><div class="output "><span>Saída</span><pre>{10, 20, 30}</pre></div></div>
 <h2>Variáveis capturadas</h2>
 <p>Uma lambda guarda uma cópia das variáveis em volta dela, feita quando a lambda é criada. Arrays e objetos são compartilhados, porque são referências.</p>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">void</span> <span class="call">Run</span>() {
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">void</span> <span class="call">Run</span>() {
     <span class="ty">number</span> <span class="var">bonus</span> <span class="oper">=</span> <span class="num">5</span>
     <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">log</span> <span class="oper">=</span> {}
     <span class="ty">auto</span> <span class="var">addBonus</span> <span class="oper">=</span> <span class="decl">func</span> (<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> { <span class="kw">return</span> <span class="var">x</span> <span class="oper">+</span> <span class="var">bonus</span> }
@@ -234,7 +245,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 {&quot;saved&quot;}</pre></div></div>
 <h2>O estado que uma lambda guarda</h2>
 <p>As cópias pertencem à lambda: o que uma chamada muda continua lá na próxima chamada. Use um objeto quando duas lambdas precisarem compartilhar um valor.</p>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">auto</span> <span class="call">MakeCounter</span>() {
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">auto</span> <span class="call">MakeCounter</span>() {
     <span class="ty">number</span> <span class="var">count</span> <span class="oper">=</span> <span class="num">0</span>
     <span class="kw">return</span> <span class="decl">func</span> () <span class="op">-&gt;</span> <span class="ty">number</span> {
         <span class="var">count</span> <span class="oper">+=</span> <span class="num">1</span>
@@ -251,7 +262,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 1</pre></div></div>
 <h2>Funções são valores</h2>
 <p>Uma função com nome pode ser guardada e passada como uma lambda. O tipo de qualquer valor de função é <code>func</code>; dê um nome a ele com um alias (<code>def Handler = func</code>). Um parâmetro <code>func</code> só aceita funções, então passar um número ou texto ali é um erro.</p>
-<div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Handler</span> <span class="oper">=</span> <span class="decl">func</span>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Handler</span> <span class="oper">=</span> <span class="decl">func</span>
 
 <span class="ty">number</span> <span class="call">Double</span>(<span class="ty">number</span> <span class="var">x</span>) {
     <span class="kw">return</span> <span class="var">x</span> <span class="oper">*</span> <span class="num">2</span>
@@ -271,7 +282,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>(<span class="call">stored</span>(<span class="num">5</span>))</code></pre></div><div class="output "><span>Saída</span><pre>42
 81
 10</pre></div></div>
-<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Handler</span> <span class="oper">=</span> <span class="decl">func</span>
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Handler</span> <span class="oper">=</span> <span class="decl">func</span>
 
 <span class="ty">number</span> <span class="call">Apply</span>(<span class="name">Handler</span> <span class="var">f</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">value</span>) {
     <span class="kw">return</span> <span class="call">f</span>(<span class="var">value</span>)
@@ -288,5 +299,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

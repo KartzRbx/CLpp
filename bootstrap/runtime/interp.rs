@@ -698,7 +698,12 @@ pub fn debug_children(v: &Value) -> Vec<(String, Value)> {
 }
 
 /// Same limit as the VM, so a program recurses equally deep on both.
+#[cfg(not(target_arch = "wasm32"))]
 const MAX_CALL_DEPTH: usize = 20_000;
+/// In the browser the engine's own stack holds about 350 nested calls; stop
+/// before it does, with a CL++ error instead of a crash.
+#[cfg(target_arch = "wasm32")]
+const MAX_CALL_DEPTH: usize = 250;
 
 impl Interp {
     pub fn new(args: Vec<String>) -> Interp {
@@ -778,7 +783,7 @@ impl Interp {
     }
 
     pub(crate) fn load_module(&mut self, path: &Path) -> R<Rc<Module>> {
-        let canonical = match std::fs::canonicalize(path) {
+        let canonical = match stdlib::canonical_path(path) {
             Ok(p) => p,
             Err(e) => return fail(format!("cannot open '{}': {}", path.display(), e)),
         };
@@ -788,7 +793,7 @@ impl Interp {
         if self.loading.contains(&canonical) {
             return fail(format!("circular link: '{}' links back to itself", path.display()));
         }
-        let source = match std::fs::read_to_string(&canonical) {
+        let source = match stdlib::read_file(&canonical) {
             Ok(s) => s,
             Err(e) => return fail(format!("cannot read '{}': {}", path.display(), e)),
         };
@@ -2317,7 +2322,7 @@ fn coerce_number(type_name: &str, v: Value, exact: bool) -> R<Value> {
 /// A runtime, lexer or parser error with the source line and a suggestion.
 fn render_error(e: &RtError) -> String {
     use crate::diag;
-    let read = |file: &str| std::fs::read_to_string(file).ok();
+    let read = |file: &str| crate::stdlib::read_file(Path::new(file)).ok();
     if let Some(location) = &e.location {
         if let Some((file, line)) = location.rsplit_once(':') {
             if let Ok(line) = line.parse::<usize>() {

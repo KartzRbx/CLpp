@@ -1,0 +1,16 @@
+[package]
+name = "clpp-wasm"
+version = "0.1.0"
+edition = "2021"
+description = "The CL++ interpreter for the browser playground (WebAssembly)"
+
+# Build: cargo build --release --target wasm32-unknown-unknown (in this folder),
+# or python docs/learn/playground/build_wasm.py, which also copies the result.
+[lib]
+crate-type = ["cdylib"]
+path = "lib.rs"
+
+[profile.release]
+opt-level = "s"
+lto = true
+panic = "abort"

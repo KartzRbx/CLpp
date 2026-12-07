@@ -1,0 +1,3 @@
+# The interpreter recurses on the stack (deep CL++ programs need room).
+[target.wasm32-unknown-unknown]
+rustflags = ["-C", "link-arg=-zstack-size=33554432"]

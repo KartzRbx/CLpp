@@ -356,9 +356,108 @@ pub const MODULES: &[&str] = &[
 /// name a `link` gets when it has no `as`.
 pub const STD_MODULES: &[(&str, &str)] = &[("@clpp.vec", "Vec"), ("@clpp.collections", "Collections"), ("@clpp.tasks", "Tasks")];
 
+// ------------------------------------------------------------ virtual files
+
+thread_local! {
+    /// When set (the browser playground), every file the interpreter reads or
+    /// writes lives here, keyed by a clean absolute path such as "/std/vec.clp".
+    static VIRTUAL: std::cell::RefCell<Option<std::collections::HashMap<String, String>>> = const { std::cell::RefCell::new(None) };
+}
+
+/// Turns on (or off, with None) the in-memory file system.
+pub fn set_virtual_files(files: Option<std::collections::HashMap<String, String>>) {
+    VIRTUAL.with(|v| *v.borrow_mut() = files);
+}
+
+fn virtual_on() -> bool {
+    VIRTUAL.with(|v| v.borrow().is_some())
+}
+
+/// "/a/./b/../c.clp" -> "/a/c.clp", with forward slashes.
+fn virtual_key(path: &std::path::Path) -> String {
+    let mut parts: Vec<String> = Vec::new();
+    for part in path.to_string_lossy().replace('\\', "/").split('/') {
+        match part {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            p => parts.push(p.to_string()),
+        }
+    }
+    format!("/{}", parts.join("/"))
+}
+
+/// Reads a file from disk, or from the virtual files when they are on.
+pub fn read_file(path: &std::path::Path) -> std::io::Result<String> {
+    if !virtual_on() {
+        return std::fs::read_to_string(path);
+    }
+    let key = virtual_key(path);
+    VIRTUAL.with(|v| v.borrow().as_ref().and_then(|files| files.get(&key).cloned()))
+        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::NotFound, "no such file"))
+}
+
+/// Writes a file to disk, or to the virtual files when they are on.
+pub fn write_file(path: &std::path::Path, text: &str) -> std::io::Result<()> {
+    if !virtual_on() {
+        return std::fs::write(path, text);
+    }
+    let key = virtual_key(path);
+    VIRTUAL.with(|v| {
+        if let Some(files) = v.borrow_mut().as_mut() {
+            files.insert(key, text.to_string());
+        }
+    });
+    Ok(())
+}
+
+/// The one name of a file (`std::fs::canonicalize`, or the clean virtual path).
+pub fn canonical_path(path: &std::path::Path) -> std::io::Result<std::path::PathBuf> {
+    if !virtual_on() {
+        return std::fs::canonicalize(path);
+    }
+    read_file(path)?;
+    Ok(std::path::PathBuf::from(virtual_key(path)))
+}
+
+fn is_file(path: &std::path::Path) -> bool {
+    if virtual_on() {
+        read_file(path).is_ok()
+    } else {
+        path.is_file()
+    }
+}
+
+// ------------------------------------------------------------ time
+
+#[cfg(target_arch = "wasm32")]
+mod host {
+    #[link(wasm_import_module = "env")]
+    extern "C" {
+        /// Milliseconds since 1970 (`Date.now()`).
+        pub fn clpp_now() -> f64;
+    }
+}
+
+/// Milliseconds since 1970 (the browser's clock on WebAssembly).
+pub fn now_millis() -> f64 {
+    #[cfg(target_arch = "wasm32")]
+    {
+        unsafe { host::clpp_now() }
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs_f64() * 1000.0).unwrap_or(0.0)
+    }
+}
+
 /// The `std/` folder: `CLPP_STD`, or the first `std/` found going up from the
 /// executable (so `bootstrap/target/release/clpp-boot` finds the repo's).
 pub fn std_dir() -> Option<std::path::PathBuf> {
+    if virtual_on() {
+        return Some(std::path::PathBuf::from("/std"));
+    }
     if let Ok(dir) = std::env::var("CLPP_STD") {
         let dir = std::path::PathBuf::from(dir);
         if dir.is_dir() {
@@ -382,7 +481,7 @@ pub fn std_dir() -> Option<std::path::PathBuf> {
 pub fn std_file(link: &str) -> Option<std::path::PathBuf> {
     STD_MODULES.iter().find(|(name, _)| *name == link)?;
     let file = std_dir()?.join(format!("{}.clp", link.trim_start_matches("@clpp.")));
-    if file.is_file() {
+    if is_file(&file) {
         Some(file)
     } else {
         None
@@ -533,7 +632,7 @@ fn char_index(haystack: &str, byte: usize) -> i64 {
 }
 
 fn epoch() -> std::time::Duration {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default()
+    std::time::Duration::from_secs_f64(now_millis().max(0.0) / 1000.0)
 }
 
 /// UTC (year, month, day, hour, minute, second, weekday) of a Unix time.
@@ -628,10 +727,9 @@ fn pretty(v: &crate::json::Json, depth: usize, out: &mut String) {
 }
 
 thread_local! {
-    static START: std::time::Instant = std::time::Instant::now();
-    static RNG: Cell<u64> = Cell::new(
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_nanos() as u64).unwrap_or(0x9E37_79B9) | 1
-    );
+    /// When the program started, in milliseconds (`Time.clock`).
+    static START: f64 = now_millis();
+    static RNG: Cell<u64> = Cell::new(((now_millis() * 1_000_000.0) as u64 ^ 0x9E37_79B9) | 1);
 }
 
 fn next_random() -> u64 {
@@ -1003,11 +1101,18 @@ pub fn call(module: &str, member: &str, args: &[SVal]) -> Result<SVal, String> {
 
         ("time", "now") => SVal::Float(epoch().as_secs_f64()),
         ("time", "millis") => SVal::Int(epoch().as_millis() as i64),
-        ("time", "clock") => SVal::Float(START.with(|s| s.elapsed().as_secs_f64())),
+        ("time", "clock") => SVal::Float(START.with(|s| (now_millis() - s) / 1000.0)),
         ("time", "sleep") => {
             let ms = int(a(0), &name)?;
             if ms > 0 {
+                #[cfg(not(target_arch = "wasm32"))]
                 std::thread::sleep(std::time::Duration::from_millis(ms as u64));
+                // No threads in the browser: wait on the clock.
+                #[cfg(target_arch = "wasm32")]
+                {
+                    let until = now_millis() + ms as f64;
+                    while now_millis() < until {}
+                }
             }
             SVal::Null
         }
@@ -1034,18 +1139,19 @@ pub fn call(module: &str, member: &str, args: &[SVal]) -> Result<SVal, String> {
         ("fs", "read") => {
             let path = string(a(0), &name)?;
             checked_path(path, "Fs.read")?;
-            SVal::Str(std::fs::read_to_string(path).map_err(|e| format!("Fs.read('{}'): {}", path, e))?)
+            SVal::Str(read_file(std::path::Path::new(path)).map_err(|e| format!("Fs.read('{}'): {}", path, e))?)
         }
         ("fs", "write") => {
             let path = string(a(0), &name)?;
             checked_path(path, "Fs.write")?;
-            std::fs::write(path, string(a(1), &name)?).map_err(|e| format!("Fs.write('{}'): {}", path, e))?;
+            write_file(std::path::Path::new(path), string(a(1), &name)?).map_err(|e| format!("Fs.write('{}'): {}", path, e))?;
             SVal::Null
         }
         ("fs", "exists") => {
             let path = string(a(0), &name)?;
             checked_path(path, "Fs.exists")?;
-            SVal::Bool(std::path::Path::new(path).exists())
+            let path = std::path::Path::new(path);
+            SVal::Bool(if virtual_on() { is_file(path) } else { path.exists() })
         }
         // env, path, process, sys, io, url, regex, crypto, random, encoding,
         // semver, net, https: in stdlib_more.rs.

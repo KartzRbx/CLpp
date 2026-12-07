@@ -56,6 +56,22 @@ post(hero.Name .: " has " .: hero.Health .: " hp")'''),
             ["`clpp-boot fmt hello.clp`", "Formats the file."],
         ]),
         ("note", "A program starts at the top of the file and runs statement by statement. There is no `main()`."),
+        ("tip", "No install needed to try it: the **Playground** runs CL++ in this page, and every example has a **Try it** button."),
+    ]},
+    {"title": "Playground", "menu": "CL++ Playground", "blocks": [
+        ("p", "Write CL++ and run it here, in the browser. The interpreter is `clpp-boot` itself, compiled to "
+              "WebAssembly: the same type checker and the same error messages as on your machine."),
+        ("playground",),
+        ("list", [
+            "**Ctrl+Enter** runs the program; **Share** copies a link with the code in it.",
+            "Every example of the tutorial has a **Try it** button that opens it here.",
+            "The standard modules work, including `@clpp.vec`, `@clpp.collections` and `@clpp.tasks`. Files live in "
+            "memory: `Fs.write` then `Fs.read` works during one run.",
+            "A run stops after 10 seconds, so an endless loop does not freeze the page.",
+            "Recursion goes 250 calls deep here (the browser's stack is small); `clpp-boot` allows 20000.",
+        ]),
+        ("note", "The browser cannot run other programs or open sockets: `Process.run`, `Net` and `Https` fail here, "
+                 "and `extern` functions (FFI) cannot load native libraries. Use `clpp-boot` for those."),
     ]},
     {"title": "Syntax", "menu": "CL++ Syntax", "blocks": [
         ("p", "A statement ends at the end of its line. Blocks use braces. Names are case-sensitive."),

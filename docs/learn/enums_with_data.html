@@ -46,6 +46,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -53,7 +63,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -76,13 +86,14 @@ footer{color:var(--muted);font-size:13px;margin-top:40px}
 aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{display:none}.hero h1{font-size:36px}}
 </style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a></nav>
+<nav><a class="on" href="index.html">Tutorial</a><a href="reference.html">Reference</a><a href="exercises.html">Exercises</a><a href="playground.html">Playground</a></nav>
 <span class="grow"></span><a id="lang" href="pt/enums_with_data.html" title="Em português" hreflang="pt-BR">PT</a>
 <button id="theme" title="Dark or light">&#9680; Theme</button></header>
 <div class="layout"><aside><h4>CL++ Tutorial</h4>
 <a href="home.html">CL++ Home</a>
 <a href="introduction.html">CL++ Intro</a>
 <a href="get_started.html">CL++ Get Started</a>
+<a href="playground.html">CL++ Playground</a>
 <a href="syntax.html">CL++ Syntax</a>
 <a href="output.html">CL++ Output</a>
 <a href="comments.html">CL++ Comments</a>
@@ -203,7 +214,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="exercises.html">CL++ Exercises</a></aside>
 <main><h1>Enums with Data</h1><div class="pager"><a href="enums.html">&#10094; Previous</a><span></span><a href="generics.html">Next &#10095;</a></div><hr>
 <p>An enum variant can carry fields, written like parameters: <code>Circle(float r)</code>. Each value says which variant it is and holds that variant&#x27;s own fields. Other languages call this a tagged union (Rust enums, Swift enums with associated values).</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Shape</span> {
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Shape</span> {
     <span class="call">Circle</span>(<span class="ty">float</span> <span class="var">r</span>)<span class="punct">,</span>
     <span class="call">Rect</span>(<span class="ty">float</span> <span class="var">w</span><span class="punct">,</span> <span class="ty">float</span> <span class="var">h</span>)<span class="punct">,</span>
     <span class="name">Point</span>
@@ -217,7 +228,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 Shape::Rect(3.0, 4.0)
 true</pre></div></div>
 <p><code>match</code> takes a value apart. <code>Shape::Circle(r) =&gt;</code> runs when the value is a Circle, and <code>r</code> holds its field, with the field&#x27;s type. Write <code>_</code> for a field you do not need. A variant alone, <code>Shape::Circle =&gt;</code>, matches any Circle.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Shape</span> {
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Shape</span> {
     <span class="call">Circle</span>(<span class="ty">float</span> <span class="var">r</span>)<span class="punct">,</span>
     <span class="call">Rect</span>(<span class="ty">float</span> <span class="var">w</span><span class="punct">,</span> <span class="ty">float</span> <span class="var">h</span>)<span class="punct">,</span>
     <span class="name">Point</span>
@@ -247,7 +258,7 @@ height 5.0</pre></div></div>
 <h2>A function that returns a Result</h2>
 <p>Enums with data describe &quot;one of these, with its details&quot;: the result of an operation, a message, a game event. A common use is a <code>Result</code>: the function says in its return type that it gives back either a value or an error, and whoever calls it handles each case with <code>match</code>. The checker makes sure no case is forgotten.</p>
 <p>Three steps: declare the enum, write the function that creates its variants (<code>return Result::Ok(...)</code> or <code>return Result::Err(...)</code>), and take the answer apart with <code>match</code>, where <code>value</code> and <code>message</code> get the fields.</p>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Result</span> {
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Result</span> {
     <span class="call">Ok</span>(<span class="ty">number</span> <span class="var">value</span>)<span class="punct">,</span>
     <span class="call">Err</span>(<span class="ty">string</span> <span class="var">message</span>)<span class="punct">,</span>
     <span class="name">Pending</span>
@@ -274,7 +285,7 @@ height 5.0</pre></div></div>
 erro: divisão por zero</pre></div></div>
 <ul><li><code>Ok(number value)</code> carries a number, <code>Err(string message)</code> a text, and <code>Pending</code> nothing: each variant has its own fields, or none.</li><li>The function&#x27;s return type is the enum (<code>Result Divide(...)</code>), so every <code>return</code> must give one of its variants.</li><li>Leaving out a case (say <code>Result::Pending</code>) is an error: <code>match does not cover Result::Pending</code>. Write <code>_ =&gt; ...</code> to handle the rest at once.</li></ul>
 <h2>Events</h2>
-<div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Event</span> {
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Event</span> {
     <span class="call">Hit</span>(<span class="ty">string</span> <span class="var">target</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">damage</span>)<span class="punct">,</span>
     <span class="call">Heal</span>(<span class="ty">number</span> <span class="var">amount</span>)<span class="punct">,</span>
     <span class="name">Quit</span>
@@ -290,7 +301,7 @@ erro: divisão por zero</pre></div></div>
 }</code></pre></div><div class="output "><span>Output</span><pre>slime took 12
 healed 5
 bye</pre></div></div>
-<div class="example"><h3>Example with an error</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Shape</span> {
+<div class="example"><h3>Example with an error</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Shape</span> {
     <span class="call">Circle</span>(<span class="ty">float</span> <span class="var">r</span>)<span class="punct">,</span>
     <span class="name">Point</span>
 }
@@ -306,5 +317,7 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 </script></body></html>

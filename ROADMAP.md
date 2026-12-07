@@ -99,7 +99,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Test framework: `assert`, per-function discovery, failure diffs | done (`assert`, `assertEqual` with expected/got and the first differing line; `clpp-boot test` runs each `Test...` function on its own, filter by name) |
 | Doc generator from `<<{ }>>` | done (`clpp-boot doc`: one page per module with what it exports and its doc comments) |
 | Debugger (Debug Adapter Protocol), profiler | done (`clpp-boot debug`: breakpoints, step over/into/out, call stack, locals/globals, hover values; `clpp-vm --profile`: instructions and calls per function, instructions per kind) |
-| Online playground (VM in WebAssembly) | planned |
+| Online playground (WebAssembly) | done (`docs/learn/playground.html`: the interpreter and its type checker compiled to WebAssembly (`bootstrap/wasm`, built by `docs/learn/playground/build_wasm.py`), run in a Web Worker with a 10 s limit; in-memory files with the CL++ std modules embedded; every one-file tutorial example has a "Try it" button; share links carry the code) |
 
 ## 4. Editor (VS Code + language server)
 
@@ -192,4 +192,4 @@ syntax was kept in each case:
 6. **Project build:** (`assert` and per-function tests done) `clpp build`
    over a folder (the package manager is done).
 7. `defer`, iterators, tagged unions, the REPL and the debugger (DAP) done.
-8. Concurrency, FFI, `comptime` and attributes done; macros, LLVM.
+8. Concurrency, FFI, `comptime`, attributes and the WebAssembly playground done; macros, LLVM.

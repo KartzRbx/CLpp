@@ -45,6 +45,12 @@ UI = {
         "bench_head": ["Benchmark", "What it measures", "Interpreter", "clpp-vm", "Speed-up"],
         "bench_note": "Measured on {machine}, {date}, median of {runs} runs. Both runtimes printed the same output for every benchmark.",
         "bench_missing": "run <code>python benchmarks/run.py</code> to measure this machine.",
+        "try": "Try it", "try_title": "Edit and run this example in the playground", "playground": "Playground",
+        "play_run": "Run", "play_share": "Share", "play_check": "Type check first", "play_keys": "Ctrl+Enter runs",
+        "play": {"loading": "Loading the interpreter...", "running": "Running...", "finished": "Finished in {s} s.",
+                 "failed": "Stopped by an error after {s} s.", "exited": "Process.exit({code}) after {s} s.",
+                 "stopped": "Stopped.", "timeout": "stopped: the program ran for more than {s} seconds",
+                 "cut": "... (output cut)", "crash": "the interpreter crashed:", "stack": "error: the browser ran out of stack (nesting too deep for the playground; clpp-boot goes much deeper)", "copied": "Link copied", "noworker": "This browser cannot run the playground from a file: serve the folder (python -m http.server) and open it there."},
     },
     "pt": {
         "lang": "pt-BR", "note": "Nota:", "tip": "Dica:", "example": "Exemplo", "error_example": "Exemplo com erro",
@@ -58,6 +64,12 @@ UI = {
         "bench_head": ["Benchmark", "O que mede", "Interpretador", "clpp-vm", "Ganho"],
         "bench_note": "Medido em {machine}, {date}, mediana de {runs} execuções. Os dois motores imprimiram a mesma saída em todos os benchmarks.",
         "bench_missing": "rode <code>python benchmarks/run.py</code> para medir esta máquina.",
+        "try": "Testar", "try_title": "Editar e rodar este exemplo no playground", "playground": "Playground",
+        "play_run": "Rodar", "play_share": "Compartilhar", "play_check": "Checar tipos antes", "play_keys": "Ctrl+Enter roda",
+        "play": {"loading": "Carregando o interpretador...", "running": "Rodando...", "finished": "Terminou em {s} s.",
+                 "failed": "Parou por um erro depois de {s} s.", "exited": "Process.exit({code}) depois de {s} s.",
+                 "stopped": "Parado.", "timeout": "parado: o programa rodou por mais de {s} segundos",
+                 "cut": "... (saída cortada)", "crash": "o interpretador falhou:", "stack": "erro: a pilha do navegador acabou (aninhamento fundo demais para o playground; o clpp-boot vai bem mais fundo)", "copied": "Link copiado", "noworker": "Este navegador não roda o playground a partir de um arquivo: sirva a pasta (python -m http.server) e abra por lá."},
     },
 }
 
@@ -322,6 +334,20 @@ def render_block(block, lesson_title):
         head = "".join(f"<th>{h}</th>" for h in ui["bench_head"])
         note = ui["bench_note"].format(machine=html.escape(data["machine"]), date=data["date"], runs=data["runs"])
         return f'<table class="ref"><tr>{head}</tr>{rows}</table><p>{note}</p>'
+    if kind == "playground":
+        import json
+        up = "../" if LANG.code != "en" else ""
+        start = 'post("Hello from the browser!")\n\nfor (number i in 1 .. 3) {\n    post("line " .: i)\n}\n'
+        return (
+            f'<div class="play"><div class="play-bar"><button id="play-run">&#9654; {ui["play_run"]}</button>'
+            f'<button id="play-share">{ui["play_share"]}</button>'
+            f'<label><input type="checkbox" id="play-check" checked> {ui["play_check"]}</label>'
+            f'<span class="play-keys">{ui["play_keys"]}</span></div>'
+            f'<textarea id="play-src" spellcheck="false" autocapitalize="off" autocomplete="off">{html.escape(start)}</textarea>'
+            f'<div class="output"><span>{ui["output"]} <em id="play-status"></em></span><pre id="play-out"></pre></div></div>'
+            f'<script src="{up}clpp-wasm.js"></script>'
+            f'<script src="{up}playground.js" data-ui="{html.escape(json.dumps(ui["play"]))}"></script>'
+        )
     if kind == "syntax":
         return f'<div class="syntax"><pre><code>{highlight(shown_code(block[1].strip()))}</code></pre></div>'
     if kind in ("example", "error"):
@@ -331,6 +357,8 @@ def render_block(block, lesson_title):
         label = ui["example"] if kind == "example" else ui["error_example"]
         out_label = ui["output"] if kind == "example" else ui["error"]
         copy = f'<button class="copy" title="{ui["copy"]}">{ui["copy"]}</button>'
+        # One-file examples open in the playground, ready to edit and run.
+        try_it = "" if files else f'<button class="try" title="{ui["try_title"]}">&#9654; {ui["try"]}</button>'
         # The other files the example links, shown above it with their names.
         others = "".join(
             f'<div class="file"><span>{html.escape(name)}</span>{copy}'
@@ -340,7 +368,7 @@ def render_block(block, lesson_title):
         main_name = f'<span class="main-name">{ui["main_file"]}</span>' if files else ""
         return (
             f'<div class="example"><h3>{label}</h3>{others}'
-            f'<div class="code">{main_name}{copy}<pre><code>{highlight(shown_code(code))}</code></pre></div>'
+            f'<div class="code">{main_name}{try_it}{copy}<pre><code>{highlight(shown_code(code))}</code></pre></div>'
             f'<div class="output {"bad" if kind == "error" else ""}"><span>{out_label}</span><pre>{html.escape(output) or "&nbsp;"}</pre></div></div>'
         )
     raise ValueError(f"unknown block {kind}")
@@ -391,6 +419,16 @@ pre code{color:var(--text);background:none;padding:0}
 .code{position:relative;background:var(--code);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;overflow-x:auto}
 .code pre,.syntax pre,.output pre{margin:0;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;white-space:pre}
 .copy{position:absolute;top:8px;right:8px;background:var(--accent);color:#fff;border:0;border-radius:4px;padding:3px 10px;font-size:13px;cursor:pointer;opacity:.9}
+.try{position:absolute;top:8px;right:84px;background:var(--panel);color:var(--hi);border:1px solid var(--accent);border-radius:4px;padding:2px 10px;font-size:13px;cursor:pointer}
+.try:hover{background:var(--accent);color:#fff}
+.play-bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:10px;font-size:14px;color:var(--muted)}
+.play-bar button{background:var(--accent);color:#fff;border:0;border-radius:5px;padding:7px 18px;font-size:15px;font-weight:600;cursor:pointer}
+.play-bar button:disabled{opacity:.5;cursor:default}.play-bar #play-share{background:var(--panel);color:var(--hi);border:1px solid var(--accent)}
+.play-keys{margin-left:auto}
+#play-src{box-sizing:border-box;width:100%;min-height:340px;resize:vertical;background:var(--code);color:var(--text);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:4px;padding:12px 16px;font-family:Consolas,"Cascadia Mono",Menlo,monospace;font-size:15px;line-height:1.55;tab-size:4;white-space:pre;outline:none}
+#play-src:focus{border-color:var(--hi)}
+#play-out{min-height:1.5em;max-height:420px;overflow:auto;white-space:pre-wrap}.play-err{color:var(--bad-text)}
+#play-status{text-transform:none;letter-spacing:0;font-style:normal;margin-left:8px}
 .file{position:relative;background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:8px 16px 12px;margin-bottom:10px;overflow-x:auto}
 .file>span,.code>.main-name{display:block;font-size:12px;letter-spacing:.06em;color:var(--tip-b);margin-bottom:4px;font-family:Consolas,"Cascadia Mono",Menlo,monospace}
 .code>.main-name{color:var(--hi)}
@@ -398,7 +436,7 @@ pre code{color:var(--text);background:none;padding:0}
 .file pre code{color:var(--bracket)}
 .output{margin-top:10px;background:var(--code);border-left:4px solid var(--hi);border-radius:4px;padding:8px 16px;overflow-x:auto}
 .output pre{color:var(--strong)}
-.output span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
+.output>span{display:block;font-size:12px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-bottom:2px}
 .output.bad{border-left-color:var(--bad)}.output.bad pre{color:var(--bad-text)}
 .syntax{background:var(--code);border-left:4px solid var(--tip-b);border-radius:4px;padding:12px 16px;margin:14px 0;overflow-x:auto}
 .note,.tip{border-left:5px solid var(--note-b);background:var(--note);padding:12px 16px;margin:16px 0;border-radius:4px}
@@ -429,6 +467,8 @@ const root=document.documentElement,saved=(()=>{try{return localStorage.getItem(
 if(saved)root.dataset.theme=saved;
 document.getElementById('theme').onclick=()=>{root.dataset.theme=root.dataset.theme==='light'?'dark':'light';
 try{localStorage.setItem('clpp-theme',root.dataset.theme)}catch(e){}};
+for(const b of document.querySelectorAll('.try')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
+try{sessionStorage.setItem('clpp-try',t)}catch(e){}location.href='playground.html'}}
 const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'center'});
 """
 
@@ -481,7 +521,7 @@ def page(lesson, index, lessons, sidebar_html, name):
 <title>CL++ {html.escape(shown_title)}</title><meta name="description" content="{ui["description"]}: {html.escape(shown_title)}">
 <link rel="icon" href="{up}icon.png"><style>{CSS}</style></head>
 <body><header><button id="menu" aria-label="Menu">&#9776;</button><a class="logo" href="index.html"><img src="{up}icon.png" alt="">CL<span>++</span></a>
-<nav><a class="on" href="index.html">{ui["tutorial"]}</a><a href="reference.html">{ui["reference"]}</a><a href="exercises.html">{ui["exercises"]}</a></nav>
+<nav><a class="on" href="index.html">{ui["tutorial"]}</a><a href="reference.html">{ui["reference"]}</a><a href="exercises.html">{ui["exercises"]}</a><a href="playground.html">{ui["playground"]}</a></nav>
 <span class="grow"></span><a id="lang" href="{other}" title="{ui["other_title"]}" hreflang="{"pt-BR" if LANG.code == "en" else "en"}">{ui["other"]}</a>
 <button id="theme" title="{ui["theme_title"]}">&#9680; {ui["theme"]}</button></header>
 <div class="layout"><aside>{sidebar_html.replace(f'href="{slug(title)}.html"', f'class="on" href="{slug(title)}.html"', 1)}</aside>
