@@ -48,7 +48,7 @@ def JumpChecker {
                 @Loops -= 1
             }
             Ast.NodeKind::DeferStatement => @WalkInside(node, true)
-            Ast.NodeKind::FunctionDeclaration, Ast.NodeKind::LambdaExpression => @WalkInside(node, false)
+            Ast.NodeKind::FunctionDeclaration, Ast.NodeKind::LambdaExpression, Ast.NodeKind::ComptimeExpression => @WalkInside(node, false)
             Ast.NodeKind::BreakStatement, Ast.NodeKind::ContinueStatement => {
                 if (@Loops == 0) {
                     if (@InDefer) {

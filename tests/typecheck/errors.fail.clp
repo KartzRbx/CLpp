@@ -366,3 +366,22 @@ Tasks.Pipe<number> pipe = {}  << expect: module Tasks has no type 'Pipe'
 << extern: only types C understands cross into native code.
 extern "c" i32 SumAll(array<i32> values)  << expect: extern SumAll cannot take a array<i32> as a parameter
 extern "c" Tile MakeTile(i32 x)  << expect: extern MakeTile cannot take a Tile as a result
+
+<< comptime: runs while compiling, so no variables, no @this and no output.
+number comptimeLimit = 10
+number ComptimeTwice(number x) {
+    return comptime { return x * 2 }  << expect: comptime cannot use the variable 'x'
+}
+const number COMPTIME_NEXT = comptime { return comptimeLimit + 1 }  << expect: comptime cannot use the variable 'comptimeLimit'
+number ComptimeLoud() {
+    return comptime {
+        post("compiling")  << expect: comptime cannot call post
+        return 1
+    }
+}
+def ComptimeBox {
+    number Size
+    number Get() {
+        return comptime { return @Size }  << expect: comptime cannot use @this
+    }
+}

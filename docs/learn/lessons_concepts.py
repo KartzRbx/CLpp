@@ -1250,12 +1250,57 @@ post(pow(2, 10))'''),
     ]),
 ]}
 
+COMPTIME = {"title": "Compile-Time Values", "menu": "CL++ Compile-Time Values", "blocks": [
+    ("p", "`comptime { ... }` is a block whose value is computed before the program runs. The compiler runs it and writes only the result into the program, so a table size, a precomputed number or a long text costs nothing while the program runs."),
+    ("syntax", '''comptime {
+    statements
+    return value
+}'''),
+    ("example", '''number Fib(number n) {
+    if (n < 2) {
+        return n
+    }
+    return Fib(n - 1) + Fib(n - 2)
+}
+
+const number SIZE = comptime { return 1024 * 512 }
+const number FIB = comptime { return Fib(25) }
+
+post(SIZE)
+post(FIB)'''),
+    ("p", "The block can call functions, create local variables, loop and use `@clpp.math` or `@clpp.text`. It is an expression, so it can go anywhere a value goes, also inside a function: the work is still done once, not on every call."),
+    ("example", '''number SquaresUpTo10() {
+    return comptime {
+        number total = 0
+        for (number i in 1 .. 11) {
+            total += i * i
+        }
+        return total
+    }
+}
+
+post(SquaresUpTo10())
+post(comptime { return "ab" .: "cd" } .: "!")'''),
+    ("h2", "What a comptime block cannot see"),
+    ("p", "It runs while the program is compiled, before any variable exists. Variables around it, global variables and `@this` are errors, and so are `post`, `warn`, `report` and `args`, which would act while compiling:"),
+    ("error", '''number limit = 10
+number next = comptime { return limit + 1 }'''),
+    ("p", "Put the work in a function and call it from the block instead."),
+    ("h2", "Rules"),
+    ("list", [
+        "**Result:** a `number`, `float`, `bool`, `string` or `null`. An array, dictionary or object gives the error `comptime must give a number, float, bool, string or null`.",
+        "**When it runs:** with `clpp-boot build` the compiler runs the block and the bytecode holds only the value. `clpp-boot file.clp` computes every block of a file once, before the file's first line runs.",
+        "**Errors:** an error inside the block stops the build (or the program, before it starts) with `comptime failed: ...` and the line of the block.",
+        "Code called from the block runs before the top-level code of any file, so the global variables it reads are not set yet.",
+    ]),
+]}
+
 CONCEPT_INSERTS = [
     ("Methods", [VISIBILITY, OPERATORS, VALUE_DEFS, VECTORS, COLLECTIONS, ITERATORS, TASKS]),
     ("Enums", [ENUM_DATA]),
     ("Inheritance", [ABSTRACT_FINAL]),
     ("Exceptions", [TYPED_ERRORS, DEFER]),
-    ("Modules", [EXPORTING, PACKAGES, FILE_HEADERS, NATIVE]),
+    ("Modules", [EXPORTING, PACKAGES, FILE_HEADERS, NATIVE, COMPTIME]),
     ("Type Conversion", [NUMBER_RULES, TYPEOF]),
     ("Table Functions", [COLLECTION_RULES]),
     ("Benchmarks", [PRACTICES, PERFORMANCE]),

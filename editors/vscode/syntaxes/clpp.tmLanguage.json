@@ -360,7 +360,7 @@
         },
         {
           "name": "keyword.other.clpp",
-          "match": "\\b(as|class|func|template|typename|typeof|static_cast|async|await|spawn|parallel|signal|pragma|operator)\\b"
+          "match": "\\b(as|class|comptime|func|template|typename|typeof|static_cast|async|await|spawn|parallel|signal|pragma|operator)\\b"
         },
         {
           "name": "keyword.operator.word.clpp",

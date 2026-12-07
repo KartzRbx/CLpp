@@ -35,6 +35,7 @@ mod lsp;
 mod parse;
 mod stdlib;
 mod types;
+mod vm;
 
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;

@@ -119,7 +119,8 @@ Primary       = Number | String | Template | "true" | "false" | "null"
               | "{" [ Expression { "," Expression } ] "}"            (* array *)
               | "{" [ Entry { "," Entry } ] "}"                      (* dictionary *)
               | Type "(" [ Expression { "," Expression } ] ")"     (* array<number>(1, 2) *)
-              | "func" Params [ "->" Type ] Block ;
+              | "func" Params [ "->" Type ] Block
+              | "comptime" Block ;                   (* run by the compiler; no variables, no output *)
 Field         = Name "=" Expression ;
 Entry         = ( Name | String | "[" Expression "]" ) "=" Expression ;
 

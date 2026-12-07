@@ -31,7 +31,7 @@ const STATEMENT_WORDS: &[&str] = &[
 ];
 /// Keywords of src/lexer/lexer.clp (types are reported separately).
 const NAME_KEYWORDS: &[&str] = &[
-    "and", "as", "auto", "break", "catch", "class", "const", "continue", "def", "defer", "do", "else", "enum", "export", "extern",
+    "and", "as", "auto", "break", "catch", "class", "comptime", "const", "continue", "def", "defer", "do", "else", "enum", "export", "extern",
     "false", "for", "func", "guard", "if", "in", "link", "match", "not", "null", "or", "post", "private", "public",
     "report", "return", "shl", "shr", "template", "true", "try", "typename", "typeof", "warn", "while",
 ];
@@ -1366,6 +1366,15 @@ impl<'a> Parser<'a> {
                 "null" => {
                     self.pos += 1;
                     return mk(ExprKind::Null);
+                }
+                "comptime" if self.is_sym_at(self.pos + 1, "{") => {
+                    let pos = self.here();
+                    self.pos += 1;
+                    let body = self.block()?;
+                    let end_line = self.toks[self.pos - 1].line;
+                    let ret = TypeName { base: "auto".into(), args: Vec::new() };
+                    let decl = FnDecl { name: "<comptime>".into(), params: Vec::new(), param_types: Vec::new(), ret, body, line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new(), ext: None };
+                    return mk(ExprKind::Comptime(Rc::new(decl)));
                 }
                 "func" => {
                     let pos = self.here();

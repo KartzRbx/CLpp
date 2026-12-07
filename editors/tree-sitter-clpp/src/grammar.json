@@ -1858,6 +1858,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "comptime"
+        },
+        {
+          "type": "SYMBOL",
           "name": "builtin_call"
         },
         {
@@ -2774,6 +2778,19 @@
               "type": "BLANK"
             }
           ]
+        },
+        {
+          "type": "SYMBOL",
+          "name": "block"
+        }
+      ]
+    },
+    "comptime": {
+      "type": "SEQ",
+      "members": [
+        {
+          "type": "STRING",
+          "value": "comptime"
         },
         {
           "type": "SYMBOL",

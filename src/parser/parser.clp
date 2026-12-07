@@ -2110,6 +2110,19 @@ export def Parser {
             return @ParseLambda()
         }
 
+        if (
+            @CheckText("comptime")
+            and @Current + 1 < len(@Tokens)
+            and @Tokens[@Current + 1].Kind == TokenModule.TokenKind::LeftBrace
+        ) {
+            << comptime { body }: run by the compiler; the value goes in the program.
+            @Current += 1
+            Ast.Node block = @NewNode(Ast.NodeKind::ComptimeExpression, "<comptime>", "", "", startToken, @Current)
+            push(block.Children, @ParseBlock())
+            block.EndToken = @Current
+            return block
+        }
+
         if (@CheckKind(TokenModule.TokenKind::LeftParen) and @LooksLikeTypedExpression()) {
             << (Type value): the value must have exactly this type.
             @Current += 1

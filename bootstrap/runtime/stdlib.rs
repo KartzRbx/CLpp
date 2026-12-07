@@ -206,6 +206,7 @@ pub const CATALOG: &[(&str, &str, &str, &str)] = &[
     ("sys", "user", "string Sys.user()", "The user running the program (\"\" when unknown)."),
     ("sys", "home", "string Sys.home()", "The user's home folder (\"\" when unknown)."),
     ("sys", "tempDir", "string Sys.tempDir()", "A folder for temporary files."),
+    ("sys", "comptime", "string Sys.comptime(string program)", "Used by the compiler for `comptime`: runs bytecode whose __main stores a value in the global __comptime and gives the instruction that loads it (LOADI r0 42), or an error."),
     ("sys", "newline", "string Sys.newline", "The line ending of this system: \"\\r\\n\" on Windows, \"\\n\" elsewhere."),
     // ---------------------------------------------------------------- io
     ("io", "write", "void Io.write(string text)", "Writes text to the output without a line break."),

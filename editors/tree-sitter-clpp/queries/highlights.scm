@@ -15,7 +15,7 @@
 ["and" "or" "not" "shl" "shr"] @keyword.operator
 
 [
-  "def" "enum" "class" "link" "as" "export" "extern" "const" "template"
+  "def" "enum" "class" "link" "as" "export" "extern" "comptime" "const" "template"
   "typename" "typeof" "operator" "abstract" "final" "value" "private" "public"
 ] @keyword
 

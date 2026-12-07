@@ -31,6 +31,7 @@ MORE_EXAMPLES = {
     "sys.user": 'link @clpp.sys as Sys\npost(len(Sys.user()) >= 0)',
     "sys.home": 'link @clpp.sys as Sys\npost(len(Sys.home()) >= 0)',
     "sys.tempDir": 'link @clpp.sys as Sys\nlink @clpp.path as Path\npost(Path.isAbsolute(Sys.tempDir()))',
+    "sys.comptime": 'link @clpp.sys as Sys\nstring program = ".clpb 1\\n.module probe\\n.global __comptime\\n.func __main 0 1\\n  LOADI r0 42\\n  SETG __comptime r0\\n  RETN\\n.end\\n"\npost(Sys.comptime(program))',
     "sys.newline": 'link @clpp.sys as Sys\npost(len(Sys.newline) >= 1)',
     # io
     "io.write": 'link @clpp.io as Io\nIo.write("Loading")\nIo.write("...")\nIo.write(" done\\n")',

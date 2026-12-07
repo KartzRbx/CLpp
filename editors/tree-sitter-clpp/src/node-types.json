@@ -32,6 +32,10 @@
           "named": true
         },
         {
+          "type": "comptime",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -136,6 +140,10 @@
           },
           {
             "type": "collection",
+            "named": true
+          },
+          {
+            "type": "comptime",
             "named": true
           },
           {
@@ -271,6 +279,10 @@
             "named": true
           },
           {
+            "type": "comptime",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           },
@@ -376,6 +388,10 @@
           },
           {
             "type": "collection",
+            "named": true
+          },
+          {
+            "type": "comptime",
             "named": true
           },
           {
@@ -564,6 +580,10 @@
           },
           {
             "type": "collection",
+            "named": true
+          },
+          {
+            "type": "comptime",
             "named": true
           },
           {
@@ -781,6 +801,10 @@
             "named": true
           },
           {
+            "type": "comptime",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           },
@@ -929,6 +953,10 @@
           "named": true
         },
         {
+          "type": "comptime",
+          "named": true
+        },
+        {
           "type": "entry",
           "named": true
         },
@@ -1008,6 +1036,21 @@
     }
   },
   {
+    "type": "comptime",
+    "named": true,
+    "fields": {},
+    "children": {
+      "multiple": false,
+      "required": true,
+      "types": [
+        {
+          "type": "block",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "condition",
     "named": true,
     "fields": {},
@@ -1037,6 +1080,10 @@
         },
         {
           "type": "collection",
+          "named": true
+        },
+        {
+          "type": "comptime",
           "named": true
         },
         {
@@ -1292,6 +1339,10 @@
           "named": true
         },
         {
+          "type": "comptime",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -1460,6 +1511,10 @@
           "named": true
         },
         {
+          "type": "comptime",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -1617,6 +1672,10 @@
             "named": true
           },
           {
+            "type": "comptime",
+            "named": true
+          },
+          {
             "type": "identifier",
             "named": true
           },
@@ -1746,6 +1805,10 @@
           "named": true
         },
         {
+          "type": "comptime",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -1860,6 +1923,10 @@
           },
           {
             "type": "collection",
+            "named": true
+          },
+          {
+            "type": "comptime",
             "named": true
           },
           {
@@ -2094,6 +2161,10 @@
           "named": true
         },
         {
+          "type": "comptime",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -2198,6 +2269,10 @@
         },
         {
           "type": "collection",
+          "named": true
+        },
+        {
+          "type": "comptime",
           "named": true
         },
         {
@@ -2366,6 +2441,10 @@
         },
         {
           "type": "collection",
+          "named": true
+        },
+        {
+          "type": "comptime",
           "named": true
         },
         {
@@ -2551,6 +2630,10 @@
         },
         {
           "type": "collection",
+          "named": true
+        },
+        {
+          "type": "comptime",
           "named": true
         },
         {
@@ -2874,6 +2957,10 @@
           "named": true
         },
         {
+          "type": "comptime",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -2978,6 +3065,10 @@
         },
         {
           "type": "collection",
+          "named": true
+        },
+        {
+          "type": "comptime",
           "named": true
         },
         {
@@ -3096,6 +3187,10 @@
         },
         {
           "type": "collection",
+          "named": true
+        },
+        {
+          "type": "comptime",
           "named": true
         },
         {
@@ -3419,6 +3514,10 @@
           "named": true
         },
         {
+          "type": "comptime",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -3693,6 +3792,10 @@
           "named": true
         },
         {
+          "type": "comptime",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -3801,6 +3904,10 @@
         },
         {
           "type": "collection",
+          "named": true
+        },
+        {
+          "type": "comptime",
           "named": true
         },
         {
@@ -3930,6 +4037,10 @@
           "named": true
         },
         {
+          "type": "comptime",
+          "named": true
+        },
+        {
           "type": "identifier",
           "named": true
         },
@@ -4034,6 +4145,10 @@
         },
         {
           "type": "collection",
+          "named": true
+        },
+        {
+          "type": "comptime",
           "named": true
         },
         {
@@ -4151,6 +4266,10 @@
           },
           {
             "type": "collection",
+            "named": true
+          },
+          {
+            "type": "comptime",
             "named": true
           },
           {
@@ -4484,6 +4603,10 @@
     "type": "comment",
     "named": true,
     "extra": true
+  },
+  {
+    "type": "comptime",
+    "named": false
   },
   {
     "type": "const",

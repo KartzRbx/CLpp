@@ -123,6 +123,7 @@ sys|hostname|string Sys.hostname()
 sys|user|string Sys.user()
 sys|home|string Sys.home()
 sys|tempDir|string Sys.tempDir()
+sys|comptime|string Sys.comptime(string program)
 sys|newline|string Sys.newline
 io|write|void Io.write(string text)
 io|writeError|void Io.writeError(string text)

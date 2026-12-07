@@ -168,3 +168,18 @@ export extern "m" float sqrt(float x)
       (type (type_path (identifier)))
       (identifier)
       (parameters (parameter (type (type_path (identifier))) (identifier))))))
+
+==================
+Comptime blocks
+==================
+
+const number SIZE = comptime { return 1024 * 512 }
+
+---
+
+(source_file
+  (variable_declaration
+    (type (type_path (identifier)))
+    (identifier)
+    (comptime
+      (block (return_statement (binary (number) (number)))))))

@@ -29,6 +29,8 @@ def NameChecker {
     array<number> GlobalLines
     << Line of the top-level statement being checked; -1 inside a function.
     number TopLine
+    << Inside `comptime { }`: how many scopes were open outside it; -1 outside.
+    number ComptimeBase
 
     void Error(Ast.Node node, string message) {
         push(@Errors, @Tokens[node.StartToken].Line .: ": " .: message)
@@ -93,6 +95,30 @@ def NameChecker {
         return false
     }
 
+    << `comptime { }` runs while compiling: the variables around it, the
+    << globals and the output built-ins do not exist there.
+    bool ComptimeRefuses(Ast.Node node) {
+        if (@ComptimeBase < 0) {
+            return false
+        }
+        number i = @ComptimeBase
+        while (i < len(@Scopes)) {
+            if (find(@Scopes[i], node.Name) >= 0) {
+                return false
+            }
+            i += 1
+        }
+        if (find(array<string>("post", "warn", "report", "args"), node.Name) >= 0 and not @IsLocal(node.Name)) {
+            @Error(node, "comptime cannot call " .: node.Name .: ": it runs while the program is compiled")
+            return true
+        }
+        if (@IsLocal(node.Name) or find(@GlobalVariables, node.Name) >= 0) {
+            @Error(node, "comptime cannot use the variable '" .: node.Name .: "': it runs before the program starts")
+            return true
+        }
+        return false
+    }
+
     << `Shape::Circle(r) =>`: the case declares r.
     void Arm(Ast.Node arm) {
         @Open()
@@ -130,6 +156,7 @@ def NameChecker {
                 << `{ a = 1 }`: a is a key, not a name; `_` is the wildcard.
                 bool name = node.Value != "bare" and node.Value != "wildcard" and node.Name != "_"
                 if (not name) {
+                } else if (@ComptimeRefuses(node)) {
                 } else if (not @Visible(node.Name)) {
                     @Error(node, "'" .: node.Name .: "' is not defined")
                 } else if (@TopLine >= 0 and not @IsLocal(node.Name)) {
@@ -142,6 +169,22 @@ def NameChecker {
                 }
             }
             Ast.NodeKind::FunctionDeclaration, Ast.NodeKind::LambdaExpression => @Function(node)
+            Ast.NodeKind::ComptimeExpression => {
+                number savedBase = @ComptimeBase
+                number savedTop = @TopLine
+                @ComptimeBase = len(@Scopes)
+                @TopLine = -1
+                @Open()
+                @WalkAll(node.Children, 0)
+                @Close()
+                @ComptimeBase = savedBase
+                @TopLine = savedTop
+            }
+            Ast.NodeKind::ThisExpression => {
+                if (@ComptimeBase >= 0) {
+                    @Error(node, "comptime cannot use @this: it runs before any object exists")
+                }
+            }
             Ast.NodeKind::Block => {
                 @Open()
                 @WalkAll(node.Children, 0)
@@ -193,7 +236,7 @@ string LinkName(Ast.Node declaration) {
 export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens) {
     NameChecker checker = NameChecker {
         Tokens = tokens, Errors = {}, Globals = {}, Scopes = {},
-        GlobalVariables = {}, GlobalLines = {}, TopLine = -1
+        GlobalVariables = {}, GlobalLines = {}, TopLine = -1, ComptimeBase = -1
     }
     for (Ast.Node declaration in module.Declarations) {
         if (declaration.Kind == Ast.NodeKind::LinkDeclaration) {

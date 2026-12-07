@@ -76,6 +76,10 @@ pub enum ExprKind {
     Typed(TypeName, Box<Expr>),
     /// `func (Type a) -> Type { ... }`: captures outer variables by value.
     Lambda(Rc<FnDecl>),
+    /// `comptime { return 1024 * 512 }`: run once, before the program (by
+    /// the compiler for the VM); the body sees functions, defs and enums,
+    /// never variables.
+    Comptime(Rc<FnDecl>),
 }
 
 #[derive(Debug, Clone)]

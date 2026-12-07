@@ -106,6 +106,7 @@ pub fn call(module: &str, member: &str, args: &[SVal], name: &str) -> Result<SVa
         ("sys", "user") => SVal::Str(first_env(&["USERNAME", "USER", "LOGNAME"]).unwrap_or_default()),
         ("sys", "home") => SVal::Str(first_env(&["USERPROFILE", "HOME"]).map(|h| slashes(&h)).unwrap_or_default()),
         ("sys", "tempDir") => SVal::Str(slashes(&std::env::temp_dir().to_string_lossy()).trim_end_matches('/').to_string()),
+        ("sys", "comptime") => SVal::Str(crate::vm::comptime_value(s(0)?).map_err(|e| format!("comptime failed: {}", e))?),
         ("sys", "newline") => SVal::Str(if cfg!(windows) { "\r\n" } else { "\n" }.into()),
         // ------------------------------------------------------------ io
         ("io", "write") => {

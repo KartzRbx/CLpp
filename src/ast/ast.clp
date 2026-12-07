@@ -46,7 +46,9 @@ export enum class NodeKind {
     BreakStatement,
     ContinueStatement,
     << `catch (Type name) { }`: Name is the binding, TypeName the type ("" catches everything).
-    CatchClause
+    CatchClause,
+    << `comptime { ... }`: one child, the Block; run by the compiler.
+    ComptimeExpression
 }
 
 export def DocTag {

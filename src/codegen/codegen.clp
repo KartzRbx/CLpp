@@ -16,6 +16,7 @@ link "../parser/parser.clp" as Parsing
 link @clpp.text as Text
 link @clpp.fs as Fs
 link @clpp.env as Env
+link @clpp.sys as Sys
 
 const array<string> NUMERIC_TYPES = array<string>(
     "number", "float", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f16", "f32", "f64"
@@ -55,6 +56,9 @@ def Registry {
     array<string> Prefixes
     array<Generator> Modules
     array<string> Inits
+    << `comptime { }` blocks: their functions and where they were written.
+    array<string> Comptimes
+    array<string> ComptimePlaces
 }
 
 export def Generator {
@@ -733,7 +737,67 @@ export def Generator {
             }
         }
         @Main(topLevel)
+        if (@Prefix == "") {
+            @RunComptimes()
+        }
         return Text.join(@Lines, "\n") .: "\n"
+    }
+
+    << `comptime { }`: each block became a function. The program as compiled so
+    << far runs it (without __main, so no top-level code runs) and the body of
+    << the function is replaced by the value it gave.
+    void RunComptimes() {
+        number c = 0
+        while (c < len(@Modules.Comptimes)) {
+            string name = @Modules.Comptimes[c]
+            array<string> program = array<string>()
+            bool skipping = false
+            for (string line in @Lines) {
+                if (Text.startsWith(line, ".func __main ")) {
+                    skipping = true
+                }
+                if (not skipping) {
+                    push(program, line)
+                }
+                if (skipping and line == ".end") {
+                    skipping = false
+                }
+                if (len(program) == 2 and Text.startsWith(line, ".module ")) {
+                    push(program, ".global __comptime")
+                }
+            }
+            push(program, ".func __main 0 1")
+            push(program, "  CALL r0 " .: name .: " r0 0")
+            push(program, "  SETG __comptime r0")
+            push(program, "  RETN")
+            push(program, ".end")
+            string load = ""
+            try {
+                load = Sys.comptime(Text.join(program, "\n") .: "\n")
+            } catch (error) {
+                report("codegen: " .: error .: " (" .: @Modules.ComptimePlaces[c] .: ")")
+            }
+            << Replace the function's body by the value.
+            array<string> lines = array<string>()
+            bool inside = false
+            for (string line in @Lines) {
+                if (Text.startsWith(line, ".func " .: name .: " ")) {
+                    inside = true
+                    push(lines, ".func " .: name .: " 0 1")
+                    push(lines, "  " .: load)
+                    push(lines, "  RET r0")
+                    push(lines, ".end")
+                } else if (inside) {
+                    if (line == ".end") {
+                        inside = false
+                    }
+                } else {
+                    push(lines, line)
+                }
+            }
+            @Lines = lines
+            c += 1
+        }
     }
 
     << `Def.__defaults`: sets every field to its default; construction calls it
@@ -1332,6 +1396,47 @@ export def Generator {
         @Emit("CLOSURE r" .: target .: " " .: name .: " r" .: base .: " " .: count)
     }
 
+    << `comptime { }`: compiled as a function without access to the variables
+    << around it; RunComptimes runs it once the whole program is compiled.
+    void Comptime(Ast.Node node, number target) {
+        array<string> savedBody = @Body
+        array<Scope> savedScopes = @Scopes
+        array<Loop> savedLoops = @Loops
+        array<Pending> savedDeferred = @Deferred
+        number savedInDefer = @InDefer
+        number savedNext = @Next
+        number savedMax = @MaxRegisters
+        number savedTry = @TryDepth
+        number savedLine = @LastLine
+        bool savedMain = @InMain
+        bool savedMethod = @InMethod
+
+        string name = @Q("comptime" .: len(@Modules.Comptimes))
+        number line = 0
+        if (node.StartToken < len(@Tokens)) {
+            line = @Tokens[node.StartToken].Line
+        }
+        push(@Modules.Comptimes, name)
+        push(@Modules.ComptimePlaces, @SourcePath .: " line " .: line)
+        @BeginFunction(false, false)
+        @TrackLine(node)
+        @Statements(node.Children[0].Children)
+        @EndFunction(name, 0)
+
+        @Body = savedBody
+        @Scopes = savedScopes
+        @Loops = savedLoops
+        @Deferred = savedDeferred
+        @InDefer = savedInDefer
+        @Next = savedNext
+        @MaxRegisters = savedMax
+        @TryDepth = savedTry
+        @LastLine = savedLine
+        @InMain = savedMain
+        @InMethod = savedMethod
+        @Emit("CALL r" .: target .: " " .: name .: " r" .: target .: " 0")
+    }
+
     << The first arm with a pattern equal to the value runs; `_` always matches.
     void Match(Ast.Node node, number mark) {
         number subject = @Alloc()
@@ -1706,6 +1811,9 @@ export def Generator {
             Ast.NodeKind::LambdaExpression => {
                 @Lambda(node, target)
             }
+            Ast.NodeKind::ComptimeExpression => {
+                @Comptime(node, target)
+            }
             _ => {
                 @Fail(node, "unsupported expression " .: kind)
             }
@@ -2019,7 +2127,9 @@ export string Generate(Ast.Module module, array<TokenModule.Token> tokens, strin
             Paths = array<string>(),
             Prefixes = array<string>(),
             Modules = array<Generator>(),
-            Inits = array<string>()
+            Inits = array<string>(),
+            Comptimes = array<string>(),
+            ComptimePlaces = array<string>()
         },
         LinkAliases = array<string>(),
         LinkPrefixes = array<string>(),

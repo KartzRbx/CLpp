@@ -148,6 +148,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="packages.html">CL++ Pacotes</a>
 <a href="file_headers.html">CL++ Cabeçalhos de Arquivo</a>
 <a class="on" href="native_functions.html">CL++ Funções Nativas</a>
+<a href="compile_time_values.html">CL++ Valores em Tempo de Compilação</a>
 <a href="text.html">CL++ Texto</a>
 <a href="time.html">CL++ Tempo</a>
 <a href="json.html">CL++ JSON</a>
@@ -199,7 +200,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Referência</a>
 <a href="how_cl_is_built.html">Como a CL++ É Feita</a>
 <a href="exercises.html">CL++ Exercícios</a></aside>
-<main><h1>Funções Nativas</h1><div class="pager"><a href="file_headers.html">&#10094; Anterior</a><span></span><a href="text.html">Próxima &#10095;</a></div><hr>
+<main><h1>Funções Nativas</h1><div class="pager"><a href="file_headers.html">&#10094; Anterior</a><span></span><a href="compile_time_values.html">Próxima &#10095;</a></div><hr>
 <p><code>extern</code> chama uma função de uma biblioteca nativa escrita em C, C++, Rust ou qualquer linguagem que exporte funções C. Escreva uma linha com a biblioteca, o tipo do resultado, o nome e os parâmetros, sem corpo: a partir daí ela é uma função CL++ comum.</p>
 <div class="syntax"><pre><code><span class="decl">extern</span> <span class="str">&quot;library&quot;</span> <span class="name">ResultType</span> <span class="call">Name</span>(<span class="name">Type</span> <span class="var">parameter</span><span class="punct">,</span> <span class="op">..</span><span class="punct">.</span>)</code></pre></div>
 <div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">extern</span> <span class="str">&quot;c&quot;</span> <span class="ty">i32</span> <span class="call">abs</span>(<span class="ty">i32</span> <span class="var">x</span>)
@@ -222,7 +223,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 help: native code takes number, i8 to u64, float, f32, bool and string (results may also be void)</pre></div></div>
 <h2>Regras</h2>
 <ul><li><strong>Nos dois runtimes:</strong> o <code>clpp-boot</code> e o programa compilado (<code>clpp-vm</code>) chamam código nativo do mesmo jeito.</li><li><strong>Processadores:</strong> x86-64 no Windows, Linux e macOS, com a convenção de chamada C do sistema; até 16 argumentos, também em funções variádicas como <code>printf</code>.</li><li><strong>Sem rede de proteção:</strong> o código nativo roda fora da CL++. Tipos errados, quantidade errada ou um ponteiro inválido derrubam o programa em vez de gerar um erro que o <code>catch</code> pega. Declare cada função exatamente como o cabeçalho C dela diz.</li><li><strong>Biblioteca ou função que não existe</strong> é um erro na primeira chamada (<code>&#x27;name&#x27; not found in native library &#x27;lib&#x27;</code>), e o <code>catch</code> consegue tratar.</li><li><strong>Callbacks</strong> (o C chamando uma função CL++) e structs do C ainda não são suportados.</li><li><code>export extern ...</code> compartilha a declaração com os arquivos que linkam este, como qualquer função.</li></ul>
-<hr><div class="pager"><a href="file_headers.html">&#10094; Anterior</a><span></span><a href="text.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
+<hr><div class="pager"><a href="file_headers.html">&#10094; Anterior</a><span></span><a href="compile_time_values.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

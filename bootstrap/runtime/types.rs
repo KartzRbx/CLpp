@@ -279,6 +279,8 @@ pub struct TypeChecker<'a> {
     scopes: Vec<HashMap<String, String>>,
     this_type: Option<String>,
     return_type: Option<String>,
+    /// Types returned by each `comptime { }` being checked, innermost last.
+    comptime_returns: Vec<Vec<String>>,
     pub diags: Vec<Diag>,
     /// Types worked out for `auto` declarations and untyped loop variables,
     /// keyed by the position of the declared name (canonical form).
@@ -296,7 +298,7 @@ impl<'a> TypeChecker<'a> {
                 l.insert(path_key(&linked.path), linked.clone());
             }
         });
-        TypeChecker { a, index, globals: HashMap::new(), scopes: Vec::new(), this_type: None, return_type: None, diags: Vec::new(), inferred: HashMap::new(), in_pattern: false }
+        TypeChecker { a, index, globals: HashMap::new(), scopes: Vec::new(), this_type: None, return_type: None, comptime_returns: Vec::new(), diags: Vec::new(), inferred: HashMap::new(), in_pattern: false }
     }
 
     fn column_of(&self, line: usize, name: &str) -> usize {
@@ -905,7 +907,10 @@ impl<'a> TypeChecker<'a> {
                         self.mismatch(s.line, "return", "return value", t, &actual);
                     }
                     (Some(e), None) => {
-                        self.expr(e, None);
+                        let t = self.expr(e, None);
+                        if let Some(returns) = self.comptime_returns.last_mut() {
+                            returns.push(t);
+                        }
                     }
                     _ => {}
                 }
@@ -1465,6 +1470,20 @@ impl<'a> TypeChecker<'a> {
                 self.scopes.pop();
                 self.return_type = saved;
                 "func".into()
+            }
+            ExprKind::Comptime(decl) => {
+                // Its type is what its returns give, when they all agree.
+                let saved = self.return_type.take();
+                self.comptime_returns.push(Vec::new());
+                self.scopes.push(HashMap::new());
+                self.block(&decl.body);
+                self.scopes.pop();
+                let returns = self.comptime_returns.pop().unwrap_or_default();
+                self.return_type = saved;
+                match returns.first() {
+                    Some(t) if returns.iter().all(|r| r == t) => t.clone(),
+                    _ => UNKNOWN.into(),
+                }
             }
             ExprKind::Typed(ty, inner) => {
                 self.expr(inner, None);

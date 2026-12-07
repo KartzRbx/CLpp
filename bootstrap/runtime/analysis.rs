@@ -116,7 +116,7 @@ pub const BUILTINS: &[(&str, &str, &str)] = &[
 
 pub const KEYWORDS: &[&str] = &[
     "if", "else", "while", "do", "for", "in", "guard", "try", "catch", "break", "continue", "return", "defer",
-    "link", "as", "export", "extern", "def", "enum", "class", "const", "auto", "true", "false", "null", "and",
+    "link", "as", "export", "extern", "comptime", "def", "enum", "class", "const", "auto", "true", "false", "null", "and",
     "or", "not", "shl", "shr", "typeof", "public", "private", "number", "float", "string", "bool",
     "void", "array", "dictionary",
 ];
@@ -356,7 +356,7 @@ pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
         inherit_docs(linked, &linked_snapshot);
     }
 
-    let mut checker = Checker { a: &analysis, index: &index, diags: Vec::new(), scopes: Vec::new(), def: None, loops: 0, in_defer: false, program: None, generics: Vec::new(), params: Vec::new(), top_line: None };
+    let mut checker = Checker { a: &analysis, index: &index, diags: Vec::new(), scopes: Vec::new(), def: None, loops: 0, in_defer: false, program: None, generics: Vec::new(), params: Vec::new(), top_line: None, comptime: None };
     checker.check_program(&program);
     let diags = checker.diags;
     let (type_diags, inferred) = {
@@ -1387,6 +1387,9 @@ struct Checker<'a> {
     /// Inside the body of a `defer`: return, and break/continue of an outer
     /// loop, cannot leave it.
     in_defer: bool,
+    /// Inside `comptime { }`: how many scopes were open outside it (their
+    /// variables do not exist yet while compiling).
+    comptime: Option<usize>,
     program: Option<&'a Program>,
     /// Type parameters in scope: `def Box<T>`, `template<typename T>`.
     generics: Vec<String>,
@@ -2108,8 +2111,38 @@ impl<'a> Checker<'a> {
         }
     }
 
+    fn comptime_blocks(&self, name: &str) -> bool {
+        let Some(base) = self.comptime else { return false };
+        if self.scopes[base..].iter().any(|s| s.contains_key(name)) {
+            return false;
+        }
+        ["post", "warn", "report", "args"].contains(&name)
+            || self.is_local(name)
+            || self.global(name).map(|g| g.kind == SymKind::Variable).unwrap_or(false)
+    }
+
+    /// `comptime { }` runs while compiling: no variables, no `@this`, no output.
+    fn comptime_use(&mut self, line: usize, name: &str) {
+        let Some(base) = self.comptime else { return };
+        let inner = self.scopes[base..].iter().any(|s| s.contains_key(name));
+        if name == "this" {
+            let msg = "comptime cannot use @this: it runs before any object exists".to_string();
+            self.error(line, "this", msg);
+        } else if inner {
+        } else if ["post", "warn", "report", "args"].contains(&name) && !self.is_local(name) {
+            let msg = format!("comptime cannot call {}: it runs while the program is compiled", name);
+            self.error(line, name, msg);
+        } else if self.is_local(name) || self.global(name).map(|g| g.kind == SymKind::Variable).unwrap_or(false) {
+            let msg = format!("comptime cannot use the variable '{}': it runs before the program starts", name);
+            self.error_help(line, name, msg, Some("compute the value inside the block, or move it into a function".into()));
+        }
+    }
+
     fn expr(&mut self, e: &'a Expr) {
         match &e.kind {
+            ExprKind::Ident(name) if self.comptime.is_some() && self.comptime_blocks(name) => {
+                self.comptime_use(e.line, name);
+            }
             ExprKind::Ident(name) => {
                 if !self.is_local(name)
                     && self.global(name).is_none()
@@ -2144,6 +2177,7 @@ impl<'a> Checker<'a> {
                     }
                 }
             }
+            ExprKind::This if self.comptime.is_some() => self.comptime_use(e.line, "this"),
             ExprKind::This => {
                 if self.def.is_none() {
                     self.diags.push(Diag {
@@ -2160,6 +2194,7 @@ impl<'a> Checker<'a> {
                 ExprKind::Ident(alias) if self.is_module_alias(alias) => {
                     self.linked_member(alias, member, e.line);
                 }
+                ExprKind::This if self.comptime.is_some() => self.comptime_use(e.line, "this"),
                 ExprKind::This => {
                     self.this_member(member, e.line);
                 }
@@ -2197,6 +2232,10 @@ impl<'a> Checker<'a> {
                     }
                     ExprKind::Member(base, m) => match &base.kind {
                         ExprKind::Ident(alias) if self.is_module_alias(alias) => self.linked_member(alias, m, e.line),
+                        ExprKind::This if self.comptime.is_some() => {
+                            self.comptime_use(e.line, "this");
+                            None
+                        }
                         ExprKind::This => self.this_member(m, e.line),
                         _ => {
                             self.expr(callee);
@@ -2292,6 +2331,21 @@ impl<'a> Checker<'a> {
                 self.in_defer = saved_defer;
                 self.scopes.pop();
             }
+            ExprKind::Comptime(decl) => {
+                let saved = self.comptime.replace(self.scopes.len());
+                self.scopes.push(HashMap::new());
+                let saved_loops = std::mem::take(&mut self.loops);
+                let saved_defer = std::mem::replace(&mut self.in_defer, false);
+                let saved_top = self.top_line.take();
+                let saved_params = std::mem::take(&mut self.params);
+                self.block(&decl.body);
+                self.top_line = saved_top;
+                self.params = saved_params;
+                self.loops = saved_loops;
+                self.in_defer = saved_defer;
+                self.scopes.pop();
+                self.comptime = saved;
+            }
             ExprKind::Typed(ty, inner) => {
                 self.expr(inner);
                 self.check_typed(ty, inner, e.line);
@@ -2370,7 +2424,7 @@ pub fn locals_at(program: &Program, index: &FileIndex, line: usize) -> Vec<Sym> 
     fn lambdas_at(e: &Expr, line: usize, found: &mut Vec<Rc<FnDecl>>) {
         let mut each = |x: &Expr| lambdas_at(x, line, found);
         match &e.kind {
-            ExprKind::Lambda(decl) => {
+            ExprKind::Lambda(decl) | ExprKind::Comptime(decl) => {
                 if decl.line <= line && line <= decl.end_line {
                     found.push(decl.clone());
                 }
@@ -2590,6 +2644,7 @@ pub fn render_expr(e: &Expr) -> String {
         ExprKind::TypedCollection(t, items) => format!("{}({})", t.render(), list(items)),
         ExprKind::Typed(t, inner) => format!("({} {})", t.render(), render_expr(inner)),
         ExprKind::Lambda(_) => "func (...) { ... }".into(),
+        ExprKind::Comptime(_) => "comptime { ... }".into(),
     }
 }
 
@@ -2625,7 +2680,7 @@ pub fn each_expr<'p>(program: &'p Program, f: &mut dyn FnMut(&'p Expr)) {
                     expr(v, f);
                 }
             }
-            ExprKind::Lambda(decl) => stmts(&decl.body, f),
+            ExprKind::Lambda(decl) | ExprKind::Comptime(decl) => stmts(&decl.body, f),
             _ => {}
         }
     }

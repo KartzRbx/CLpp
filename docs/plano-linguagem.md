@@ -150,7 +150,8 @@ Mesma "definição de pronto" de antes. Em ordem:
 ### Depois da fase 2 (04/12): o que estava "planned" no ROADMAP
 - FEITO: profiler (`clpp-vm --profile`, `execute::<PROFILE>` compilado duas vezes para não custar nada desligado) e cache incremental do build (hash do programa, dos links, do compilador e da std; carimbo em `%TEMP%/clpp-build`, nada no projeto).
 - FEITO: FFI (`extern "c" i32 abs(i32 x)`). `runtime/ffi.rs` comum aos dois runtimes: tipos C, `LoadLibraryW`/`dlopen`, chamada em asm x86-64 (Win64 e System V, até 16 argumentos, variádicas). Interpretador: `FnDecl.ext`; VM: instrução `FFI rA "lib" "nome" "assinatura" rB n`; compilador em CL++: `Node.Extern`, parser e codegen; verificador (Rust e CL++) rejeita tipos que não são C. Golden `ffi`, aula Native Functions (EN e PT), Tree-sitter e TextMate.
-- Falta: playground em WebAssembly, atributos, `comptime`, macros (callbacks e structs na FFI depois).
+- FEITO: `comptime { ... }`. Rust: `ExprKind::Comptime(FnDecl)`; o interpretador calcula cada bloco antes do código do módulo (cache por bloco); verificador recusa variáveis em volta, globais, `@this`, `post`/`warn`/`report`/`args` (mesmas mensagens no `names.clp`). Compilador em CL++: `NodeKind::ComptimeExpression`, o bloco vira a função `comptimeN`; no fim do `Generate`, `RunComptimes` monta o programa sem `__main`, chama `Sys.comptime` (roda numa VM dentro do compilador, `vm::comptime_value`) e troca o corpo da função por `LOADx r0 valor; RET r0`. Resultado só `number`/`float`/`bool`/`string`/`null`. Golden `comptime`, aula Compile-Time Values (EN e PT), Tree-sitter, TextMate e snippet.
+- Falta: playground em WebAssembly, atributos, macros (callbacks e structs na FFI, arrays no `comptime` depois).
 
 ## Documentação pendente (pedido do usuário, 02/12)
 - FEITO: aula File Headers (`!as` e `!style`); de quebra, link sem `as` passou a usar o `!as` em todo lugar.

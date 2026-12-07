@@ -1321,3 +1321,15 @@
 @3e014dcd34 **Biblioteca ou função que não existe** é um erro na primeira chamada (`'name' not found in native library 'lib'`), e o `catch` consegue tratar.
 @d0d422d51d **Callbacks** (o C chamando uma função CL++) e structs do C ainda não são suportados.
 @edc7cd2c87 `export extern ...` compartilha a declaração com os arquivos que linkam este, como qualquer função.
+@f9dc5e305e CL++ Valores em Tempo de Compilação
+@b3c7107a78 Valores em Tempo de Compilação
+@c932b5ad91 `comptime { ... }` é um bloco cujo valor é calculado antes de o programa rodar. O compilador roda o bloco e grava só o resultado no programa, então o tamanho de uma tabela, um número pré-calculado ou um texto longo não custam nada enquanto o programa roda.
+@3501f5fcbc O bloco pode chamar funções, criar variáveis locais, fazer laços e usar `@clpp.math` ou `@clpp.text`. Ele é uma expressão, então pode ir em qualquer lugar onde cabe um valor, inclusive dentro de uma função: o trabalho continua sendo feito uma vez só, e não a cada chamada.
+@9d578c2fb4 O que um bloco comptime não enxerga
+@d82f23a30e Ele roda enquanto o programa é compilado, antes de existir qualquer variável. Variáveis em volta dele, variáveis globais e `@this` dão erro, assim como `post`, `warn`, `report` e `args`, que agiriam durante a compilação:
+@4b12ea7770 Coloque o trabalho numa função e chame essa função dentro do bloco.
+@70c5d10a61 **Resultado:** um `number`, `float`, `bool`, `string` ou `null`. Um array, dicionário ou objeto dá o erro `comptime must give a number, float, bool, string or null`.
+@8c0cb1cf8e **Quando roda:** com `clpp-boot build` o compilador roda o bloco e o bytecode guarda só o valor. `clpp-boot arquivo.clp` calcula cada bloco do arquivo uma vez, antes da primeira linha do arquivo rodar.
+@7ec8bfda8a **Erros:** um erro dentro do bloco interrompe o build (ou o programa, antes de começar) com `comptime failed: ...` e a linha do bloco.
+@a9d45e8afe O código chamado pelo bloco roda antes do código de nível superior de qualquer arquivo, então as variáveis globais que ele lê ainda não têm valor.
+@d2708b87d5 Usada pelo compilador para o `comptime`: roda um bytecode cujo __main guarda um valor na global __comptime e devolve a instrução que carrega esse valor (LOADI r0 42), ou um erro.

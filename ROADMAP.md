@@ -65,7 +65,8 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Concurrency | done | `@clpp.tasks`: cooperative `Scheduler` (tasks run one tick at a time, `Sleep`, `Stop`) and `Channel<T>`, written in CL++ (golden test `tasks`, lesson Tasks). No threads. |
 | Operator overloading | done | `__add`, `__sub`, `__mul`, `__div`, `__mod`, `__eq`, `__lt`, `__neg` methods in a def (lesson Operators on Defs). |
 | FFI | done | `extern "c" i32 abs(i32 x)`: C types (`i8`..`u64`, `number`, `float`, `f32`, `bool`, `string`, `void`), libraries by name (`"c"`, `"m"` or a file), x86-64 Win64 and System V, both runtimes, no crate (lesson Native Functions). Callbacks and structs not yet. |
-| Attributes, macros/comptime | planned | Proposals in section 6. |
+| `comptime` | done | `comptime { return Fib(25) }`: the compiler runs the block on a VM while compiling and writes only the value (`number`, `float`, `bool`, `string`, `null`); `clpp-boot` computes each block once before the file runs. No variables, `@this` or output inside (lesson Compile-Time Values). Arrays as results not yet. |
+| Attributes, macros | planned | Proposals in section 6. |
 
 ## 2. Compiler and runtimes
 
@@ -141,7 +142,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Interfaces | `def Named = { string Describe() }`, satisfied by any def with those members |
 | Tagged unions | `def Shape = Circle \| Square`, taken apart with `match` |
 | `defer` (done) | `defer file.Close()` runs when the block ends |
-| `comptime` | `number size = comptime { return 1024 * 512 }` is evaluated by the compiler |
+| `comptime` (done) | `number size = comptime { return 1024 * 512 }` is evaluated by the compiler |
 | FFI (done) | `extern "c" u32 get_system_ticks()` |
 | Arena allocation | Free a whole block of memory at once, at the end of a frame or task |
 | Hygienic macros | `macro Serialize(Target) { ... }` |
@@ -190,4 +191,4 @@ syntax was kept in each case:
 6. **Project build:** (`assert` and per-function tests done) `clpp build`
    over a folder (the package manager is done).
 7. `defer`, iterators, tagged unions, the REPL and the debugger (DAP) done.
-8. Concurrency and FFI done; macros/comptime, LLVM.
+8. Concurrency, FFI and `comptime` done; macros, LLVM.

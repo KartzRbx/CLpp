@@ -220,6 +220,7 @@ module.exports = grammar({
       $.collection,
       $.typed_collection,
       $.lambda,
+      $.comptime,
       $.builtin_call,
       $.this_member,
       $.this,
@@ -274,6 +275,8 @@ module.exports = grammar({
     entry: ($) => seq(choice($.identifier, $.string, seq('[', $._expression, ']')), '=', $._expression),
     typed_collection: ($) => prec(PREC.call, seq($.type_path, $.type_arguments, $.arguments)),
     lambda: ($) => seq('func', $.parameters, optional(seq('->', $._return_type)), $.block),
+    // `comptime { return 1024 * 512 }`: run by the compiler.
+    comptime: ($) => seq('comptime', $.block),
     builtin_call: ($) => seq(field('function', choice('post', 'report', 'warn')), $.arguments),
     this_member: ($) => seq('@', field('name', $.identifier)),
     this: (_) => '@this',

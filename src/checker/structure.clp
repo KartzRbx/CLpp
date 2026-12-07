@@ -82,7 +82,7 @@ bool Breaks(Ast.Node node) {
     match (node.Kind) {
         Ast.NodeKind::BreakStatement => return true
         Ast.NodeKind::WhileStatement, Ast.NodeKind::DoWhileStatement, Ast.NodeKind::ForInStatement => return false
-        Ast.NodeKind::FunctionDeclaration, Ast.NodeKind::LambdaExpression => return false
+        Ast.NodeKind::FunctionDeclaration, Ast.NodeKind::LambdaExpression, Ast.NodeKind::ComptimeExpression => return false
         _ => {
             for (Ast.Node child in node.Children) {
                 if (Breaks(child)) {

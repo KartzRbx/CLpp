@@ -54,6 +54,11 @@ use std::rc::Rc;
 // ==================================================================== heap
 
 thread_local! {
+    /// `comptime { }` values by block.
+    static COMPTIME: RefCell<std::collections::HashMap<usize, Value>> = RefCell::new(std::collections::HashMap::new());
+}
+
+thread_local! {
     /// Every array, dictionary, object and lambda environment, for the
     /// cycle collector.
     static HEAP: RefCell<crate::cycles::Collector> = RefCell::new(crate::cycles::Collector::default());
@@ -1007,6 +1012,18 @@ impl Interp {
             aliases = still;
         }
 
+        // `comptime { }` blocks run now, before any statement of the module,
+        // as the compiler does for the VM.
+        let mut blocks: Vec<Rc<FnDecl>> = Vec::new();
+        crate::analysis::each_expr(&program, &mut |e| {
+            if let ExprKind::Comptime(decl) = &e.kind {
+                blocks.push(decl.clone());
+            }
+        });
+        for decl in &blocks {
+            self.comptime(module, decl)?;
+        }
+
         // Pass 2: top-level statements run in order.
         let mut frame = Frame::new(module.clone(), None);
         for item in &program.items {
@@ -1658,11 +1675,45 @@ impl Interp {
                 }
                 Ok(Value::Closure(decl.clone(), frame.module.clone(), tracked(RefCell::new(captured)), frame.this.clone()))
             }
+            ExprKind::Comptime(decl) => self.comptime(&frame.module.clone(), decl),
             ExprKind::Typed(ty, inner) => {
                 let v = self.eval(frame, inner)?;
                 self.check_type(frame, ty, v, is_literal(inner))
             }
         }
+    }
+
+    /// The value of a `comptime { }` block: computed once, without the
+    /// variables around it, and kept.
+    fn comptime(&mut self, module: &Rc<Module>, decl: &Rc<FnDecl>) -> R<Value> {
+        let key = Rc::as_ptr(decl) as usize;
+        if let Some(v) = COMPTIME.with(|c| c.borrow().get(&key).cloned()) {
+            return Ok(v);
+        }
+        let captured = self.captured.take();
+        let result = self.call_function(decl, module.clone(), None, Vec::new(), "comptime");
+        self.captured = captured;
+        let value = match result {
+            Ok(v) => v,
+            Err(Flow::Error(mut e)) => {
+                e.message = format!("comptime failed: {}", e.message);
+                if e.location.is_none() {
+                    e.location = Some(format!("{}:{}", module.shown, decl.line));
+                }
+                return Err(Flow::Error(e));
+            }
+            Err(other) => return Err(other),
+        };
+        if !matches!(value, Value::Null | Value::Bool(_) | Value::Int(_) | Value::Float(_) | Value::Str(_)) {
+            return Err(Flow::Error(RtError {
+                message: format!("comptime failed: {}", crate::vm::comptime_kind_error(&value.type_name())),
+                location: Some(format!("{}:{}", module.shown, decl.line)),
+                trace: Vec::new(),
+                value: None,
+            }));
+        }
+        COMPTIME.with(|c| c.borrow_mut().insert(key, value.clone()));
+        Ok(value)
     }
 
     /// `(Type value)`: the value must have exactly this type; numbers are

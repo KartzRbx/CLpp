@@ -1005,6 +1005,11 @@ def TypingChecker {
                 @Function(node, true)
                 return "func"
             }
+            Ast.NodeKind::ComptimeExpression => {
+                << Its returns are not checked against a type (TypeName is "").
+                @Function(node, true)
+                return UNKNOWN
+            }
             Ast.NodeKind::MemberExpression => {
                 Ast.Node base = node.Children[0]
                 if (node.Name == "[]") {

@@ -41,6 +41,15 @@
     ],
     "description": "Function of a native library (C calling convention)"
   },
+  "Comptime block": {
+    "prefix": "comptime",
+    "body": [
+      "comptime {",
+      "\treturn ${1:1024 * 512}",
+      "}"
+    ],
+    "description": "Value computed by the compiler (no variables, no output)"
+  },
   "Def": {
     "prefix": "def",
     "body": [
