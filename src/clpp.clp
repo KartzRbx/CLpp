@@ -7,6 +7,8 @@
 ]>>
 
 link @clpp.fs as Fs
+link @clpp.io as Io
+link @clpp.process as Process
 link "./lexer/lexer.clp" as Lexing
 link "./parser/parser.clp" as Parsing
 link "./codegen/codegen.clp" as Codegen
@@ -18,4 +20,13 @@ guard (len(arguments) == 2) else {
 
 string source = Fs.read(arguments[0])
 auto tokens = Lexing.Lex(source)
-Fs.write(arguments[1], Codegen.Generate(Parsing.Parse(source, tokens), tokens, arguments[0]))
+<< Every syntax error of the file at once, then stop.
+auto module = Parsing.ParseAll(source, tokens)
+if (len(module.Errors) > 0) {
+    for (string message in module.Errors) {
+        Io.writeError("error: " .: arguments[0] .: ": " .: message .: "\n")
+    }
+    Io.writeError(len(module.Errors) .: " syntax error(s)\n")
+    Process.exit(1)
+}
+Fs.write(arguments[1], Codegen.Generate(module, tokens, arguments[0]))

@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- O compilador escrito em CL++ mostra todos os erros de sintaxe de um arquivo de uma vez (até 20), sem a pilha interna do parser, e segue lendo na próxima declaração.
 - VM: `value def` com até 3 campos numéricos e padrões constantes (`Vec2`, `Vec3`) fica nos registradores, sem alocar nem passar pelo coletor de ciclos; contas com vetores ficaram cerca de 3x mais rápidas e o tempo cresce de forma linear.
 - Atributos acima de funções e métodos: `!deprecated("motivo")` (aviso em cada chamada, riscada no editor), `!mustuse` (aviso quando o resultado é jogado fora) e `!test` (o `clpp-boot test` roda a função com qualquer nome). Aula Attributes.
 - `comptime { return 1024 * 512 }`: o compilador roda o bloco e grava só o valor no bytecode (`number`, `float`, `bool`, `string` ou `null`); o `clpp-boot` calcula cada bloco uma vez antes do arquivo rodar. Os dois verificadores recusam variáveis, `@this` e `post` dentro do bloco. Aula Compile-Time Values.

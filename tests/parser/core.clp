@@ -634,3 +634,27 @@ TestInterfaceMembers()
 TestModuleHeaderIsOptional()
 TestInvalidDocComments()
 post("parser core tests passed");
+
+void TestSyntaxErrorsAreAllCollected() {
+    string source =
+        "number a = (1 +\n"
+        .: "void F() {\n"
+        .: "    number x = ]\n"
+        .: "}\n"
+        .: "post(a\n"
+        .: "number ok = 3\n"
+    Ast.Module module = Parsing.ParseAll(source, Lexing.Lex(source))
+    assertEqual(len(module.Errors), 3)
+    assertEqual(module.Errors[1], "expected expression at 3:16")
+    << The declaration after the last error is still read.
+    assertEqual(module.Declarations[len(module.Declarations) - 1].Name, "ok")
+}
+
+void TestParseStopsAtTheFirstError() {
+    try {
+        ParseSource("number a = (1 +\nnumber b = ]\n")
+        report("Parse should have failed")
+    } catch (error) {
+        assertEqual(error, "expected ')' after expression at 2:8")
+    }
+}

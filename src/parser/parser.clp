@@ -17,6 +17,8 @@ export def Parser {
     << Attributes read before the next function or method, and where the first one is.
     string Attributes;
     number AttributeToken;
+    << Syntax errors so far; after one, parsing goes on at the next declaration.
+    array<string> Errors;
 
     bool IsAtEnd() {
         return @Tokens[@Current].Kind == TokenModule.TokenKind::EndOfFile;
@@ -301,7 +303,8 @@ export def Parser {
         Ast.Module module = Ast.Module {
             Name = moduleName,
             NamingRules = array<Ast.NamingRule>(),
-            Declarations = array<Ast.Node>()
+            Declarations = array<Ast.Node>(),
+            Errors = array<string>()
         };
         while (@CheckText("!") and @Current + 1 < len(@Tokens)
             and @Text(@Current + 1) == "style") {
@@ -309,14 +312,44 @@ export def Parser {
         }
 
         while (not @IsAtEnd()) {
-            if (@CheckText("link")) {
-                push(module.Declarations, @ParseLink());
-            } else {
-                push(module.Declarations, @ParseDeclarationOrStatement());
+            number start = @Current
+            try {
+                if (@CheckText("link")) {
+                    push(module.Declarations, @ParseLink());
+                } else {
+                    push(module.Declarations, @ParseDeclarationOrStatement());
+                }
+            } catch (error) {
+                push(module.Errors, error)
+                if (len(module.Errors) >= MAX_ERRORS) {
+                    break
+                }
+                @Recover(start)
             }
         }
 
         return module;
+    }
+
+    << After a syntax error in the declaration that began at `start`: go on at
+    << the next line that starts no further in than it (a closing `}`, `)`,
+    << `else` or `catch` still belongs to the broken code).
+    void Recover(number start) {
+        @Template = ""
+        @Extern = ""
+        @Attributes = ""
+        number column = @Tokens[start].Column
+        number i = start + 1
+        while (i < len(@Tokens) and @Tokens[i].Kind != TokenModule.TokenKind::EndOfFile) {
+            bool firstOnLine = @Tokens[i - 1].Line != @Tokens[i].Line
+            string text = @Text(i)
+            bool closing = text == "}" or text == ")" or text == "]" or text == "else" or text == "catch"
+            if (firstOnLine and @Tokens[i].Column <= column and not closing) {
+                break
+            }
+            i += 1
+        }
+        @Current = i
     }
 
     Ast.Node ParseLink() {
@@ -2381,15 +2414,33 @@ export def Parser {
     }
 }
 
-export Ast.Module Parse(string source, array<TokenModule.Token> tokens) {
+<< At most this many syntax errors are collected from one file (as clpp-boot check).
+const number MAX_ERRORS = 20
+
+<<{
+    !name = "ParseAll"
+    !desc = "Parses a whole file and keeps going after a syntax error, at the next declaration."
+    !return = "the module; its Errors lists every syntax error (\"message at line:column\"), and the declarations they broke are left out"
+}>>
+export Ast.Module ParseAll(string source, array<TokenModule.Token> tokens) {
     Parser parser = Parser {
         Template = "",
         Extern = "",
         Attributes = "",
         AttributeToken = 0,
+        Errors = array<string>(),
         Source = source,
         Tokens = tokens,
         Current = 0
     };
     return parser.ParseModule();
+}
+
+<< Parses a whole file; the first syntax error stops it (as `report`).
+export Ast.Module Parse(string source, array<TokenModule.Token> tokens) {
+    Ast.Module module = ParseAll(source, tokens)
+    if (len(module.Errors) > 0) {
+        report(module.Errors[0])
+    }
+    return module;
 }

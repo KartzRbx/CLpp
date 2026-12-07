@@ -90,4 +90,7 @@ export def Module {
     string Name;
     array<NamingRule> NamingRules;
     array<Node> Declarations;
+    << Syntax errors ("message at line:column"), in order; the declarations
+    << they broke are left out (see Parsing.ParseAll).
+    array<string> Errors;
 }
