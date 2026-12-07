@@ -1328,11 +1328,13 @@
 @9d578c2fb4 O que um bloco comptime não enxerga
 @d82f23a30e Ele roda enquanto o programa é compilado, antes de existir qualquer variável. Variáveis em volta dele, variáveis globais e `@this` dão erro, assim como `post`, `warn`, `report` e `args`, que agiriam durante a compilação:
 @4b12ea7770 Coloque o trabalho numa função e chame essa função dentro do bloco.
-@70c5d10a61 **Resultado:** um `number`, `float`, `bool`, `string` ou `null`. Um array, dicionário ou objeto dá o erro `comptime must give a number, float, bool, string or null`.
+@2f833ca16b Um bloco também pode devolver um array de números, floats, bools, strings ou outros arrays assim. É um bom jeito de montar uma tabela de consulta uma vez só: o programa recebe a tabela pronta e nunca roda o laço.
+@4cb38c0cb9 O array fica **congelado** (veja Congelando uma tabela, em Dicionários): todo lugar que usa o bloco recebe o mesmo array, então mudá-lo é um erro. Copie para um array novo quando precisar de um que mude.
+@c4b4416c18 **Resultado:** um `number`, `float`, `bool`, `string`, `null`, ou um array deles (arrays dentro de arrays também), congelado. Um dicionário ou um objeto dá o erro `comptime must give a number, float, bool, string, null or an array of them`.
 @8c0cb1cf8e **Quando roda:** com `clpp-boot build` o compilador roda o bloco e o bytecode guarda só o valor. `clpp-boot arquivo.clp` calcula cada bloco do arquivo uma vez, antes da primeira linha do arquivo rodar.
 @7ec8bfda8a **Erros:** um erro dentro do bloco interrompe o build (ou o programa, antes de começar) com `comptime failed: ...` e a linha do bloco.
 @a9d45e8afe O código chamado pelo bloco roda antes do código de nível superior de qualquer arquivo, então as variáveis globais que ele lê ainda não têm valor.
-@d2708b87d5 Usada pelo compilador para o `comptime`: roda um bytecode cujo __main guarda um valor na global __comptime e devolve a instrução que carrega esse valor (LOADI r0 42), ou um erro.
+@5b4ad70b76 Usada pelo compilador para o `comptime`: roda um bytecode cujo __main guarda um valor na global __comptime e devolve as instruções que carregam esse valor (LOADI r0 42; um array é montado e congelado, uma instrução por linha), ou um erro.
 @be709c6511 CL++ Atributos
 @a6652617f2 Atributos
 @0d5ad10273 Um atributo é um `!palavra` na linha acima de uma função ou de um método. Ele conta algo sobre a função para o verificador e para as ferramentas; nunca muda o que o programa faz. A CL++ tem três.

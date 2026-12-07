@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- `comptime` agora pode devolver arrays (de números, floats, bools, strings ou outros arrays): `const array<number> SQUARES = comptime { ... }`. O compilador grava o array pronto no bytecode, e ele fica congelado porque todo uso compartilha o mesmo valor.
 - Guia para assistentes de IA: `docs/learn/llms.txt` (índice no padrão llms.txt) e `docs/learn/llms-full.txt` (a linguagem numa página, com tabela de erros comuns vindos de C++/TypeScript). Os exemplos do guia rodam em todo `build.py` (`llms_check.py`).
 - Macros: `macro swap(name a, name b) { ... }` e `macro twice(expr x) => x * 2`, chamadas com `swap!(x, y)`. Parâmetros `expr`, `name`, `type` e `block` (o bloco pode vir depois do `)`, como em `repeat!(3) { ... }`), variáveis da macro renomeadas a cada expansão (higiene), erros na linha da chamada e hover no editor mostrando o código gerado. Aula Macros (EN e PT).
 - O formatador não confunde mais `a < b or c > d` com um tipo genérico.

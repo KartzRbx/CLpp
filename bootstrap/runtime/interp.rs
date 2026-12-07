@@ -1711,9 +1711,23 @@ impl Interp {
             }
             Err(other) => return Err(other),
         };
-        if !matches!(value, Value::Null | Value::Bool(_) | Value::Int(_) | Value::Float(_) | Value::Str(_)) {
+        // Arrays of these are allowed too, frozen: every use shares the value.
+        fn fixed(value: &Value) -> Result<(), String> {
+            match value {
+                Value::Null | Value::Bool(_) | Value::Int(_) | Value::Float(_) | Value::Str(_) => Ok(()),
+                Value::Array(items) => {
+                    for item in items.borrow().iter() {
+                        fixed(item)?;
+                    }
+                    crate::frozen::freeze(items);
+                    Ok(())
+                }
+                other => Err(other.type_name()),
+            }
+        }
+        if let Err(kind) = fixed(&value) {
             return Err(Flow::Error(RtError {
-                message: format!("comptime failed: {}", crate::vm::comptime_kind_error(&value.type_name())),
+                message: format!("comptime failed: {}", crate::vm::comptime_kind_error(&kind)),
                 location: Some(format!("{}:{}", module.shown, decl.line)),
                 trace: Vec::new(),
                 value: None,

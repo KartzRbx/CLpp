@@ -246,6 +246,28 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>(<span class="call">SquaresUpTo10</span>())
 <span class="fn">post</span>(<span class="decl">comptime</span> { <span class="kw">return</span> <span class="str">&quot;ab&quot;</span> <span class="op">.:</span> <span class="str">&quot;cd&quot;</span> } <span class="op">.:</span> <span class="str">&quot;!&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>385
 abcd!</pre></div></div>
+<h2>Arrays</h2>
+<p>A block can also give an array, of numbers, floats, bools, strings or other such arrays. It is a good way to build a lookup table once: the program gets the finished table and never runs the loop.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">const</span> <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="const">SQUARES</span> <span class="oper">=</span> <span class="decl">comptime</span> {
+    <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">out</span> <span class="oper">=</span> <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span>()
+    <span class="kw">for</span> (<span class="ty">number</span> <span class="var">i</span> <span class="kw">in</span> <span class="num">0</span> <span class="op">..</span> <span class="num">8</span>) {
+        <span class="fn">push</span>(<span class="var">out</span><span class="punct">,</span> <span class="var">i</span> <span class="oper">*</span> <span class="var">i</span>)
+    }
+    <span class="kw">return</span> <span class="var">out</span>
+}
+
+<span class="fn">post</span>(<span class="const">SQUARES</span>)
+<span class="fn">post</span>(<span class="const">SQUARES</span>[<span class="num">5</span>])
+
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;&gt;</span> <span class="const">GRID</span> <span class="oper">=</span> <span class="decl">comptime</span> {
+    <span class="kw">return</span> { { <span class="str">&quot;#&quot;</span><span class="punct">,</span> <span class="str">&quot;.&quot;</span> }<span class="punct">,</span> { <span class="str">&quot;.&quot;</span><span class="punct">,</span> <span class="str">&quot;#&quot;</span> } }
+}
+<span class="fn">post</span>(<span class="const">GRID</span>[<span class="num">1</span>][<span class="num">1</span>])</code></pre></div><div class="output "><span>Output</span><pre>{0, 1, 4, 9, 16, 25, 36, 49}
+25
+#</pre></div></div>
+<p>The array is <strong>frozen</strong> (see Freezing a table, in Dictionaries): every place that uses the block gets the same array, so changing it is an error. Copy it into a new array when you need one to change.</p>
+<div class="example"><h3>Example with an error</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="const">SIZES</span> <span class="oper">=</span> <span class="decl">comptime</span> { <span class="kw">return</span> { <span class="num">1</span><span class="punct">,</span> <span class="num">2</span><span class="punct">,</span> <span class="num">3</span> } }
+<span class="fn">push</span>(<span class="const">SIZES</span><span class="punct">,</span> <span class="num">4</span>)</code></pre></div><div class="output bad"><span>Error</span><pre>error: cannot change a frozen array (it was frozen with freeze(); call unfreeze() first)</pre></div></div>
 <h2>What a comptime block cannot see</h2>
 <p>It runs while the program is compiled, before any variable exists. Variables around it, global variables and <code>@this</code> are errors, and so are <code>post</code>, <code>warn</code>, <code>report</code> and <code>args</code>, which would act while compiling:</p>
 <div class="example"><h3>Example with an error</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">limit</span> <span class="oper">=</span> <span class="num">10</span>
@@ -253,7 +275,7 @@ abcd!</pre></div></div>
 help: compute the value inside the block, or move it into a function</pre></div></div>
 <p>Put the work in a function and call it from the block instead.</p>
 <h2>Rules</h2>
-<ul><li><strong>Result:</strong> a <code>number</code>, <code>float</code>, <code>bool</code>, <code>string</code> or <code>null</code>. An array, dictionary or object gives the error <code>comptime must give a number, float, bool, string or null</code>.</li><li><strong>When it runs:</strong> with <code>clpp-boot build</code> the compiler runs the block and the bytecode holds only the value. <code>clpp-boot file.clp</code> computes every block of a file once, before the file&#x27;s first line runs.</li><li><strong>Errors:</strong> an error inside the block stops the build (or the program, before it starts) with <code>comptime failed: ...</code> and the line of the block.</li><li>Code called from the block runs before the top-level code of any file, so the global variables it reads are not set yet.</li></ul>
+<ul><li><strong>Result:</strong> a <code>number</code>, <code>float</code>, <code>bool</code>, <code>string</code>, <code>null</code>, or an array of these (arrays inside arrays too), frozen. A dictionary or an object gives the error <code>comptime must give a number, float, bool, string, null or an array of them</code>.</li><li><strong>When it runs:</strong> with <code>clpp-boot build</code> the compiler runs the block and the bytecode holds only the value. <code>clpp-boot file.clp</code> computes every block of a file once, before the file&#x27;s first line runs.</li><li><strong>Errors:</strong> an error inside the block stops the build (or the program, before it starts) with <code>comptime failed: ...</code> and the line of the block.</li><li>Code called from the block runs before the top-level code of any file, so the global variables it reads are not set yet.</li></ul>
 <hr><div class="pager"><a href="native_functions.html">&#10094; Previous</a><span></span><a href="macros.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

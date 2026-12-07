@@ -1281,6 +1281,26 @@ post(FIB)'''),
 
 post(SquaresUpTo10())
 post(comptime { return "ab" .: "cd" } .: "!")'''),
+    ("h2", "Arrays"),
+    ("p", "A block can also give an array, of numbers, floats, bools, strings or other such arrays. It is a good way to build a lookup table once: the program gets the finished table and never runs the loop."),
+    ("example", '''const array<number> SQUARES = comptime {
+    array<number> out = array<number>()
+    for (number i in 0 .. 8) {
+        push(out, i * i)
+    }
+    return out
+}
+
+post(SQUARES)
+post(SQUARES[5])
+
+array<array<string>> GRID = comptime {
+    return { { "#", "." }, { ".", "#" } }
+}
+post(GRID[1][1])'''),
+    ("p", "The array is **frozen** (see Freezing a table, in Dictionaries): every place that uses the block gets the same array, so changing it is an error. Copy it into a new array when you need one to change."),
+    ("error", '''array<number> SIZES = comptime { return { 1, 2, 3 } }
+push(SIZES, 4)'''),
     ("h2", "What a comptime block cannot see"),
     ("p", "It runs while the program is compiled, before any variable exists. Variables around it, global variables and `@this` are errors, and so are `post`, `warn`, `report` and `args`, which would act while compiling:"),
     ("error", '''number limit = 10
@@ -1288,7 +1308,7 @@ number next = comptime { return limit + 1 }'''),
     ("p", "Put the work in a function and call it from the block instead."),
     ("h2", "Rules"),
     ("list", [
-        "**Result:** a `number`, `float`, `bool`, `string` or `null`. An array, dictionary or object gives the error `comptime must give a number, float, bool, string or null`.",
+        "**Result:** a `number`, `float`, `bool`, `string`, `null`, or an array of these (arrays inside arrays too), frozen. A dictionary or an object gives the error `comptime must give a number, float, bool, string, null or an array of them`.",
         "**When it runs:** with `clpp-boot build` the compiler runs the block and the bytecode holds only the value. `clpp-boot file.clp` computes every block of a file once, before the file's first line runs.",
         "**Errors:** an error inside the block stops the build (or the program, before it starts) with `comptime failed: ...` and the line of the block.",
         "Code called from the block runs before the top-level code of any file, so the global variables it reads are not set yet.",

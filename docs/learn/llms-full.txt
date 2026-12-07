@@ -302,7 +302,7 @@ post(x .: " " .: y)
 post(square!(1 + 2))
 ```
 
-- `comptime { ... }` is computed by the compiler (no variables from outside, no output).
+- `comptime { ... }` is computed by the compiler (no variables from outside, no output). It gives a number, float, bool, string, null or an array of them (frozen).
 - Attributes above functions and methods: `!deprecated("why")`, `!mustuse`, `!test`.
 - Macros are expanded before checking: parameter kinds `expr`, `name`, `type`, `block`; call with `name!(...)`; a last `block` may follow the call (`repeat!(3) { ... }`).
 - `extern "c" i32 abs(i32 x)` calls native libraries (FFI).

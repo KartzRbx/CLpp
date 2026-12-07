@@ -43,3 +43,28 @@ post(comptime { return Level::High == Level::High })
 for (number i in 0 .. 3) {
     post(comptime { return Fib(12) } + i)
 }
+
+<< Arrays (also nested) are computed once too, and frozen: every use of
+<< the comptime shares the same array.
+const array<number> SQUARES = comptime {
+    array<number> out = array<number>()
+    for (number i in 1 .. 6) {
+        push(out, i * i)
+    }
+    return out
+}
+post(SQUARES)
+post(len(SQUARES) .: " " .: SQUARES[4])
+post(isfreeze(SQUARES))
+array<array<string>> GRID = comptime {
+    return { { "a", "b" }, {}, { Repeat("c", 2) } }
+}
+post(GRID)
+post(isfreeze(GRID[0]))
+try {
+    push(SQUARES, 36)
+} catch (e) {
+    post("frozen: " .: e)
+}
+array<float> copy = comptime { return { 0.5, 1.5 } }
+post(copy)

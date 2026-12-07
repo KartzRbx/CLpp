@@ -777,14 +777,26 @@ export def Generator {
             } catch (error) {
                 report("codegen: " .: error .: " (" .: @Modules.ComptimePlaces[c] .: ")")
             }
-            << Replace the function's body by the value.
+            << Replace the function's body by the value: one load, or for an
+            << array the instructions that build it (register n for nesting
+            << level n, so the deepest register decides the count).
+            array<string> loads = Text.split(load, "\n")
+            number registers = 1
+            for (string instruction in loads) {
+                number used = Text.toNumber(Text.replace(Text.split(instruction, " ")[1], "r", "")) + 1
+                if (used > registers) {
+                    registers = used
+                }
+            }
             array<string> lines = array<string>()
             bool inside = false
             for (string line in @Lines) {
                 if (Text.startsWith(line, ".func " .: name .: " ")) {
                     inside = true
-                    push(lines, ".func " .: name .: " 0 1")
-                    push(lines, "  " .: load)
+                    push(lines, ".func " .: name .: " 0 " .: registers)
+                    for (string instruction in loads) {
+                        push(lines, "  " .: instruction)
+                    }
                     push(lines, "  RET r0")
                     push(lines, ".end")
                 } else if (inside) {

@@ -9,3 +9,10 @@ true
 144
 145
 146
+{1, 4, 9, 16, 25}
+5 25
+true
+{{"a", "b"}, {}, {"cc"}}
+true
+frozen: cannot change a frozen array (it was frozen with freeze(); call unfreeze() first)
+{0.5, 1.5}

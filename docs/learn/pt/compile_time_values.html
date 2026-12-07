@@ -246,6 +246,28 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>(<span class="call">SquaresUpTo10</span>())
 <span class="fn">post</span>(<span class="decl">comptime</span> { <span class="kw">return</span> <span class="str">&quot;ab&quot;</span> <span class="op">.:</span> <span class="str">&quot;cd&quot;</span> } <span class="op">.:</span> <span class="str">&quot;!&quot;</span>)</code></pre></div><div class="output "><span>Saída</span><pre>385
 abcd!</pre></div></div>
+<h2>Arrays</h2>
+<p>Um bloco também pode devolver um array de números, floats, bools, strings ou outros arrays assim. É um bom jeito de montar uma tabela de consulta uma vez só: o programa recebe a tabela pronta e nunca roda o laço.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">const</span> <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="const">SQUARES</span> <span class="oper">=</span> <span class="decl">comptime</span> {
+    <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">out</span> <span class="oper">=</span> <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span>()
+    <span class="kw">for</span> (<span class="ty">number</span> <span class="var">i</span> <span class="kw">in</span> <span class="num">0</span> <span class="op">..</span> <span class="num">8</span>) {
+        <span class="fn">push</span>(<span class="var">out</span><span class="punct">,</span> <span class="var">i</span> <span class="oper">*</span> <span class="var">i</span>)
+    }
+    <span class="kw">return</span> <span class="var">out</span>
+}
+
+<span class="fn">post</span>(<span class="const">SQUARES</span>)
+<span class="fn">post</span>(<span class="const">SQUARES</span>[<span class="num">5</span>])
+
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;&gt;</span> <span class="const">GRID</span> <span class="oper">=</span> <span class="decl">comptime</span> {
+    <span class="kw">return</span> { { <span class="str">&quot;#&quot;</span><span class="punct">,</span> <span class="str">&quot;.&quot;</span> }<span class="punct">,</span> { <span class="str">&quot;.&quot;</span><span class="punct">,</span> <span class="str">&quot;#&quot;</span> } }
+}
+<span class="fn">post</span>(<span class="const">GRID</span>[<span class="num">1</span>][<span class="num">1</span>])</code></pre></div><div class="output "><span>Saída</span><pre>{0, 1, 4, 9, 16, 25, 36, 49}
+25
+#</pre></div></div>
+<p>O array fica <strong>congelado</strong> (veja Congelando uma tabela, em Dicionários): todo lugar que usa o bloco recebe o mesmo array, então mudá-lo é um erro. Copie para um array novo quando precisar de um que mude.</p>
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="const">SIZES</span> <span class="oper">=</span> <span class="decl">comptime</span> { <span class="kw">return</span> { <span class="num">1</span><span class="punct">,</span> <span class="num">2</span><span class="punct">,</span> <span class="num">3</span> } }
+<span class="fn">push</span>(<span class="const">SIZES</span><span class="punct">,</span> <span class="num">4</span>)</code></pre></div><div class="output bad"><span>Erro</span><pre>error: cannot change a frozen array (it was frozen with freeze(); call unfreeze() first)</pre></div></div>
 <h2>O que um bloco comptime não enxerga</h2>
 <p>Ele roda enquanto o programa é compilado, antes de existir qualquer variável. Variáveis em volta dele, variáveis globais e <code>@this</code> dão erro, assim como <code>post</code>, <code>warn</code>, <code>report</code> e <code>args</code>, que agiriam durante a compilação:</p>
 <div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">limit</span> <span class="oper">=</span> <span class="num">10</span>
@@ -253,7 +275,7 @@ abcd!</pre></div></div>
 help: compute the value inside the block, or move it into a function</pre></div></div>
 <p>Coloque o trabalho numa função e chame essa função dentro do bloco.</p>
 <h2>Regras</h2>
-<ul><li><strong>Resultado:</strong> um <code>number</code>, <code>float</code>, <code>bool</code>, <code>string</code> ou <code>null</code>. Um array, dicionário ou objeto dá o erro <code>comptime must give a number, float, bool, string or null</code>.</li><li><strong>Quando roda:</strong> com <code>clpp-boot build</code> o compilador roda o bloco e o bytecode guarda só o valor. <code>clpp-boot arquivo.clp</code> calcula cada bloco do arquivo uma vez, antes da primeira linha do arquivo rodar.</li><li><strong>Erros:</strong> um erro dentro do bloco interrompe o build (ou o programa, antes de começar) com <code>comptime failed: ...</code> e a linha do bloco.</li><li>O código chamado pelo bloco roda antes do código de nível superior de qualquer arquivo, então as variáveis globais que ele lê ainda não têm valor.</li></ul>
+<ul><li><strong>Resultado:</strong> um <code>number</code>, <code>float</code>, <code>bool</code>, <code>string</code>, <code>null</code>, ou um array deles (arrays dentro de arrays também), congelado. Um dicionário ou um objeto dá o erro <code>comptime must give a number, float, bool, string, null or an array of them</code>.</li><li><strong>Quando roda:</strong> com <code>clpp-boot build</code> o compilador roda o bloco e o bytecode guarda só o valor. <code>clpp-boot arquivo.clp</code> calcula cada bloco do arquivo uma vez, antes da primeira linha do arquivo rodar.</li><li><strong>Erros:</strong> um erro dentro do bloco interrompe o build (ou o programa, antes de começar) com <code>comptime failed: ...</code> e a linha do bloco.</li><li>O código chamado pelo bloco roda antes do código de nível superior de qualquer arquivo, então as variáveis globais que ele lê ainda não têm valor.</li></ul>
 <hr><div class="pager"><a href="native_functions.html">&#10094; Anterior</a><span></span><a href="macros.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
