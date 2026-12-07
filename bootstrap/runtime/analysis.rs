@@ -1137,7 +1137,21 @@ fn function_sym(f: &FnDecl, owner: Option<&str>, text: &str, path: &Path, export
         pos: f.pos,
         end_line: f.end_line,
         signature: format!("{} {}({})", f.ret.render(), qualified, params.join(", ")),
-        docs: doc_tags(text, f.pos.line),
+        docs: {
+            let mut docs = doc_tags(text, f.pos.line);
+            for (name, value) in &f.attrs {
+                let value = match (name.as_str(), value) {
+                    (_, Some(v)) => v.clone(),
+                    ("deprecated", None) => "do not use it any more".into(),
+                    ("mustuse", None) => "the result must be used".into(),
+                    _ => "run by clpp-boot test".into(),
+                };
+                if !docs.iter().any(|(n, _)| n == name) {
+                    docs.push((name.clone(), value));
+                }
+            }
+            docs
+        },
         exported,
         arity: Some(f.params.len()),
         ty: Some(f.ret.render()),
@@ -1604,6 +1618,24 @@ impl<'a> Checker<'a> {
         self.scopes.pop();
         // `number Half(number x) { if (x > 0) { return x / 2 } }`: some path
         // reaches the end without a value.
+        for (attr, _) in &f.attrs {
+            let col = self.column_of(f.pos.line, &f.name);
+            let problem = match attr.as_str() {
+                "mustuse" if f.ret.base == "void" => Some((
+                    format!("!mustuse on {}, which returns nothing", f.name),
+                    "remove !mustuse, or give the function a result type",
+                )),
+                "test" if def.is_some() => Some((format!("!test on the method {}: only functions can be tests", f.name), "move the test out of the def")),
+                "test" if !f.params.is_empty() => Some((
+                    format!("!test function {} cannot take parameters", f.name),
+                    "clpp-boot test calls it without arguments",
+                )),
+                _ => None,
+            };
+            if let Some((message, help)) = problem {
+                self.diags.push(Diag { line: f.pos.line, col, len: f.name.chars().count(), severity: Severity::Error, message, help: Some(help.into()) });
+            }
+        }
         // `extern "c" i32 abs(i32 x)`: only types C understands cross over.
         if f.ext.is_some() {
             let col = self.column_of(f.pos.line, &f.name);

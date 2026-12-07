@@ -173,6 +173,28 @@ void CheckExtern(StructureChecker checker, Ast.Node function) {
     }
 }
 
+<< Attributes that cannot work where they are written.
+void CheckAttributes(StructureChecker checker, Ast.Node function, bool isMethod) {
+    if (function.Attributes == "") {
+        return
+    }
+    number parameters = 0
+    for (Ast.Node child in function.Children) {
+        if (child.Kind == Ast.NodeKind::Parameter) {
+            parameters += 1
+        }
+    }
+    for (string attribute in Text.split(function.Attributes, " ")) {
+        if (attribute == "mustuse" and function.TypeName == "void") {
+            checker.Error(function, "!mustuse on " .: function.Name .: ", which returns nothing")
+        } else if (attribute == "test" and isMethod) {
+            checker.Error(function, "!test on the method " .: function.Name .: ": only functions can be tests")
+        } else if (attribute == "test" and parameters > 0) {
+            checker.Error(function, "!test function " .: function.Name .: " cannot take parameters")
+        }
+    }
+}
+
 << `number Half(number x) { if (x > 0) { return x / 2 } }`.
 void CheckEnd(StructureChecker checker, Ast.Node function) {
     if (function.Extern != "") {
@@ -206,11 +228,13 @@ export array<string> Check(Ast.Module module, array<TokenModule.Token> tokens) {
         }
         checker.Walk(declaration)
         if (declaration.Kind == Ast.NodeKind::FunctionDeclaration) {
+            CheckAttributes(checker, declaration, false)
             CheckEnd(checker, declaration)
         }
         if (declaration.Kind == Ast.NodeKind::DefDeclaration) {
             for (Ast.Node member in declaration.Children) {
                 if (member.Kind == Ast.NodeKind::FunctionDeclaration) {
+                    CheckAttributes(checker, member, true)
                     CheckEnd(checker, member)
                 }
             }

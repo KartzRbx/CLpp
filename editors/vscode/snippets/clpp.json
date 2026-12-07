@@ -41,6 +41,24 @@
     ],
     "description": "Function of a native library (C calling convention)"
   },
+  "Deprecated function": {
+    "prefix": "!deprecated",
+    "body": [
+      "!deprecated(\"${1:use ${2:NewName} instead}\")",
+      "$0"
+    ],
+    "description": "Callers get a warning (attribute)"
+  },
+  "Test function": {
+    "prefix": "!test",
+    "body": [
+      "!test",
+      "void ${1:Name}() {",
+      "\tassertEqual(${2:expected}, ${3:actual})",
+      "}"
+    ],
+    "description": "Function run by clpp-boot test (attribute)"
+  },
   "Comptime block": {
     "prefix": "comptime",
     "body": [

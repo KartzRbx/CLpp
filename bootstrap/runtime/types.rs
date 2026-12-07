@@ -279,6 +279,8 @@ pub struct TypeChecker<'a> {
     scopes: Vec<HashMap<String, String>>,
     this_type: Option<String>,
     return_type: Option<String>,
+    /// The call written as a statement, whose result is thrown away.
+    discarded_call: Option<usize>,
     /// Types returned by each `comptime { }` being checked, innermost last.
     comptime_returns: Vec<Vec<String>>,
     pub diags: Vec<Diag>,
@@ -298,7 +300,7 @@ impl<'a> TypeChecker<'a> {
                 l.insert(path_key(&linked.path), linked.clone());
             }
         });
-        TypeChecker { a, index, globals: HashMap::new(), scopes: Vec::new(), this_type: None, return_type: None, comptime_returns: Vec::new(), diags: Vec::new(), inferred: HashMap::new(), in_pattern: false }
+        TypeChecker { a, index, globals: HashMap::new(), scopes: Vec::new(), this_type: None, return_type: None, discarded_call: None, comptime_returns: Vec::new(), diags: Vec::new(), inferred: HashMap::new(), in_pattern: false }
     }
 
     fn column_of(&self, line: usize, name: &str) -> usize {
@@ -703,7 +705,11 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             StmtKind::Expr(e) => {
+                if matches!(e.kind, ExprKind::Call(..)) {
+                    self.discarded_call = Some(e as *const Expr as usize);
+                }
                 self.expr(e, None);
+                self.discarded_call = None;
             }
             StmtKind::Block(b) => self.block(b),
             StmtKind::If(c, then, otherwise) => {
@@ -974,6 +980,18 @@ impl<'a> TypeChecker<'a> {
     }
 
     fn call_sym(&mut self, e: &Expr, sym: &Sym, ctx: &FileIndex, args: &[Expr]) -> String {
+        // `!deprecated` and `!mustuse` (or the doc tag !deprecated).
+        if let Some((_, why)) = sym.docs.iter().find(|(n, _)| n == "deprecated") {
+            self.warning(e.line, &sym.name, format!("{} is deprecated: {}", sym.name, why), None);
+        }
+        if self.discarded_call == Some(e as *const Expr as usize) && sym.docs.iter().any(|(n, _)| n == "mustuse") {
+            self.warning(
+                e.line,
+                &sym.name,
+                format!("the result of {} is not used", sym.name),
+                Some(format!("keep it in a variable (auto result = {}(...)) or use it in an expression", sym.name)),
+            );
+        }
         let params: Vec<String> = sym.params.iter().map(|p| canon(p, ctx)).collect();
         // `zed.Get()` when Get takes a parameter: the count must match too.
         if let Some(n) = sym.arity.filter(|_| matches!(sym.kind, SymKind::Method | SymKind::Function)) {

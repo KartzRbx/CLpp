@@ -14,6 +14,9 @@ export def Parser {
     string Template;
     << `extern "lib"` just read: the library, given to the next function.
     string Extern;
+    << Attributes read before the next function or method, and where the first one is.
+    string Attributes;
+    number AttributeToken;
 
     bool IsAtEnd() {
         return @Tokens[@Current].Kind == TokenModule.TokenKind::EndOfFile;
@@ -179,6 +182,7 @@ export def Parser {
             IsExported = false,
             IsAuto = false,
             IsConst = false,
+            Attributes = "",
             StartToken = startToken,
             EndToken = endToken,
             Children = array<Ast.Node>(),
@@ -800,6 +804,7 @@ export def Parser {
             if (@CheckKind(TokenModule.TokenKind::DocCommentStart)) {
                 docs = @ParseDocComment()
             }
+            @ParseAttributes()
             number memberStart = @Current
             string visibility = section
             << `!private` alone on its line: the members after it are private until
@@ -866,6 +871,7 @@ export def Parser {
                 }
                 @ExpectStatementTerminator("field declaration")
                 member.EndToken = @Current
+                @UnusedAttributes()
             }
 
             for (Ast.Node existing in definition.Children) {
@@ -972,6 +978,8 @@ export def Parser {
         function.IsExported = isExported
         function.Extern = @Extern
         @Extern = ""
+        function.Attributes = @Attributes
+        @Attributes = ""
         << The function's template parameters, "T,U" (the checker reads them).
         function.Value = @Template
         @Template = ""
@@ -1014,7 +1022,57 @@ export def Parser {
         return function
     }
 
+    << `!deprecated("use Start")`, `!mustuse`, `!test`: kept in @Attributes for
+    << the function or method that follows.
+    void ParseAttributes() {
+        while (
+            @CheckText("!")
+            and @Current + 1 < len(@Tokens)
+            and find(array<string>("deprecated", "mustuse", "test"), @Text(@Current + 1)) >= 0
+        ) {
+            string name = @Text(@Current + 1)
+            if (@Attributes == "") {
+                @AttributeToken = @Current
+            }
+            TokenModule.Token at = @Tokens[@Current]
+            @Current += 2
+            if (@MatchKind(TokenModule.TokenKind::LeftParen)) {
+                if (name != "deprecated") {
+                    report("!" .: name .: " takes no text in parentheses at " .: at.Line .: ":" .: at.Column)
+                }
+                @ExpectKind(TokenModule.TokenKind::StringLiteral, "the reason in quotes after !deprecated(")
+                @ExpectKind(TokenModule.TokenKind::RightParen, "')' after the reason")
+            }
+            @MatchKind(TokenModule.TokenKind::Semicolon)
+            if (@Attributes != "") {
+                @Attributes = @Attributes .: " "
+            }
+            @Attributes = @Attributes .: name
+        }
+    }
+
+    << Attributes that no function or method took.
+    void UnusedAttributes() {
+        if (@Attributes != "") {
+            TokenModule.Token at = @Tokens[@AttributeToken]
+            report(
+                "!" .: Text.split(@Attributes, " ")[0] .: " must be written above a function or a method at "
+                    .: at.Line .: ":" .: at.Column
+            )
+        }
+    }
+
     Ast.Node ParseDeclarationOrStatement() {
+        @ParseAttributes()
+        if (@CheckKind(TokenModule.TokenKind::DocCommentStart)) {
+            return @ParseDocumentedDeclaration()
+        }
+        Ast.Node declaration = @ParseDeclarationOrStatementRest()
+        @UnusedAttributes()
+        return declaration
+    }
+
+    Ast.Node ParseDeclarationOrStatementRest() {
         if (@CheckKind(TokenModule.TokenKind::DocCommentStart)) {
             return @ParseDocumentedDeclaration()
         }
@@ -2327,6 +2385,8 @@ export Ast.Module Parse(string source, array<TokenModule.Token> tokens) {
     Parser parser = Parser {
         Template = "",
         Extern = "",
+        Attributes = "",
+        AttributeToken = 0,
         Source = source,
         Tokens = tokens,
         Current = 0

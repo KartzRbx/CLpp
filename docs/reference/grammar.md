@@ -19,7 +19,10 @@ NamingRule    = ( "functions" | "variables" | "parameters" ) "="
                 ( "camelCase" | "PascalCase" | "UPPERCASE" | "UPPER_SNAKE_CASE" ) ;
 
 Declaration   = Link
-              | [ "export" ] ( Function | Extern | Def | Enum | TypeAlias | Global ) ;
+              | { Attribute } [ "export" ] ( Function | Extern | Def | Enum | TypeAlias | Global ) ;
+                (* attributes only above a Function or Extern *)
+
+Attribute     = "!" ( "deprecated" [ "(" String ")" ] | "mustuse" | "test" ) ;
 
 Link          = "link" ( String | "@" Name { "." Name } ) [ "as" Name ] ;
                 (* "./file.clp", "pkg:package/file.clp", @clpp.math *)
@@ -50,7 +53,7 @@ Extern        = "extern" String Type Name Params ;   (* C types only, no body *)
 Def           = [ "abstract" | "final" | "value" ] "def" Name [ "<" TypeParams ">" ]
                 [ ":" Type ] "{" { Member } "}" ;
 Member        = Visibility
-              | [ "!private" | "!public" | "private" | "public" ]
+              | { Attribute } [ "!private" | "!public" | "private" | "public" ]
                 Type ( Name [ "=" Expression ] | Name Params Block
                      | "operator" OperatorSymbol Params Block ) ;
 Visibility    = "!private" | "!public" ;          (* alone on a line: a section *)

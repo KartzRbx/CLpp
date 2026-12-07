@@ -30,6 +30,7 @@
 (style_header "!" @keyword.directive "style" @keyword.directive)
 (naming_rule target: (identifier) @property convention: (identifier) @constant)
 (visibility "!" @keyword)
+(attribute "!" @attribute name: _ @attribute)
 (link alias: (identifier) @module)
 (std_module (identifier) @module)
 

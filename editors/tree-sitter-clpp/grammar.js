@@ -47,7 +47,10 @@ module.exports = grammar({
     style_header: ($) => seq('!', 'style', commaSep1($.naming_rule)),
     naming_rule: ($) => seq(field('target', $.identifier), '=', field('convention', $.identifier)),
 
-    _item: ($) => choice($.link, $.export_declaration, $._declaration, $._statement),
+    _item: ($) => choice($.link, $.attribute, $.export_declaration, $._declaration, $._statement),
+
+    // `!deprecated("use Start")`, `!mustuse`, `!test` above a function or method.
+    attribute: ($) => prec.right(1, seq('!', field('name', choice('deprecated', 'mustuse', 'test')), optional(seq('(', $.string, ')')))),
 
     link: ($) => seq('link', field('path', choice($.string, $.std_module)), optional(seq('as', field('alias', $.identifier)))),
     std_module: ($) => seq('@', $.identifier, repeat(seq('.', $.identifier))),
@@ -107,7 +110,7 @@ module.exports = grammar({
     ),
     type_parameters: ($) => seq('<', commaSep1(seq(optional('typename'), $.identifier)), '>'),
 
-    _member: ($) => choice($.visibility, $.field_declaration, $.method_declaration, $.operator_declaration, ';'),
+    _member: ($) => choice($.attribute, $.visibility, $.field_declaration, $.method_declaration, $.operator_declaration, ';'),
     visibility: ($) => choice(seq('!', choice('private', 'public')), 'private', 'public'),
     field_declaration: ($) => prec.right(seq(
       $._return_type,

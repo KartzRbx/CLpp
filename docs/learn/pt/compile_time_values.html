@@ -122,6 +122,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="recursion.html">CL++ Recursão</a>
 <a href="command_line_arguments.html">CL++ Argumentos</a>
 <a href="lambdas.html">CL++ Lambdas</a>
+<a href="attributes.html">CL++ Atributos</a>
 <h4>Defs</h4>
 <a href="defs.html">CL++ Defs</a>
 <a href="methods.html">CL++ Métodos</a>
@@ -202,7 +203,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="exercises.html">CL++ Exercícios</a></aside>
 <main><h1>Valores em Tempo de Compilação</h1><div class="pager"><a href="native_functions.html">&#10094; Anterior</a><span></span><a href="text.html">Próxima &#10095;</a></div><hr>
 <p><code>comptime { ... }</code> é um bloco cujo valor é calculado antes de o programa rodar. O compilador roda o bloco e grava só o resultado no programa, então o tamanho de uma tabela, um número pré-calculado ou um texto longo não custam nada enquanto o programa roda.</p>
-<div class="syntax"><pre><code><span class="var">comptime</span> {
+<div class="syntax"><pre><code><span class="decl">comptime</span> {
     <span class="var">statements</span>
     <span class="kw">return</span> <span class="var">value</span>
 }</code></pre></div>
@@ -213,15 +214,15 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
     <span class="kw">return</span> <span class="call">Fib</span>(<span class="var">n</span> <span class="oper">-</span> <span class="num">1</span>) <span class="oper">+</span> <span class="call">Fib</span>(<span class="var">n</span> <span class="oper">-</span> <span class="num">2</span>)
 }
 
-<span class="decl">const</span> <span class="ty">number</span> <span class="const">SIZE</span> <span class="oper">=</span> <span class="var">comptime</span> { <span class="kw">return</span> <span class="num">1024</span> <span class="oper">*</span> <span class="num">512</span> }
-<span class="decl">const</span> <span class="ty">number</span> <span class="const">FIB</span> <span class="oper">=</span> <span class="var">comptime</span> { <span class="kw">return</span> <span class="call">Fib</span>(<span class="num">25</span>) }
+<span class="decl">const</span> <span class="ty">number</span> <span class="const">SIZE</span> <span class="oper">=</span> <span class="decl">comptime</span> { <span class="kw">return</span> <span class="num">1024</span> <span class="oper">*</span> <span class="num">512</span> }
+<span class="decl">const</span> <span class="ty">number</span> <span class="const">FIB</span> <span class="oper">=</span> <span class="decl">comptime</span> { <span class="kw">return</span> <span class="call">Fib</span>(<span class="num">25</span>) }
 
 <span class="fn">post</span>(<span class="const">SIZE</span>)
 <span class="fn">post</span>(<span class="const">FIB</span>)</code></pre></div><div class="output "><span>Saída</span><pre>524288
 75025</pre></div></div>
 <p>O bloco pode chamar funções, criar variáveis locais, fazer laços e usar <code>@clpp.math</code> ou <code>@clpp.text</code>. Ele é uma expressão, então pode ir em qualquer lugar onde cabe um valor, inclusive dentro de uma função: o trabalho continua sendo feito uma vez só, e não a cada chamada.</p>
 <div class="example"><h3>Exemplo</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="call">SquaresUpTo10</span>() {
-    <span class="kw">return</span> <span class="var">comptime</span> {
+    <span class="kw">return</span> <span class="decl">comptime</span> {
         <span class="ty">number</span> <span class="var">total</span> <span class="oper">=</span> <span class="num">0</span>
         <span class="kw">for</span> (<span class="ty">number</span> <span class="var">i</span> <span class="kw">in</span> <span class="num">1</span> <span class="op">..</span> <span class="num">11</span>) {
             <span class="var">total</span> <span class="oper">+=</span> <span class="var">i</span> <span class="oper">*</span> <span class="var">i</span>
@@ -231,12 +232,12 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 }
 
 <span class="fn">post</span>(<span class="call">SquaresUpTo10</span>())
-<span class="fn">post</span>(<span class="var">comptime</span> { <span class="kw">return</span> <span class="str">&quot;ab&quot;</span> <span class="op">.:</span> <span class="str">&quot;cd&quot;</span> } <span class="op">.:</span> <span class="str">&quot;!&quot;</span>)</code></pre></div><div class="output "><span>Saída</span><pre>385
+<span class="fn">post</span>(<span class="decl">comptime</span> { <span class="kw">return</span> <span class="str">&quot;ab&quot;</span> <span class="op">.:</span> <span class="str">&quot;cd&quot;</span> } <span class="op">.:</span> <span class="str">&quot;!&quot;</span>)</code></pre></div><div class="output "><span>Saída</span><pre>385
 abcd!</pre></div></div>
 <h2>O que um bloco comptime não enxerga</h2>
 <p>Ele roda enquanto o programa é compilado, antes de existir qualquer variável. Variáveis em volta dele, variáveis globais e <code>@this</code> dão erro, assim como <code>post</code>, <code>warn</code>, <code>report</code> e <code>args</code>, que agiriam durante a compilação:</p>
 <div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">limit</span> <span class="oper">=</span> <span class="num">10</span>
-<span class="ty">number</span> <span class="var">next</span> <span class="oper">=</span> <span class="var">comptime</span> { <span class="kw">return</span> <span class="var">limit</span> <span class="oper">+</span> <span class="num">1</span> }</code></pre></div><div class="output bad"><span>Erro</span><pre>error: comptime cannot use the variable &#x27;limit&#x27;: it runs before the program starts
+<span class="ty">number</span> <span class="var">next</span> <span class="oper">=</span> <span class="decl">comptime</span> { <span class="kw">return</span> <span class="var">limit</span> <span class="oper">+</span> <span class="num">1</span> }</code></pre></div><div class="output bad"><span>Erro</span><pre>error: comptime cannot use the variable &#x27;limit&#x27;: it runs before the program starts
 help: compute the value inside the block, or move it into a function</pre></div></div>
 <p>Coloque o trabalho numa função e chame essa função dentro do bloco.</p>
 <h2>Regras</h2>

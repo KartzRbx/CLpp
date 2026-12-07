@@ -136,7 +136,7 @@ CONTROL = {
     "if", "else", "while", "do", "for", "in", "guard", "try", "catch", "break", "continue", "return",
     "match", "and", "or", "not", "shl", "shr",
 }
-DECLARATIONS = {"def", "enum", "class", "link", "as", "export", "extern", "const", "func", "template", "typename", "public", "private"}
+DECLARATIONS = {"def", "enum", "class", "link", "as", "export", "extern", "comptime", "const", "func", "template", "typename", "public", "private"}
 TYPES = {
     "auto", "number", "float", "string", "bool", "void", "array", "dictionary", "optional",
     "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f16", "f32", "f64",

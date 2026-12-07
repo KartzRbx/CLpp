@@ -122,6 +122,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="recursion.html">CL++ Recursion</a>
 <a href="command_line_arguments.html">CL++ Arguments</a>
 <a class="on" href="lambdas.html">CL++ Lambdas</a>
+<a href="attributes.html">CL++ Attributes</a>
 <h4>Defs</h4>
 <a href="defs.html">CL++ Defs</a>
 <a href="methods.html">CL++ Methods</a>
@@ -200,7 +201,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Lambdas</h1><div class="pager"><a href="command_line_arguments.html">&#10094; Previous</a><span></span><a href="defs.html">Next &#10095;</a></div><hr>
+<main><h1>Lambdas</h1><div class="pager"><a href="command_line_arguments.html">&#10094; Previous</a><span></span><a href="attributes.html">Next &#10095;</a></div><hr>
 <p><code>func (parameters) -&gt; type { ... }</code> creates a function value. It can be stored, passed and called.</p>
 <div class="example"><h3>Example</h3><div class="code"><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">auto</span> <span class="var">double</span> <span class="oper">=</span> <span class="decl">func</span> (<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> {
     <span class="kw">return</span> <span class="var">x</span> <span class="oper">*</span> <span class="num">2</span>
@@ -278,7 +279,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 
 <span class="fn">post</span>(<span class="call">Apply</span>(<span class="num">5</span><span class="punct">,</span> <span class="num">1</span>))</code></pre></div><div class="output bad"><span>Error</span><pre>error: argument 1 of Apply: expected func, got number
 help: pass a function: a name like MyFunction, or a lambda: func (number x) -&gt; number { return x }</pre></div></div>
-<hr><div class="pager"><a href="command_line_arguments.html">&#10094; Previous</a><span></span><a href="defs.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="command_line_arguments.html">&#10094; Previous</a><span></span><a href="attributes.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

@@ -1295,7 +1295,66 @@ number next = comptime { return limit + 1 }'''),
     ]),
 ]}
 
+ATTRIBUTES = {"title": "Attributes", "menu": "CL++ Attributes", "blocks": [
+    ("p", "An attribute is a `!word` on the line above a function or a method. It tells the checker and the tools something about the function; it never changes what the program does. CL++ has three."),
+    ("table", [
+        ["Attribute", "What it does"],
+        ["`!deprecated` or `!deprecated(\"use Start\")`", "every call gets a warning (struck through in the editor) with the reason"],
+        ["`!mustuse`", "a call whose result is thrown away gets a warning"],
+        ["`!test`", "`clpp-boot test` runs the function as a test, whatever its name"],
+    ]),
+    ("example", '''!deprecated("use Start")
+void Begin() {
+    post("begin")
+}
+
+void Start() {
+    post("start")
+}
+
+!mustuse
+number Roll(number sides) {
+    return sides / 2 + 1
+}
+
+Start()
+number rolled = Roll(6)
+post(rolled)'''),
+    ("p", "Calling `Begin()` would still work, with the warning `Begin is deprecated: use Start`. Writing `Roll(6)` alone on a line gives `the result of Roll is not used`. Warnings do not stop the program."),
+    ("h2", "In a def"),
+    ("p", "Methods take attributes the same way:"),
+    ("example", '''def Game {
+    number Score
+
+    !mustuse
+    number Bonus() {
+        return @Score * 2
+    }
+}
+
+Game game = { Score = 5 }
+post(game.Bonus())'''),
+    ("h2", "Tests"),
+    ("p", "`!test` marks a test function without the `Test` prefix (see Writing Tests). It must be a function, not a method, and take no parameters."),
+    ("syntax", '''!test
+void ClampKeepsValuesInside() {
+    assertEqual(Clamp(5, 0, 10), 5)
+}'''),
+    ("h2", "Errors"),
+    ("p", "An attribute that cannot work where it is written is an error:"),
+    ("error", '''!mustuse
+void Log(string text) {
+    post(text)
+}'''),
+    ("list", [
+        "`!mustuse` on a function that returns nothing, `!test` on a method or on a function with parameters: errors.",
+        "An attribute above something that is not a function or method (a variable, a def) is a syntax error.",
+        "Only `!deprecated` takes text in parentheses. The doc comment tag `!deprecated` (see Documentation Comments) gives the same warning.",
+    ]),
+]}
+
 CONCEPT_INSERTS = [
+    ("Lambdas", [ATTRIBUTES]),
     ("Methods", [VISIBILITY, OPERATORS, VALUE_DEFS, VECTORS, COLLECTIONS, ITERATORS, TASKS]),
     ("Enums", [ENUM_DATA]),
     ("Inheritance", [ABSTRACT_FINAL]),

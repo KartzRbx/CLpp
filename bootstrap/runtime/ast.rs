@@ -164,6 +164,9 @@ pub struct FnDecl {
     pub type_params: Vec<String>,
     /// `extern "c" i32 abs(i32 x)`: the native library; the body is empty.
     pub ext: Option<String>,
+    /// `!deprecated("use Start")`, `!mustuse`, `!test` written above it:
+    /// (name, text in parentheses).
+    pub attrs: Vec<(String, Option<String>)>,
 }
 
 /// Visibility of a field or method.

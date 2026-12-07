@@ -385,3 +385,18 @@ def ComptimeBox {
         return comptime { return @Size }  << expect: comptime cannot use @this
     }
 }
+
+<< Attributes that cannot work where they are written.
+!mustuse
+void AttributeLog(string text) {  << expect: !mustuse on AttributeLog, which returns nothing
+    post(text)
+}
+!test
+number AttributeTestWithArgument(number x) {  << expect: !test function AttributeTestWithArgument cannot take parameters
+    return x
+}
+def AttributeThing {
+    !test
+    void Check() {  << expect: !test on the method Check: only functions can be tests
+    }
+}

@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- Atributos acima de funções e métodos: `!deprecated("motivo")` (aviso em cada chamada, riscada no editor), `!mustuse` (aviso quando o resultado é jogado fora) e `!test` (o `clpp-boot test` roda a função com qualquer nome). Aula Attributes.
 - `comptime { return 1024 * 512 }`: o compilador roda o bloco e grava só o valor no bytecode (`number`, `float`, `bool`, `string` ou `null`); o `clpp-boot` calcula cada bloco uma vez antes do arquivo rodar. Os dois verificadores recusam variáveis, `@this` e `post` dentro do bloco. Aula Compile-Time Values.
 - FFI: `extern "c" i32 abs(i32 x)` chama funções de bibliotecas nativas (C) no `clpp-boot` e na VM, em x86-64 Windows, Linux e macOS. Aula Native Functions.
 - Site em português (`docs/learn/pt/`), com botão EN/PT em todas as páginas.

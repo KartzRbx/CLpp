@@ -72,6 +72,8 @@ export def Node {
     bool IsValue;
     << `extern "c" i32 abs(i32 x)`: the native library of a function without a body.
     string Extern;
+    << `!deprecated`, `!mustuse`, `!test` written above a function: the names, separated by spaces.
+    string Attributes;
     number StartToken;
     number EndToken;
     array<Node> Children;

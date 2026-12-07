@@ -359,6 +359,40 @@
     }
   },
   {
+    "type": "attribute",
+    "named": true,
+    "fields": {
+      "name": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "deprecated",
+            "named": false
+          },
+          {
+            "type": "mustuse",
+            "named": false
+          },
+          {
+            "type": "test",
+            "named": false
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": false,
+      "required": false,
+      "types": [
+        {
+          "type": "string",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "binary",
     "named": true,
     "fields": {
@@ -1190,6 +1224,10 @@
       "multiple": true,
       "required": false,
       "types": [
+        {
+          "type": "attribute",
+          "named": true
+        },
         {
           "type": "field_declaration",
           "named": true
@@ -3323,6 +3361,10 @@
       "required": false,
       "types": [
         {
+          "type": "attribute",
+          "named": true
+        },
+        {
           "type": "block",
           "named": true
         },
@@ -4625,6 +4667,10 @@
     "named": false
   },
   {
+    "type": "deprecated",
+    "named": false
+  },
+  {
     "type": "do",
     "named": false
   },
@@ -4682,6 +4728,10 @@
   },
   {
     "type": "match",
+    "named": false
+  },
+  {
+    "type": "mustuse",
     "named": false
   },
   {
@@ -4747,6 +4797,10 @@
   {
     "type": "template_text",
     "named": true
+  },
+  {
+    "type": "test",
+    "named": false
   },
   {
     "type": "this",

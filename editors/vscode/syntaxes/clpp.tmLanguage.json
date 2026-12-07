@@ -292,6 +292,18 @@
           "name": "keyword.control.import.clpp"
         },
         {
+          "comment": "!deprecated(\"why\"), !mustuse, !test above a function or method",
+          "match": "^\\s*(!)(deprecated|mustuse|test)\\b",
+          "captures": {
+            "1": {
+              "name": "punctuation.definition.annotation.clpp"
+            },
+            "2": {
+              "name": "storage.type.annotation.clpp"
+            }
+          }
+        },
+        {
           "comment": "extern \"lib\" Type Name( : a function of a native library",
           "match": "^\\s*(?:(export)\\s+)?(extern)\\s+(\"[^\"]*\")\\s+([A-Za-z_][\\w.]*)\\s+([A-Za-z_]\\w*)\\s*(?=\\()",
           "captures": {

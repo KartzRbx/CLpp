@@ -183,3 +183,35 @@ const number SIZE = comptime { return 1024 * 512 }
     (identifier)
     (comptime
       (block (return_statement (binary (number) (number)))))))
+
+==================
+Attributes
+==================
+
+!deprecated("use Start")
+void Begin() {
+}
+def Game {
+    !mustuse
+    number Bonus() {
+        return 1
+    }
+}
+
+---
+
+(source_file
+  (attribute (string))
+  (function_declaration
+    (type (type_path (identifier)))
+    (identifier)
+    (parameters)
+    (block))
+  (def_declaration
+    (identifier)
+    (attribute)
+    (method_declaration
+      (type (type_path (identifier)))
+      (identifier)
+      (parameters)
+      (block (return_statement (number))))))

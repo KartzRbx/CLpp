@@ -127,6 +127,10 @@
         },
         {
           "type": "SYMBOL",
+          "name": "attribute"
+        },
+        {
+          "type": "SYMBOL",
           "name": "export_declaration"
         },
         {
@@ -138,6 +142,65 @@
           "name": "_statement"
         }
       ]
+    },
+    "attribute": {
+      "type": "PREC_RIGHT",
+      "value": 1,
+      "content": {
+        "type": "SEQ",
+        "members": [
+          {
+            "type": "STRING",
+            "value": "!"
+          },
+          {
+            "type": "FIELD",
+            "name": "name",
+            "content": {
+              "type": "CHOICE",
+              "members": [
+                {
+                  "type": "STRING",
+                  "value": "deprecated"
+                },
+                {
+                  "type": "STRING",
+                  "value": "mustuse"
+                },
+                {
+                  "type": "STRING",
+                  "value": "test"
+                }
+              ]
+            }
+          },
+          {
+            "type": "CHOICE",
+            "members": [
+              {
+                "type": "SEQ",
+                "members": [
+                  {
+                    "type": "STRING",
+                    "value": "("
+                  },
+                  {
+                    "type": "SYMBOL",
+                    "name": "string"
+                  },
+                  {
+                    "type": "STRING",
+                    "value": ")"
+                  }
+                ]
+              },
+              {
+                "type": "BLANK"
+              }
+            ]
+          }
+        ]
+      }
     },
     "link": {
       "type": "SEQ",
@@ -916,6 +979,10 @@
     "_member": {
       "type": "CHOICE",
       "members": [
+        {
+          "type": "SYMBOL",
+          "name": "attribute"
+        },
         {
           "type": "SYMBOL",
           "name": "visibility"

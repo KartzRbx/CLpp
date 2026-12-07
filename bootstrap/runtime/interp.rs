@@ -465,7 +465,9 @@ pub fn run_test_functions(interp: &mut Interp, path: &Path) -> Result<Vec<(Strin
         .borrow()
         .iter()
         .filter_map(|(name, v)| match v {
-            Value::Func(decl, _) if name.starts_with("Test") && decl.params.is_empty() => Some((decl.line, name.clone(), decl.clone())),
+            Value::Func(decl, _) if (name.starts_with("Test") || decl.attrs.iter().any(|(a, _)| a == "test")) && decl.params.is_empty() => {
+                Some((decl.line, name.clone(), decl.clone()))
+            }
             _ => None,
         })
         .collect();

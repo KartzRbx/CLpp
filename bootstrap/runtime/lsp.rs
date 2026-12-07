@@ -475,7 +475,7 @@ impl Server {
                 .iter()
                 .map(|d| {
                     let (line, col, len) = place(d);
-                    Json::obj(vec![
+                    let mut fields = vec![
                         ("range", range(line, col, len)),
                         ("severity", Json::num(d.severity as i32)),
                         ("source", Json::str("clpp")),
@@ -487,7 +487,12 @@ impl Server {
                                 None => d.message.clone(),
                             }),
                         ),
-                    ])
+                    ];
+                    // A call of a `!deprecated` function is drawn struck through.
+                    if d.message.contains(" is deprecated") {
+                        fields.push(("tags", Json::Arr(vec![Json::num(2)])));
+                    }
+                    Json::obj(fields)
                 })
                 .collect(),
             None => Vec::new(),

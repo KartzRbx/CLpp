@@ -1333,3 +1333,19 @@
 @7ec8bfda8a **Erros:** um erro dentro do bloco interrompe o build (ou o programa, antes de começar) com `comptime failed: ...` e a linha do bloco.
 @a9d45e8afe O código chamado pelo bloco roda antes do código de nível superior de qualquer arquivo, então as variáveis globais que ele lê ainda não têm valor.
 @d2708b87d5 Usada pelo compilador para o `comptime`: roda um bytecode cujo __main guarda um valor na global __comptime e devolve a instrução que carrega esse valor (LOADI r0 42), ou um erro.
+@be709c6511 CL++ Atributos
+@a6652617f2 Atributos
+@0d5ad10273 Um atributo é um `!palavra` na linha acima de uma função ou de um método. Ele conta algo sobre a função para o verificador e para as ferramentas; nunca muda o que o programa faz. A CL++ tem três.
+@a086d94288 Atributo
+@e7c6bad7a2 `!deprecated` ou `!deprecated("use Start")`
+@fa8cecb6dd cada chamada recebe um aviso (riscada no editor) com o motivo
+@a2efda478e uma chamada cujo resultado é jogado fora recebe um aviso
+@20331fff4f o `clpp-boot test` roda a função como teste, seja qual for o nome dela
+@a100b919e5 Chamar `Begin()` ainda funcionaria, com o aviso `Begin is deprecated: use Start`. Escrever `Roll(6)` sozinho numa linha dá `the result of Roll is not used`. Avisos não param o programa.
+@50f7e90655 Num def
+@bd8a1834b9 Métodos recebem atributos do mesmo jeito:
+@35ebf24b1b `!test` marca uma função de teste sem o prefixo `Test` (veja Writing Tests). Ela precisa ser uma função, não um método, e não pode ter parâmetros.
+@dc2524ae30 Um atributo que não funciona onde foi escrito é um erro:
+@ff7c6eab6e `!mustuse` numa função que não devolve nada, `!test` num método ou numa função com parâmetros: erros.
+@42f76d93f4 Um atributo acima de algo que não é função nem método (uma variável, um def) é erro de sintaxe.
+@1452e3c154 Só o `!deprecated` aceita texto entre parênteses. A tag `!deprecated` do comentário de documentação (veja Documentation Comments) dá o mesmo aviso.

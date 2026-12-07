@@ -18,7 +18,15 @@ pub struct Parser<'a> {
     next_is_value: bool,
     /// Syntax errors already reported; parsing went on after each one.
     errors: Vec<String>,
+    /// Attributes read before the next function or method.
+    attrs: Vec<(String, Option<String>)>,
+    /// Where the first of them was written (line, column).
+    attr_at: (usize, usize),
 }
+
+/// `!deprecated`, `!mustuse`, `!test`: written on the line above a function
+/// or method.
+pub const ATTRIBUTES: &[&str] = &["deprecated", "mustuse", "test"];
 
 /// At most this many syntax errors are collected from one file.
 const MAX_SYNTAX_ERRORS: usize = 20;
@@ -58,7 +66,7 @@ pub fn parse(tokens: Vec<Token>, file: &str, default_name: &str) -> PResult<Prog
 /// Parses the whole file, going on after a syntax error at the next statement:
 /// the program (without the broken statements) and every error, in order.
 pub fn parse_all(tokens: Vec<Token>, file: &str, default_name: &str) -> (Program, Vec<String>) {
-    let mut parser = Parser { toks: tokens, pos: 0, file, template: Vec::new(), next_is_value: false, errors: Vec::new() };
+    let mut parser = Parser { toks: tokens, pos: 0, file, template: Vec::new(), next_is_value: false, errors: Vec::new(), attrs: Vec::new(), attr_at: (0, 0) };
     let program = match parser.program(default_name) {
         Ok(p) => p,
         Err(e) => {
@@ -243,7 +251,54 @@ impl<'a> Parser<'a> {
         Ok(Program { module_name, items, styles })
     }
 
+    /// `!deprecated("use Start")`, `!mustuse`, `!test` lines: kept in
+    /// `self.attrs` for the function or method that follows.
+    fn attributes(&mut self) -> PResult<()> {
+        while self.is_sym("!") && self.at(self.pos + 1).kind == Tk::Ident && ATTRIBUTES.contains(&self.at(self.pos + 1).text.as_str()) {
+            let name = self.at(self.pos + 1).text.clone();
+            if self.attrs.is_empty() {
+                self.attr_at = (self.tok().line, self.tok().column);
+            }
+            self.pos += 2;
+            let mut text = None;
+            if self.eat_sym("(") {
+                if name != "deprecated" {
+                    return self.error(&format!("!{} takes no text in parentheses", name));
+                }
+                if self.tok().kind != Tk::Str {
+                    return self.error("expected the reason in quotes: !deprecated(\"use Start instead\")");
+                }
+                text = Some(self.tok().text.clone());
+                self.pos += 1;
+                self.expect_sym(")")?;
+            }
+            self.eat_sym(";");
+            self.attrs.push((name, text));
+        }
+        Ok(())
+    }
+
+    /// Attributes that no function or method took.
+    fn unused_attributes(&mut self) -> PResult<()> {
+        match self.attrs.first() {
+            Some((name, _)) => {
+                let message = format!("{}:{}:{}: !{} must be written above a function or a method", self.file, self.attr_at.0, self.attr_at.1, name);
+                self.attrs.clear();
+                Err(message)
+            }
+            None => Ok(()),
+        }
+    }
+
     fn item(&mut self) -> PResult<Item> {
+        self.attrs.clear();
+        self.attributes()?;
+        let item = self.item_without_attributes()?;
+        self.unused_attributes()?;
+        Ok(item)
+    }
+
+    fn item_without_attributes(&mut self) -> PResult<Item> {
         let line = self.tok().line;
         if self.eat_word("link") {
             if self.eat_sym("@") {
@@ -380,7 +435,7 @@ impl<'a> Parser<'a> {
             }
             self.terminator("extern declaration")?;
             let end_line = self.toks[self.pos - 1].line;
-            let decl = FnDecl { name, params, param_types, ret, body: Vec::new(), line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new(), ext: Some(lib) };
+            let decl = FnDecl { name, params, param_types, ret, body: Vec::new(), line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new(), ext: Some(lib), attrs: std::mem::take(&mut self.attrs) };
             return Ok(Item::Function { decl: Rc::new(decl), exported });
         }
 
@@ -454,6 +509,7 @@ impl<'a> Parser<'a> {
             if self.eat_sym(";") {
                 continue;
             }
+            self.attributes()?;
             let mut visibility = section;
             if self.is_sym("!") && matches!(self.at(self.pos + 1).text.as_str(), "private" | "public") && self.at(self.pos + 1).line == self.tok().line {
                 let marker_line = self.tok().line;
@@ -496,6 +552,7 @@ impl<'a> Parser<'a> {
                 let default = if self.eat_sym("=") { Some(self.expr(0)?) } else { None };
                 self.terminator("field")?;
                 fields.push(FieldDecl { name: member, ty, default, pos: member_pos, visibility });
+                self.unused_attributes()?;
             }
         }
         let end_line = self.tok().line;
@@ -505,6 +562,7 @@ impl<'a> Parser<'a> {
     }
 
     fn function_rest(&mut self, name: String, ret: TypeName, line: usize, pos: Pos) -> PResult<Rc<FnDecl>> {
+        let attrs = std::mem::take(&mut self.attrs);
         self.expect_sym("(")?;
         let mut params = Vec::new();
         let mut param_types = Vec::new();
@@ -521,7 +579,7 @@ impl<'a> Parser<'a> {
         let body = self.block()?;
         let end_line = self.toks[self.pos - 1].line;
         let type_params = std::mem::take(&mut self.template);
-        Ok(Rc::new(FnDecl { name, params, param_types, ret, body, line, pos, end_line, visibility: Visibility::Public, type_params, ext: None }))
+        Ok(Rc::new(FnDecl { name, params, param_types, ret, body, line, pos, end_line, visibility: Visibility::Public, type_params, ext: None, attrs }))
     }
 
     // ---------------------------------------------------------------- types
@@ -1104,7 +1162,7 @@ impl<'a> Parser<'a> {
                     return Err(format!("{}:{}:{}: empty ${{}} in template string", self.file, t.line, t.column));
                 }
                 let tokens = crate::lex::lex(&inner, self.file).map_err(|m| format!("{} (inside a template string on line {})", m, line))?;
-                let mut sub = Parser { toks: tokens, pos: 0, file: self.file, template: Vec::new(), next_is_value: false, errors: Vec::new() };
+                let mut sub = Parser { toks: tokens, pos: 0, file: self.file, template: Vec::new(), next_is_value: false, errors: Vec::new(), attrs: Vec::new(), attr_at: (0, 0) };
                 let value = sub.expr(0)?;
                 if let Some(e) = sub.errors.first() {
                     return Err(e.clone());
@@ -1373,7 +1431,7 @@ impl<'a> Parser<'a> {
                     let body = self.block()?;
                     let end_line = self.toks[self.pos - 1].line;
                     let ret = TypeName { base: "auto".into(), args: Vec::new() };
-                    let decl = FnDecl { name: "<comptime>".into(), params: Vec::new(), param_types: Vec::new(), ret, body, line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new(), ext: None };
+                    let decl = FnDecl { name: "<comptime>".into(), params: Vec::new(), param_types: Vec::new(), ret, body, line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new(), ext: None, attrs: Vec::new() };
                     return mk(ExprKind::Comptime(Rc::new(decl)));
                 }
                 "func" => {
@@ -1395,7 +1453,7 @@ impl<'a> Parser<'a> {
                     let ret = if self.eat_sym("->") { self.type_name()? } else { TypeName { base: "void".into(), args: Vec::new() } };
                     let body = self.block()?;
                     let end_line = self.toks[self.pos - 1].line;
-                    let decl = FnDecl { name: "<lambda>".into(), params, param_types, ret, body, line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new(), ext: None };
+                    let decl = FnDecl { name: "<lambda>".into(), params, param_types, ret, body, line, pos, end_line, visibility: Visibility::Public, type_params: Vec::new(), ext: None, attrs: Vec::new() };
                     return mk(ExprKind::Lambda(Rc::new(decl)));
                 }
                 _ => {}
