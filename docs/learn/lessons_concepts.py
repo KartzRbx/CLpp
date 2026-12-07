@@ -552,7 +552,7 @@ a.X = 5.0'''),
         ["use for", "things with identity: a player, an account", "plain values: a position, a color, an amount"],
     ]),
     ("list", [
-        "**Performance:** today a value is still allocated like any object; storing values inline without allocation is planned for the VM (see the roadmap).",
+        "**Performance:** on the VM a value def with up to 3 `number` or `float` fields (and defaults that are constants) lives in the registers, like a number: creating one allocates nothing. `Vec2` and `Vec3` work this way; bigger value defs, or ones with a `string` or another def as a field, are allocated like objects.",
         "Value defs pair well with `operator` methods (see Operators on Defs).",
     ]),
 ]}

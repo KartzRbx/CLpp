@@ -51,7 +51,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | Number suffixes `255u8`, `-128i8`, `0.5f32` | done | Same as `(u8 255)`; out of range is an error. |
 | `freeze` / `unfreeze` / `isfreeze` | done | Shallow, like Luau's `table.freeze`; every write path refuses a frozen value. |
 | Operators on defs (`Vec2 operator +(Vec2 o)`) | done | `+ - * / % == <` and unary `-`; `!=`, `>`, `<=`, `>=` derive from `==` and `<`; inherited; interpreter and VM. |
-| `value def` | done | Immutable fields, `==` compares fields. Inline storage without allocation is a VM performance item. |
+| `value def` | done | Immutable fields, `==` compares fields. On the VM, value defs of up to 3 numeric fields with constant defaults (`Vec2`, `Vec3`) live in registers without allocating (`Value::Inline`): 2M `Vec2` steps went from 23.8s to 8.1s. |
 | `@clpp.vec` vectors | done | `Vec2`/`Vec3`/`Vec4` value defs with operators, `Dot`, `Cross`, `Length`, `Normalize`, `Lerp`, `Distance`. The first std module written in CL++ (`std/vec.clp`, found next to `clpp-boot` or via `CLPP_STD`); interpreter, VM, checker, editor auto-import. |
 | `defer` | done | Runs when its block ends (end, return, break, continue or error), last first, like Swift. Return value taken before; `return`/outer `break` inside a defer is an error. Interpreter and VM (inline code plus one TRY per defer). |
 | `if`, `while`, `do`, `for in`, `break`, `continue`, `guard`, `try`/`catch` | done | `break` outside a loop and a `guard` that does not leave are errors. |

@@ -551,7 +551,7 @@
 @c50c5c83bc use para
 @8c71980d25 coisas com identidade: um jogador, uma conta
 @08eb80c565 valores simples: uma posição, uma cor, uma quantia
-@0a48f22617 **Desempenho:** hoje um value ainda é alocado como qualquer objeto; guardar values sem alocação está planejado para a VM (veja o roadmap).
+@c9d88dcd32 **Desempenho:** na VM, um value def com até 3 campos `number` ou `float` (e padrões constantes) fica nos registradores, como um número: criar um não aloca nada. `Vec2` e `Vec3` funcionam assim; value defs maiores, ou com um campo `string` ou de outro def, são alocados como objetos.
 @821cd8f825 Value defs combinam bem com métodos `operator` (veja Operadores em Defs).
 @c4d8fa69b5 Vetores
 @77539165a3 `link @clpp.vec` traz `Vec2`, `Vec3` e `Vec4`: posições, direções, velocidades e cores. Eles são value defs com operadores, então `a + b` soma dois vetores e `a == b` compara os campos. O módulo é escrito na própria CL++ (`std/vec.clp`): abra para ver como funciona.
