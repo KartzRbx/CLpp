@@ -1784,6 +1784,17 @@ impl Interp {
                 let v = self.eval(frame, inner)?;
                 self.check_type(frame, ty, v, is_literal(inner))
             }
+            ExprKind::Is(inner, types, negate) => {
+                let v = self.eval(frame, inner)?;
+                let mut any = false;
+                for ty in types {
+                    if self.value_is(frame, ty, &v)? {
+                        any = true;
+                        break;
+                    }
+                }
+                Ok(Value::Bool(any != *negate))
+            }
         }
     }
 
@@ -1836,6 +1847,73 @@ impl Interp {
 
     /// `(Type value)`: the value must have exactly this type; numbers are
     /// converted to sized types.
+    /// `value:is<ty>`: built-in types by their kind (a sized number must fit,
+    /// the items of `array<T>` must be T), defs with their heirs, enums.
+    fn value_is(&mut self, frame: &mut Frame, ty: &TypeName, v: &Value) -> R<bool> {
+        let name = ty.base.as_str();
+        if stdlib::is_numeric_type(name) {
+            let float = matches!(name, "float" | "f64" | "f32" | "f16");
+            return Ok(match v {
+                Value::Int(_) if !float => coerce_number(name, v.clone(), true).is_ok(),
+                Value::Float(_) => float,
+                _ => false,
+            });
+        }
+        Ok(match name {
+            "string" => matches!(v, Value::Str(_)),
+            "bool" => matches!(v, Value::Bool(_)),
+            "func" => matches!(v, Value::Func(..) | Value::Closure(..) | Value::Builtin(_)),
+            "optional" => match (v, ty.args.first()) {
+                (Value::Null, _) | (_, None) => true,
+                (_, Some(t)) => self.value_is(frame, t, v)?,
+            },
+            "array" => match v {
+                Value::Array(items) => {
+                    let items = items.borrow().clone();
+                    if let Some(t) = ty.args.first() {
+                        for item in &items {
+                            if !self.value_is(frame, t, item)? {
+                                return Ok(false);
+                            }
+                        }
+                    }
+                    true
+                }
+                _ => false,
+            },
+            "dictionary" => match v {
+                Value::Dict(d) => {
+                    let entries: Vec<(Value, Value)> = d.borrow().iter().map(|(k, x)| (k.clone(), x.clone())).collect();
+                    if let (Some(kt), Some(vt)) = (ty.args.first(), ty.args.get(1)) {
+                        for (k, x) in &entries {
+                            if !self.value_is(frame, kt, k)? || !self.value_is(frame, vt, x)? {
+                                return Ok(false);
+                            }
+                        }
+                    }
+                    true
+                }
+                _ => false,
+            },
+            _ => {
+                let declared = match name.split_once('.') {
+                    Some((alias, member)) => match self.lookup(frame, alias)? {
+                        Value::Module(m) => self.get_member(&Value::Module(m), member, None)?,
+                        other => return fail(format!("'{}' is not a module, got {}", alias, other.type_name())),
+                    },
+                    None => self.lookup(frame, name)?,
+                };
+                match (&declared, v) {
+                    (Value::Type(d), Value::Object(o)) => o.def.is_a(d),
+                    (Value::EnumType(e), Value::Enum(ev, _, _)) => Rc::ptr_eq(e, ev),
+                    // Interfaces (`def Named = { ... }`) are not tested.
+                    (Value::Type(_) | Value::EnumType(_) | Value::Null, _) => false,
+                    (other, _) => return fail(format!("'{}' is not a type, it is a {}", name, other.type_name())),
+                }
+            }
+        })
+    }
+
     fn check_type(&mut self, frame: &mut Frame, ty: &TypeName, v: Value, exact: bool) -> R<Value> {
         let name = ty.base.as_str();
         if stdlib::is_numeric_type(name) {

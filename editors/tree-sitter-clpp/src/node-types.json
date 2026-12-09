@@ -96,6 +96,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -208,6 +212,10 @@
           },
           {
             "type": "this_member",
+            "named": true
+          },
+          {
+            "type": "type_test",
             "named": true
           },
           {
@@ -348,6 +356,10 @@
           },
           {
             "type": "this_member",
+            "named": true
+          },
+          {
+            "type": "type_test",
             "named": true
           },
           {
@@ -506,6 +518,10 @@
           },
           {
             "type": "this_member",
+            "named": true
+          },
+          {
+            "type": "type_test",
             "named": true
           },
           {
@@ -702,6 +718,10 @@
           },
           {
             "type": "this_member",
+            "named": true
+          },
+          {
+            "type": "type_test",
             "named": true
           },
           {
@@ -927,6 +947,10 @@
             "named": true
           },
           {
+            "type": "type_test",
+            "named": true
+          },
+          {
             "type": "typed_collection",
             "named": true
           },
@@ -1087,6 +1111,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -1214,6 +1242,10 @@
         },
         {
           "type": "this_member",
+          "named": true
+        },
+        {
+          "type": "type_test",
           "named": true
         },
         {
@@ -1511,6 +1543,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -1691,6 +1727,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -1856,6 +1896,10 @@
             "named": true
           },
           {
+            "type": "type_test",
+            "named": true
+          },
+          {
             "type": "typed_collection",
             "named": true
           },
@@ -1993,6 +2037,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -2119,6 +2167,10 @@
           },
           {
             "type": "this_member",
+            "named": true
+          },
+          {
+            "type": "type_test",
             "named": true
           },
           {
@@ -2369,6 +2421,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -2481,6 +2537,10 @@
         },
         {
           "type": "this_member",
+          "named": true
+        },
+        {
+          "type": "type_test",
           "named": true
         },
         {
@@ -2660,6 +2720,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -2820,6 +2884,10 @@
           },
           {
             "type": "this_member",
+            "named": true
+          },
+          {
+            "type": "type_test",
             "named": true
           },
           {
@@ -3033,6 +3101,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -3183,6 +3255,10 @@
         },
         {
           "type": "this_member",
+          "named": true
+        },
+        {
+          "type": "type_test",
           "named": true
         },
         {
@@ -3514,6 +3590,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -3626,6 +3706,10 @@
         },
         {
           "type": "this_member",
+          "named": true
+        },
+        {
+          "type": "type_test",
           "named": true
         },
         {
@@ -3752,6 +3836,10 @@
         },
         {
           "type": "this_member",
+          "named": true
+        },
+        {
+          "type": "type_test",
           "named": true
         },
         {
@@ -4091,6 +4179,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -4254,6 +4346,140 @@
     }
   },
   {
+    "type": "type_test",
+    "named": true,
+    "fields": {
+      "operator": {
+        "multiple": false,
+        "required": true,
+        "types": [
+          {
+            "type": "type_test_operator",
+            "named": true
+          }
+        ]
+      }
+    },
+    "children": {
+      "multiple": true,
+      "required": true,
+      "types": [
+        {
+          "type": "assignment",
+          "named": true
+        },
+        {
+          "type": "binary",
+          "named": true
+        },
+        {
+          "type": "boolean",
+          "named": true
+        },
+        {
+          "type": "builtin_call",
+          "named": true
+        },
+        {
+          "type": "call",
+          "named": true
+        },
+        {
+          "type": "collection",
+          "named": true
+        },
+        {
+          "type": "comptime",
+          "named": true
+        },
+        {
+          "type": "identifier",
+          "named": true
+        },
+        {
+          "type": "index",
+          "named": true
+        },
+        {
+          "type": "lambda",
+          "named": true
+        },
+        {
+          "type": "macro_call",
+          "named": true
+        },
+        {
+          "type": "member",
+          "named": true
+        },
+        {
+          "type": "null",
+          "named": true
+        },
+        {
+          "type": "number",
+          "named": true
+        },
+        {
+          "type": "object",
+          "named": true
+        },
+        {
+          "type": "parenthesized_expression",
+          "named": true
+        },
+        {
+          "type": "scoped",
+          "named": true
+        },
+        {
+          "type": "string",
+          "named": true
+        },
+        {
+          "type": "template_string",
+          "named": true
+        },
+        {
+          "type": "ternary",
+          "named": true
+        },
+        {
+          "type": "this",
+          "named": true
+        },
+        {
+          "type": "this_member",
+          "named": true
+        },
+        {
+          "type": "type",
+          "named": true
+        },
+        {
+          "type": "type_test",
+          "named": true
+        },
+        {
+          "type": "typed_collection",
+          "named": true
+        },
+        {
+          "type": "typed_value",
+          "named": true
+        },
+        {
+          "type": "unary",
+          "named": true
+        },
+        {
+          "type": "update",
+          "named": true
+        }
+      ]
+    }
+  },
+  {
     "type": "typed_collection",
     "named": true,
     "fields": {},
@@ -4377,6 +4603,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -4489,6 +4719,10 @@
         },
         {
           "type": "this_member",
+          "named": true
+        },
+        {
+          "type": "type_test",
           "named": true
         },
         {
@@ -4626,6 +4860,10 @@
           "named": true
         },
         {
+          "type": "type_test",
+          "named": true
+        },
+        {
           "type": "typed_collection",
           "named": true
         },
@@ -4738,6 +4976,10 @@
         },
         {
           "type": "this_member",
+          "named": true
+        },
+        {
+          "type": "type_test",
           "named": true
         },
         {
@@ -4863,6 +5105,10 @@
           },
           {
             "type": "this_member",
+            "named": true
+          },
+          {
+            "type": "type_test",
             "named": true
           },
           {
@@ -5324,6 +5570,10 @@
   {
     "type": "try",
     "named": false
+  },
+  {
+    "type": "type_test_operator",
+    "named": true
   },
   {
     "type": "typename",

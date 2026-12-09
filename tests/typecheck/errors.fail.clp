@@ -379,6 +379,24 @@ extern "c" void Sorted(func<CPair, f64> compare)  << expect: extern Sorted canno
 extern "c" void Plain(func visit)  << expect: extern Plain cannot take a func as a parameter
 extern "c" Tile MakeTile(i32 x)  << expect: extern MakeTile cannot take a Tile as a result
 
+<< :is / :isnt: a type test that can never pass (or never fail) is an error.
+def IsShape {
+    string Name
+}
+def IsCircle : IsShape {
+    number R
+}
+def IsTree {
+    number Age
+}
+string isName = "Ana"
+IsShape isShape = IsCircle { Name = "c", R = 1 }
+post(isName:is<number>)  << expect: this type test is always false: the value is a string
+post(isShape:is<IsTree>)  << expect: this type test is always false: the value is a IsShape
+post(isShape:isnt<IsTree | bool>)  << expect: this type test is always true: the value is a IsShape
+post(isName:is<Strnig>)  << expect: unknown type 'Strnig'
+post(isShape:is<IsCircle> and isShape:is<IsTree | IsCircle>)
+
 << comptime: runs while compiling, so no variables, no @this and no output.
 number comptimeLimit = 10
 number ComptimeTwice(number x) {

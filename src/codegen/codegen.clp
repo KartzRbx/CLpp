@@ -187,6 +187,46 @@ export def Generator {
         return typeName
     }
 
+    << A type as `__is` reads it: defs and enums by their name in the
+    << bytecode (`Units$Hero`), also inside `array<...>`.
+    string RuntimeType(string written) {
+        number open = Text.indexOf(written, "<")
+        if (open > 0 and Text.endsWith(written, ">")) {
+            string inner = written[open + 1 .. len(written) - 1]
+            array<string> args = {}
+            string current = ""
+            number depth = 0
+            number i = 0
+            while (i < len(inner)) {
+                string c = inner[i .. i + 1]
+                if (c == "<") {
+                    depth += 1
+                } else if (c == ">") {
+                    depth -= 1
+                }
+                if (c == "," and depth == 0) {
+                    push(args, @RuntimeType(Text.trim(current)))
+                    current = ""
+                } else {
+                    current = current .: c
+                }
+                i += 1
+            }
+            push(args, @RuntimeType(Text.trim(current)))
+            return written[0 .. open] .: "<" .: Text.join(args, ",") .: ">"
+        }
+        number dot = Text.indexOf(written, ".")
+        if (dot > 0) {
+            number alias = find(@LinkAliases, written[0 .. dot])
+            if (alias >= 0) {
+                return @LinkPrefixes[alias] .: "$" .: written[dot + 1 .. len(written)]
+            }
+        } else if (@FindDef(written).Name != "" or find(@Enums, written) >= 0) {
+            return @Q(written)
+        }
+        return written
+    }
+
     << The def node and the generator (module) that declares it.
     Ast.Node DefNode(string written) {
         number dot = Text.indexOf(written, ".")
@@ -1853,6 +1893,20 @@ export def Generator {
                     typeName = @Q(typeName)
                 }
                 @Convert(target, typeName, @IsLiteralNumber(node.Children[0]))
+            }
+            Ast.NodeKind::IsExpression => {
+                << `__is value "string|Units$Hero"` (`__isnt` for :isnt).
+                number mark = @Next
+                number value = @Alloc()
+                number types = @Alloc()
+                @Expression(node.Children[0], value)
+                array<string> parts = {}
+                for (string written in Text.split(node.TypeName, "|")) {
+                    push(parts, @RuntimeType(Text.trim(written)))
+                }
+                @Emit("LOADS r" .: types .: " \"" .: Text.join(parts, "|") .: "\"")
+                @Emit("CALLB r" .: target .: " __" .: node.Name .: " r" .: value .: " 2")
+                @Next = mark
             }
             Ast.NodeKind::ObjectConstruction => {
                 @Construct(node, target)

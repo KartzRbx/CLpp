@@ -466,6 +466,10 @@
     "operators": {
       "patterns": [
         {
+          "name": "keyword.operator.type-test.clpp",
+          "match": "(?<=[\\w)\\]>]):(isnt|is)(?=<)"
+        },
+        {
           "name": "keyword.operator.bitwise.clpp",
           "match": "[&|^~]"
         },

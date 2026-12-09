@@ -75,6 +75,10 @@ pub enum ExprKind {
     TypedCollection(TypeName, Vec<Expr>),
     /// `(Type value)`: the value must have exactly this type.
     Typed(TypeName, Box<Expr>),
+    /// `value:is<Hero>`, `value:is<string | number>`: whether the value has
+    /// one of the types, while the program runs; `:isnt<...>` (the bool is
+    /// true) whether it has none of them.
+    Is(Box<Expr>, Vec<TypeName>, bool),
     /// `func (Type a) -> Type { ... }`: captures outer variables by value.
     Lambda(Rc<FnDecl>),
     /// `comptime { return 1024 * 512 }`: run once, before the program (by

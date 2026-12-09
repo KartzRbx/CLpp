@@ -41,6 +41,7 @@ link "./linked.clp" as Linked
 link @clpp.text as Text
 
 const string UNKNOWN = "?"
+const array<string> INT_TYPES = array<string>("number", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64")
 
 << Characters of a name, for replacing type parameters.
 const string WORD_CHARS = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_"
@@ -773,6 +774,9 @@ def TypingChecker {
         if (c.Kind == Ast.NodeKind::BinaryExpression and c.Name == "!=") {
             return @NullCompared(c.Children[0], c.Children[1])
         }
+        if (c.Kind == Ast.NodeKind::IsExpression and c.Name == "is") {
+            return @NarrowedTo(c)
+        }
         if (c.Kind == Ast.NodeKind::UnaryExpression and (c.Name == "not" or c.Name == "!")) {
             return @NarrowedWhenFalse(c.Children[0])
         }
@@ -798,10 +802,81 @@ def TypingChecker {
         if (c.Kind == Ast.NodeKind::BinaryExpression and c.Name == "==") {
             return @NullCompared(c.Children[0], c.Children[1])
         }
+        if (c.Kind == Ast.NodeKind::IsExpression and c.Name == "isnt") {
+            return @NarrowedTo(c)
+        }
         if (c.Kind == Ast.NodeKind::UnaryExpression and (c.Name == "not" or c.Name == "!")) {
             return @Narrowed(c.Children[0])
         }
         return out
+    }
+
+    << `x:is<Circle>` with one type: the path x has that type.
+    array<string> NarrowedTo(Ast.Node c) {
+        array<string> out = {}
+        string key = @PathKey(c.Children[0])
+        if (key != "" and not Text.contains(c.TypeName, "|")) {
+            push(out, key .: "|" .: @TypeFromName(c.TypeName))
+        }
+        return out
+    }
+
+    << What `value:is<target>` can give: 0 never, 1 maybe, 2 always (only
+    << numbers and bools, which are never null). The Rust checker's is_verdict.
+    number IsVerdict(string value, string target) {
+        if (value == UNKNOWN or target == UNKNOWN or value == "null") {
+            return 1
+        }
+        if (@Inner(value) != "") {
+            number inner = @IsVerdict(@Inner(value), target)
+            if (inner > 1) {
+                return 1
+            }
+            return inner
+        }
+        if (@Inner(target) != "") {
+            return @IsVerdict(value, @Inner(target))
+        }
+        string valueKind = @TypeKind(value)
+        string targetKind = @TypeKind(target)
+        if (valueKind == "" or targetKind == "") {
+            return 1
+        }
+        if (value == target) {
+            if (valueKind == "int" or valueKind == "float" or valueKind == "bool") {
+                return 2
+            }
+            return 1
+        }
+        if (valueKind == "def" and targetKind == "def") {
+            if (@IsSubclass(value, target) or @IsSubclass(target, value)) {
+                return 1
+            }
+            return 0
+        }
+        if (valueKind == targetKind) {
+            return 1
+        }
+        return 0
+    }
+
+    << "int", "float", "string", "bool", "array", "dictionary", "func",
+    << "def", or "" when not followed (enums, interfaces, type parameters).
+    string TypeKind(string type) {
+        string base = @BaseOf(type)
+        if (base == "float" or base == "f64" or base == "f32" or base == "f16") {
+            return "float"
+        }
+        if (find(INT_TYPES, base) >= 0) {
+            return "int"
+        }
+        if (base == "string" or base == "bool" or base == "array" or base == "dictionary" or base == "func") {
+            return base
+        }
+        if (@IsDef(type)) {
+            return "def"
+        }
+        return ""
     }
 
     << Declares each "key|type" in the innermost scope.
@@ -1000,6 +1075,23 @@ def TypingChecker {
             Ast.NodeKind::TypedExpression => {
                 @TypeOf(node.Children[0])
                 return @TypeFromName(node.TypeName)
+            }
+            Ast.NodeKind::IsExpression => {
+                string value = @TypeOf(node.Children[0])
+                bool never = true
+                for (string written in Text.split(node.TypeName, "|")) {
+                    if (@IsVerdict(value, @TypeFromName(Text.trim(written))) != 0) {
+                        never = false
+                    }
+                }
+                if (never) {
+                    string result = "false"
+                    if (node.Name == "isnt") {
+                        result = "true"
+                    }
+                    @Error(node, "this type test is always " .: result .: ": the value is a " .: value)
+                }
+                return "bool"
             }
             Ast.NodeKind::LambdaExpression => {
                 @Function(node, true)

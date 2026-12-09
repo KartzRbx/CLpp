@@ -70,6 +70,7 @@ Params        = "(" [ Type Name { "," Type Name } ] ")" ;
 TypeParams    = [ "typename" ] Name { "," [ "typename" ] Name } ;
 Extern        = "extern" String Type Name Params ;   (* C types only, no body *)
 CallbackType  = "func" "<" Type { "," Type } ">" ;  (* C callback: parameters, then the result *)
+TypeTest      = Postfix ":" ( "is" | "isnt" ) "<" Type { "|" Type } ">" ;  (* no spaces around ":" *)
 
 Def           = [ "abstract" | "final" | "value" | "extern" ] "def" Name [ "<" TypeParams ">" ]
                 [ ":" Type ] "{" { Member } "}" ;

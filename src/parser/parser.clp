@@ -2037,6 +2037,31 @@ export def Parser {
                 continue;
             }
 
+            << `value:is<Hero>` / `value:isnt<string | number>`, written without
+            << spaces (a conditional's `:` has them).
+            if (
+                @CheckKind(TokenModule.TokenKind::Colon)
+                and @Current + 2 < len(@Tokens)
+                and @Tokens[@Current].Start == @Tokens[@Current - 1].End
+                and (@Text(@Current + 1) == "is" or @Text(@Current + 1) == "isnt")
+                and @Tokens[@Current + 1].Start == @Tokens[@Current].End
+                and @Text(@Current + 2) == "<"
+            ) {
+                number startToken = left.StartToken
+                string word = @Text(@Current + 1)
+                @Current += 3
+                string types = @ParseTypeName()
+                while (@Text(@Current) == "|") {
+                    @Current += 1
+                    types = types .: "|" .: @ParseTypeName()
+                }
+                @ExpectText(">", "'>' after the types of :" .: word)
+                Ast.Node test = @NewNode(Ast.NodeKind::IsExpression, word, types, "", startToken, @Current)
+                push(test.Children, left)
+                left = test
+                continue
+            }
+
             if (
                 @CheckKind(TokenModule.TokenKind::IncrementOperator)
                 and @OnSameLine()

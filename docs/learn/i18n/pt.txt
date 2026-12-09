@@ -1485,3 +1485,24 @@
 @cc61b3f42c Ele roda no sistema em que foi gerado (um `.exe` do Windows no Windows). Gere em cada sistema para o qual você vai distribuir.
 @a5c469f209 Bibliotecas nativas usadas com `extern` continuam sendo carregadas do sistema, como quando o programa roda no `clpp-vm`.
 @bc05c266d9 `--exe --run` gera o executável e o roda.
+@690821b836 CL++ Testes de Tipo
+@0cf64fa33e Testes de Tipo
+@d896f427ad `valor:is<Tipo>` pergunta, com o programa rodando, se um valor tem um tipo: o resultado é `true` ou `false`. `valor:isnt<Tipo>` é o contrário. O valor pode ser qualquer coisa: uma variável, um campo ou o que uma função ou método devolve.
+@e40bf62a20 Escreva sem espaços em volta do `:` (`a ? b : c` tem espaços, então continua sendo uma escolha entre valores). `|` lista vários tipos: o teste é verdadeiro quando o valor tem qualquer um deles, e `:isnt<A | B>` quando não tem nenhum.
+@ba1cf6bdd5 O tipo dentro do if
+@9f6ad71bf0 Com um tipo só, o checker lembra do teste: dentro de `if (shape:is<Circle>)` a variável é um `Circle`, então os campos dele podem ser usados. Depois de `guard (shape:is<Square>) else { return }` ela continua sendo um `Square`, e o `:isnt` funciona ao contrário (a parte `else` conhece o tipo).
+@c1c1db777b O que cada tipo confere
+@b49c75369a verdadeiro quando o valor
+@6c02937e82 é um texto, um bool, uma função
+@61ea77b2eb é um número inteiro que cabe nesse tipo (`300:is<u8>` é falso)
+@407d99dffc é um float
+@7747653033 é um array (dicionário) cujos itens (chaves e valores) são todos desses tipos; `array` sozinho aceita qualquer item
+@fb0bb9e5c8 é `null` ou um T
+@327567652f um def
+@d91c61632c é um objeto desse def ou de um def que herda dele
+@ccaaad80f8 um enum
+@8b16462648 é uma das suas variantes
+@0137e8a80f `null` não é nenhum desses tipos (fora `optional<...>`), então `name:is<string>` também é um jeito de saber que `name` não é null. Interfaces (`def Named = { string Name }`) não são testadas: o teste dá falso.
+@f56e4d7584 Testes que não mudam
+@1d0825fba6 O checker sabe o tipo declarado do valor. Um teste que nunca pode ser verdadeiro é um erro, porque é sempre um engano:
+@5a1168aecc Um teste que é sempre verdadeiro (um `number` perguntado se é um `number`) é um aviso. Tipos que o checker não acompanha, como um parâmetro de tipo `T`, nunca são apontados.

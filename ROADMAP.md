@@ -60,6 +60,7 @@ interfaces, typed errors and enforced visibility. See [Suggested order](#suggest
 | `public` / `private` | done | Enforced at runtime in `clpp-boot` interpreter (read and write). Private fields/methods are accessible only from methods of the same def or its subclasses. |
 | Interfaces / contracts | done | Structural: `def Named = { string Name }`, combined with `&`; any def with the members fits (golden test `interfaces`). |
 | Enums with data / tagged unions | done | `enum class Shape { Circle(float r), Point }`, `Shape::Circle(2.0)`, `match` binds fields (`Shape::Circle(r) =>`, `_` skips one). Checker: field count and types, bound names typed, exhaustiveness. Interpreter and VM. |
+| Type tests | done | `value:is<Circle>`, `value:isnt<string | number>` while the program runs (defs with heirs, enums, built-in types, sized numbers that must fit, array items); narrows the type in `if`/`guard`; impossible tests are errors, certain ones warnings (lesson Type Tests). |
 | Typed errors | done | `report(NotFound { ... })` + `catch (NotFound e)`; see the core table above. `Result<T, E>` + `?` is not planned. |
 | Iterator protocol | done | `for (T x in obj)` over a def with `array<T> Items()` (called once when the loop starts); generics and inheritance; the checker types the loop variable. Interpreter and VM. |
 | Concurrency | done | `@clpp.tasks`: cooperative `Scheduler` (tasks run one tick at a time, `Sleep`, `Stop`) and `Channel<T>`, written in CL++ (golden test `tasks`, lesson Tasks). No threads. |

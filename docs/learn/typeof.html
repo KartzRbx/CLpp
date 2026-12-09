@@ -111,6 +111,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="type_conversion.html">CL++ Type Conversion</a>
 <a href="number_rules.html">CL++ Number Rules</a>
 <a class="on" href="typeof.html">CL++ typeof</a>
+<a href="type_tests.html">CL++ Type Tests</a>
 <h4>Operators and Math</h4>
 <a href="operators.html">CL++ Operators</a>
 <a href="operator_precedence.html">CL++ Precedence</a>
@@ -213,7 +214,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>typeof</h1><div class="pager"><a href="number_rules.html">&#10094; Previous</a><span></span><a href="operators.html">Next &#10095;</a></div><hr>
+<main><h1>typeof</h1><div class="pager"><a href="number_rules.html">&#10094; Previous</a><span></span><a href="type_tests.html">Next &#10095;</a></div><hr>
 <p><code>typeof(name)</code> is a type: the type that a variable was declared with. Write it where a type goes, and the variable follows that type. Change the original declaration and every <code>typeof</code> follows it.</p>
 <div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">lives</span> <span class="oper">=</span> <span class="num">3</span>
 <span class="call">typeof</span>(<span class="var">lives</span>) <span class="var">extra</span> <span class="oper">=</span> <span class="num">2</span>
@@ -247,7 +248,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="call">typeof</span>(<span class="var">lives</span>) <span class="var">more</span> <span class="oper">=</span> <span class="str">&quot;five&quot;</span></code></pre></div><div class="output bad"><span>Error</span><pre>error: &#x27;more&#x27;: expected number, got string
 help: convert the text with Text.toNumber(...)</pre></div></div>
 <ul><li>Inside <code>typeof(...)</code> goes a variable, or a variable followed by fields: <code>lives</code>, <code>hero.At</code>, <code>hero.At.X</code>. Calls and other expressions are not allowed.</li><li>The variable must be declared before it is used in <code>typeof</code>; otherwise it is an error (<code>&#x27;nothing&#x27; is not defined</code>).</li><li><code>typeof</code> is only for the checker: when the program runs, the variable behaves as <code>auto</code>.</li></ul>
-<hr><div class="pager"><a href="number_rules.html">&#10094; Previous</a><span></span><a href="operators.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="number_rules.html">&#10094; Previous</a><span></span><a href="type_tests.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

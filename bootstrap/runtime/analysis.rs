@@ -1943,6 +1943,30 @@ impl<'a> Checker<'a> {
 
     /// `(Type value)` and `Type name = literal`: the type must exist and a
     /// literal must fit in a sized number type.
+    /// The type of `value:is<T>` must exist.
+    fn check_type_word(&mut self, ty: &TypeName, line: usize) {
+        let name = ty.base.as_str();
+        let builtin = matches!(name, "string" | "bool" | "array" | "dictionary" | "optional" | "func") || crate::stdlib::is_numeric_type(name);
+        if !builtin && !name.contains('.') && !self.is_local(name) {
+            match self.global(name) {
+                Some(s) if matches!(s.kind, SymKind::Def | SymKind::Enum | SymKind::TypeAlias | SymKind::Interface) => {}
+                Some(s) => {
+                    let msg = format!("'{}' is not a type", s.name);
+                    self.error(line, name, msg);
+                }
+                None => {
+                    let mut types: Vec<String> = crate::stdlib::NUMERIC_TYPES.iter().map(|t| t.to_string()).collect();
+                    types.extend(["string", "bool", "array", "dictionary", "optional", "func"].iter().map(|t| t.to_string()));
+                    types.extend(self.index.symbols.iter().filter(|s| matches!(s.kind, SymKind::Def | SymKind::Enum)).map(|s| s.name.clone()));
+                    let help = crate::diag::closest(name, types.iter().map(String::as_str)).map(|c| format!("did you mean '{}'?", c));
+                    self.error_help(line, name, format!("unknown type '{}'", name), help);
+                }
+            }
+        } else {
+            self.check_type(ty, line);
+        }
+    }
+
     fn check_typed(&mut self, ty: &TypeName, value: &Expr, line: usize) {
         let name = ty.base.as_str();
         let builtin = matches!(name, "string" | "bool" | "array" | "dictionary") || crate::stdlib::is_numeric_type(name);
@@ -2461,6 +2485,12 @@ impl<'a> Checker<'a> {
                 self.expr(inner);
                 self.check_typed(ty, inner, e.line);
             }
+            ExprKind::Is(inner, types, _) => {
+                self.expr(inner);
+                for ty in types {
+                    self.check_type_word(ty, e.line);
+                }
+            }
             ExprKind::ArrayLit(items) | ExprKind::TypedCollection(_, items) => {
                 for i in items {
                     self.expr(i);
@@ -2540,7 +2570,7 @@ pub fn locals_at(program: &Program, index: &FileIndex, line: usize) -> Vec<Sym> 
                     found.push(decl.clone());
                 }
             }
-            ExprKind::Member(a, _) | ExprKind::Scope(a, _) | ExprKind::Unary(_, a) | ExprKind::Postfix(_, a) | ExprKind::Typed(_, a) => each(a),
+            ExprKind::Member(a, _) | ExprKind::Scope(a, _) | ExprKind::Unary(_, a) | ExprKind::Postfix(_, a) | ExprKind::Typed(_, a) | ExprKind::Is(a, _, _) => each(a),
             ExprKind::Index(a, b) | ExprKind::Binary(_, a, b) | ExprKind::Assign(_, a, b) => {
                 each(a);
                 each(b);
@@ -2754,6 +2784,10 @@ pub fn render_expr(e: &Expr) -> String {
         }
         ExprKind::TypedCollection(t, items) => format!("{}({})", t.render(), list(items)),
         ExprKind::Typed(t, inner) => format!("({} {})", t.render(), render_expr(inner)),
+        ExprKind::Is(inner, types, negate) => {
+            let types: Vec<String> = types.iter().map(TypeName::render).collect();
+            format!("{}:{}<{}>", render_expr(inner), if *negate { "isnt" } else { "is" }, types.join(" | "))
+        }
         ExprKind::Lambda(_) => "func (...) { ... }".into(),
         ExprKind::Comptime(_) => "comptime { ... }".into(),
     }
@@ -2764,7 +2798,7 @@ pub fn each_expr<'p>(program: &'p Program, f: &mut dyn FnMut(&'p Expr)) {
     fn expr<'p>(e: &'p Expr, f: &mut dyn FnMut(&'p Expr)) {
         f(e);
         match &e.kind {
-            ExprKind::Member(a, _) | ExprKind::Scope(a, _) | ExprKind::Unary(_, a) | ExprKind::Postfix(_, a) | ExprKind::Typed(_, a) => expr(a, f),
+            ExprKind::Member(a, _) | ExprKind::Scope(a, _) | ExprKind::Unary(_, a) | ExprKind::Postfix(_, a) | ExprKind::Typed(_, a) | ExprKind::Is(a, _, _) => expr(a, f),
             ExprKind::Index(a, b) | ExprKind::Binary(_, a, b) | ExprKind::Assign(_, a, b) => {
                 expr(a, f);
                 expr(b, f);

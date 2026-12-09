@@ -81,3 +81,5 @@
 (template_string "`" @string)
 (string) @string
 (comment) @comment
+
+(type_test_operator) @keyword.operator

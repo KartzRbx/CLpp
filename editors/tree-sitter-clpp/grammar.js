@@ -242,6 +242,7 @@ module.exports = grammar({
       $.scoped,
       $.parenthesized_expression,
       $.typed_value,
+      $.type_test,
       $.object,
       $.collection,
       $.typed_collection,
@@ -290,6 +291,16 @@ module.exports = grammar({
     scoped: ($) => prec(PREC.call, seq($._expression, '::', field('name', $.identifier))),
     parenthesized_expression: ($) => seq('(', $._expression, ')'),
     typed_value: ($) => seq('(', $.type, $._expression, ')'),
+    // `value:is<Hero>`, `value:isnt<string | number>`: no spaces around the `:`.
+    type_test: ($) => prec(PREC.call, seq(
+      $._expression,
+      token.immediate(':'),
+      field('operator', alias(token.immediate(choice('is', 'isnt')), $.type_test_operator)),
+      '<',
+      $.type,
+      repeat(seq('|', $.type)),
+      '>',
+    )),
     object: ($) => prec.dynamic(3, prec(PREC.call, seq(
       field('type', $.type),
       '{',

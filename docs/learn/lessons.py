@@ -286,6 +286,71 @@ post(0.1f32 .: " " .: 0.3f16)'''),
         ("error", '''u8 tooBig = 256u8'''),
     ]},
 
+    {"title": "Type Tests", "menu": "CL++ Type Tests", "blocks": [
+        ("p", "`value:is<Type>` asks, while the program runs, whether a value has a type: it gives `true` or `false`. `value:isnt<Type>` is the opposite. The value can be anything: a variable, a field, or what a function or method returns."),
+        ("syntax", '''value:is<Type>
+value:is<Type1 | Type2>
+value:isnt<Type>'''),
+        ("example", '''def Shape {
+    string Name
+}
+def Circle : Shape {
+    number Radius
+}
+def Square : Shape {
+    number Side
+}
+
+Shape Make(number n) {
+    if (n == 1) {
+        return Circle { Name = "wheel", Radius = 2 }
+    }
+    return Square { Name = "tile", Side = 3 }
+}
+
+Shape first = Make(1)
+post(first:is<Circle>)
+post(first:isnt<Circle>)
+post(Make(2):is<Circle | Square>)'''),
+        ("p", "Write it without spaces around the `:` (`a ? b : c` has them, so it stays a choice between values). `|` lists several types: the test is true when the value has any of them, and `:isnt<A | B>` when it has none."),
+        ("h2", "The type inside the if"),
+        ("p", "With one type, the checker remembers the test: inside `if (shape:is<Circle>)` the variable is a `Circle`, so its fields can be used. After `guard (shape:is<Square>) else { return }` it stays a `Square`, and `:isnt` works the other way round (the `else` part knows the type)."),
+        ("example", '''def Shape {
+    string Name
+}
+def Circle : Shape {
+    number Radius
+}
+
+void Describe(Shape shape) {
+    if (shape:is<Circle>) {
+        post(shape.Name .: " has radius " .: shape.Radius)
+    } else {
+        post(shape.Name .: " is not a circle")
+    }
+}
+
+Describe(Circle { Name = "wheel", Radius = 2 })
+Describe(Shape { Name = "blob" })'''),
+        ("h2", "What each type checks"),
+        ("table", [
+            ["Type", "true when the value"],
+            ["`string`, `bool`, `func`", "is a text, a bool, a function"],
+            ["`number`, `i8` .. `u64`", "is a whole number that fits that type (`300:is<u8>` is false)"],
+            ["`float`, `f64`, `f32`, `f16`", "is a float"],
+            ["`array<T>`, `dictionary<K, V>`", "is an array (dictionary) whose items (keys and values) are all of those types; `array` alone takes any items"],
+            ["`optional<T>`", "is `null` or a T"],
+            ["a def", "is an object of that def or of a def that inherits from it"],
+            ["an enum", "is one of its variants"],
+        ]),
+        ("p", "`null` is none of these types (except `optional<...>`), so `name:is<string>` is also a way to know that `name` is not null. Interfaces (`def Named = { string Name }`) are not tested: the test is false."),
+        ("h2", "Tests that cannot change"),
+        ("p", "The checker knows the declared type of the value. A test that can never be true is an error, because it is always a mistake:"),
+        ("error", '''string name = "Ana"
+post(name:is<number>)'''),
+        ("p", "A test that is always true (a `number` asked whether it is a `number`) is a warning. Types the checker does not follow, such as a type parameter `T`, are never reported."),
+    ]},
+
     # ------------------------------------------------------------------ operators
     {"title": "Operators", "menu": "CL++ Operators", "group": "Operators and Math", "blocks": [
         ("table", [

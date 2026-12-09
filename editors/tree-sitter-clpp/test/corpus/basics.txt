@@ -511,3 +511,48 @@ extern "c" void qsort(array<i32> items, u64 count, u64 size, func<Slot, Slot, i3
               (type_path
                 name: (identifier)))))
         name: (identifier)))))
+
+==================
+Type tests
+==================
+
+post(s:is<Circle>)
+if (x:isnt<string | array<number>>) {
+}
+post(a ? b : c)
+
+---
+
+(source_file
+  (expression_statement
+    (builtin_call
+      (arguments
+        (type_test
+          (identifier)
+          operator: (type_test_operator)
+          (type
+            (type_path
+              name: (identifier)))))))
+  (if_statement
+    (condition
+      (type_test
+        (identifier)
+        operator: (type_test_operator)
+        (type
+          (type_path
+            name: (identifier)))
+        (type
+          (type_path
+            name: (identifier))
+          (type_arguments
+            (type
+              (type_path
+                name: (identifier)))))))
+    consequence: (block))
+  (expression_statement
+    (builtin_call
+      (arguments
+        (ternary
+          (identifier)
+          (identifier)
+          (identifier))))))

@@ -111,6 +111,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="type_conversion.html">CL++ Type Conversion</a>
 <a href="number_rules.html">CL++ Number Rules</a>
 <a href="typeof.html">CL++ typeof</a>
+<a href="type_tests.html">CL++ Type Tests</a>
 <h4>Operators and Math</h4>
 <a class="on" href="operators.html">CL++ Operators</a>
 <a href="operator_precedence.html">CL++ Precedence</a>
@@ -213,7 +214,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Operators</h1><div class="pager"><a href="typeof.html">&#10094; Previous</a><span></span><a href="operator_precedence.html">Next &#10095;</a></div><hr>
+<main><h1>Operators</h1><div class="pager"><a href="type_tests.html">&#10094; Previous</a><span></span><a href="operator_precedence.html">Next &#10095;</a></div><hr>
 <table class="ref"><tr><th>Operator</th><th>Meaning</th><th>Example</th></tr><tr><td><code>+ - * / %</code></td><td>arithmetic</td><td><code>7 % 3</code> is <code>1</code></td></tr><tr><td><code>.:</code></td><td>join as text</td><td><code>&quot;a&quot; .: 1</code></td></tr><tr><td><code>== != &lt; &lt;= &gt; &gt;=</code></td><td>comparison</td><td><code>a == b</code></td></tr><tr><td><code>and or not</code></td><td>logic</td><td><code>a and not b</code></td></tr><tr><td><code>= += -= *= /= %=</code></td><td>assignment</td><td><code>x += 2</code></td></tr><tr><td><code>++ --</code></td><td>add or subtract one</td><td><code>i++</code></td></tr><tr><td><code>&amp; | ^ shl shr ~</code></td><td>bits</td><td><code>1 shl 4</code></td></tr><tr><td><code>a ? b : c</code></td><td>choose a value</td><td><code>hp &gt; 0 ? &quot;alive&quot; : &quot;dead&quot;</code></td></tr><tr><td><code>a .. b</code></td><td>range from a up to b</td><td><code>0 .. 5</code></td></tr></table>
 <div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">x</span> <span class="oper">=</span> <span class="num">10</span>
 <span class="var">x</span> <span class="oper">+=</span> <span class="num">5</span>
@@ -223,7 +224,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>((<span class="num">6</span> <span class="oper">&amp;</span> <span class="num">3</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> (<span class="num">6</span> <span class="oper">|</span> <span class="num">3</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> (<span class="num">1</span> <span class="kw">shl</span> <span class="num">4</span>))</code></pre></div><div class="output "><span>Output</span><pre>16
 big
 2 7 16</pre></div></div>
-<hr><div class="pager"><a href="typeof.html">&#10094; Previous</a><span></span><a href="operator_precedence.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="type_tests.html">&#10094; Previous</a><span></span><a href="operator_precedence.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

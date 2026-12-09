@@ -111,6 +111,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="type_conversion.html">CL++ Conversão de Tipos</a>
 <a href="number_rules.html">CL++ Regras dos Números</a>
 <a class="on" href="typeof.html">CL++ typeof</a>
+<a href="type_tests.html">CL++ Testes de Tipo</a>
 <h4>Operadores e Matemática</h4>
 <a href="operators.html">CL++ Operadores</a>
 <a href="operator_precedence.html">CL++ Precedência</a>
@@ -213,7 +214,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="reference.html">CL++ Referência</a>
 <a href="how_cl_is_built.html">Como a CL++ É Feita</a>
 <a href="exercises.html">CL++ Exercícios</a></aside>
-<main><h1>typeof</h1><div class="pager"><a href="number_rules.html">&#10094; Anterior</a><span></span><a href="operators.html">Próxima &#10095;</a></div><hr>
+<main><h1>typeof</h1><div class="pager"><a href="number_rules.html">&#10094; Anterior</a><span></span><a href="type_tests.html">Próxima &#10095;</a></div><hr>
 <p><code>typeof(nome)</code> é um tipo: o tipo com que uma variável foi declarada. Escreva onde vai um tipo, e a variável segue esse tipo. Mude a declaração original e todo <code>typeof</code> acompanha.</p>
 <div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">lives</span> <span class="oper">=</span> <span class="num">3</span>
 <span class="call">typeof</span>(<span class="var">lives</span>) <span class="var">extra</span> <span class="oper">=</span> <span class="num">2</span>
@@ -247,7 +248,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="call">typeof</span>(<span class="var">lives</span>) <span class="var">more</span> <span class="oper">=</span> <span class="str">&quot;five&quot;</span></code></pre></div><div class="output bad"><span>Erro</span><pre>error: &#x27;more&#x27;: expected number, got string
 help: convert the text with Text.toNumber(...)</pre></div></div>
 <ul><li>Dentro de <code>typeof(...)</code> vai uma variável, ou uma variável seguida de campos: <code>lives</code>, <code>hero.At</code>, <code>hero.At.X</code>. Chamadas e outras expressões não são permitidas.</li><li>A variável precisa ser declarada antes de ser usada em <code>typeof</code>; senão é um erro (<code>&#x27;nothing&#x27; is not defined</code>).</li><li><code>typeof</code> é só para o verificador: quando o programa roda, a variável se comporta como <code>auto</code>.</li></ul>
-<hr><div class="pager"><a href="number_rules.html">&#10094; Anterior</a><span></span><a href="operators.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
+<hr><div class="pager"><a href="number_rules.html">&#10094; Anterior</a><span></span><a href="type_tests.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

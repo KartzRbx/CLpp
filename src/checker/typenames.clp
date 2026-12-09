@@ -50,7 +50,7 @@ def TypeNameChecker {
         number i = 0
         while (i < len(written)) {
             string c = written[i .. i + 1]
-            if (c == "<" or c == ">" or c == "," or c == " " or c == "?" or c == "[" or c == "]" or c == "(" or c == ")") {
+            if (c == "<" or c == ">" or c == "," or c == " " or c == "?" or c == "[" or c == "]" or c == "(" or c == ")" or c == "|") {
                 if (current != "") {
                     push(names, current)
                 }
@@ -115,6 +115,10 @@ def TypeNameChecker {
     << Local variable declarations anywhere inside a function body.
     void Walk(Ast.Node node) {
         if (node.Kind == Ast.NodeKind::VariableDeclaration and not node.IsAuto and node.TypeName != "auto" and node.TypeName != "") {
+            @Check(node.TypeName, @LineOf(node))
+        }
+        << `value:is<Hero | Units.Tree>`: each type must exist.
+        if (node.Kind == Ast.NodeKind::IsExpression) {
             @Check(node.TypeName, @LineOf(node))
         }
         if (node.Kind == Ast.NodeKind::LambdaExpression) {

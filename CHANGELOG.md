@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- Testes de tipo: `valor:is<Tipo>` e `valor:isnt<Tipo>` dizem, com o programa rodando, se um valor (variável, campo ou retorno de função) tem o tipo; `|` aceita vários (`x:is<string | number>`). Dentro de `if (forma:is<Circulo>)` (e depois de `guard`) a variável passa a ser do tipo testado. O checker dá erro num teste que nunca pode passar e aviso num que sempre passa. Aula Type Tests.
 - `clpp-boot build game.clp --exe`: um executável só (a VM com o bytecode no fim), que roda o programa sem nada instalado. Em projeto, `clpp-boot build --exe` gera `build/<nome>.exe`.
 - FFI com structs e callbacks: `extern def Div { i32 Quot; i32 Rem }` é um def organizado como struct C (vai por ponteiro e o que o C escreve volta; como resultado, se couber em 8 bytes de inteiros). `array<i32>` (e outros números) vai como array C e é copiado de volta. Um parâmetro `func<Slot, Slot, i32>` recebe uma função ou lambda do CL++ que o C chama durante a chamada (`qsort`); um erro no callback vira erro da chamada. Funciona no `clpp-boot` e na VM.
 - Macros fase 2: `export macro` deixa outro arquivo usar a macro, chamada pelo nome do link (`Tools.clampTo!(hp, 0, 100)`). E `macro Describe(def T) { ... }` com `!derive(Describe)` em cima de um def escreve métodos para ele: `fields!(T, f) { ... }` repete o bloco para cada campo e `nameof!(...)` dá o nome como texto. Os dois parsers também aceitam um `;` sozinho como comando vazio.

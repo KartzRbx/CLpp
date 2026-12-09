@@ -1116,6 +1116,24 @@ impl<'a> Parser<'a> {
                 left = Expr { kind: ExprKind::Index(Box::new(left), Box::new(index)), line };
                 continue;
             }
+            // `value:is<Hero>` / `value:isnt<string | number>`, written
+            // without spaces (a ternary's `:` has them).
+            if self.is_sym(":")
+                && self.tok().start == self.toks[self.pos - 1].end
+                && matches!(self.at(self.pos + 1).text.as_str(), "is" | "isnt")
+                && self.at(self.pos + 1).start == self.tok().end
+                && self.is_sym_at(self.pos + 2, "<")
+            {
+                let negate = self.at(self.pos + 1).text == "isnt";
+                self.pos += 3;
+                let mut types = vec![self.type_name()?];
+                while self.eat_sym("|") {
+                    types.push(self.type_name()?);
+                }
+                self.expect_sym(">")?;
+                left = Expr { kind: ExprKind::Is(Box::new(left), types, negate), line };
+                continue;
+            }
             if (self.is_sym("++") || self.is_sym("--")) && self.same_line() && 11 >= min {
                 let op = self.tok().text.clone();
                 self.pos += 1;

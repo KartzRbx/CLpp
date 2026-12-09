@@ -608,6 +608,8 @@ impl<'a> TypeChecker<'a> {
             }
             ExprKind::Binary(op, a, b) if op == "!=" => self.null_compared(a, b),
             ExprKind::Unary(op, inner) if op == "not" => self.narrowed_when_false(inner),
+            // `if (shape:is<Circle>)`: shape is a Circle inside.
+            ExprKind::Is(inner, types, false) => self.narrowed_to(inner, types),
             // `if (ctx)` is `if (ctx != null)`; `if (box.Item)` too.
             ExprKind::Ident(_) | ExprKind::Member(..) => self.null_compared(cond, &Expr { kind: ExprKind::Null, line: cond.line }),
             _ => Vec::new(),
@@ -652,7 +654,63 @@ impl<'a> TypeChecker<'a> {
             }
             ExprKind::Binary(op, a, b) if op == "==" => self.null_compared(a, b),
             ExprKind::Unary(op, inner) if op == "not" => self.narrowed(inner),
+            ExprKind::Is(inner, types, true) => self.narrowed_to(inner, types),
             _ => Vec::new(),
+        }
+    }
+
+    /// `x:is<Circle>` with one type: the path `x` has that type.
+    fn narrowed_to(&self, value: &Expr, types: &[TypeName]) -> Vec<(String, String)> {
+        match (Self::path_key(value), types) {
+            (Some(key), [t]) => vec![(key, canon(&t.render(), self.index))],
+            _ => Vec::new(),
+        }
+    }
+
+    /// Whether a value of type `value` can have the type `target`: NEVER,
+    /// MAYBE or ALWAYS (only numbers and bools, which are never null).
+    fn is_verdict(&self, value: &str, target: &str) -> u8 {
+        if value == UNKNOWN || target == UNKNOWN || value == "null" {
+            return MAYBE;
+        }
+        if let Some(inner) = optional_inner(value) {
+            return self.is_verdict(&inner, target).min(MAYBE);
+        }
+        if let Some(inner) = optional_inner(target) {
+            return self.is_verdict(value, &inner);
+        }
+        let (vk, tk) = (self.type_kind(value), self.type_kind(target));
+        if vk.is_empty() || tk.is_empty() {
+            return MAYBE;
+        }
+        if value == target {
+            return if matches!(vk, "int" | "float" | "bool") { ALWAYS } else { MAYBE };
+        }
+        if vk == "def" && tk == "def" {
+            return if self.is_subclass(value, target) || self.is_subclass(target, value) { MAYBE } else { NEVER };
+        }
+        if vk == tk {
+            MAYBE
+        } else {
+            NEVER
+        }
+    }
+
+    /// "int", "float", "string", "bool", "array", "dictionary", "func",
+    /// "def", or "" when the checker does not follow it (enums, interfaces,
+    /// type parameters).
+    fn type_kind(&self, t: &str) -> &'static str {
+        let base = split_type(t).0;
+        match base.as_str() {
+            "float" | "f64" | "f32" | "f16" => "float",
+            b if crate::stdlib::is_numeric_type(b) => "int",
+            "string" => "string",
+            "bool" => "bool",
+            "array" => "array",
+            "dictionary" => "dictionary",
+            "func" => "func",
+            _ if self.def_sym(t).is_some() => "def",
+            _ => "",
         }
     }
 
@@ -1507,6 +1565,27 @@ impl<'a> TypeChecker<'a> {
                 self.expr(inner, None);
                 canon(&ty.render(), self.index)
             }
+            ExprKind::Is(inner, types, negate) => {
+                let value = self.expr(inner, None);
+                let verdicts: Vec<u8> = types.iter().map(|t| self.is_verdict(&value, &canon(&t.render(), self.index))).collect();
+                let word = if *negate { "isnt" } else { "is" };
+                if verdicts.iter().all(|v| *v == NEVER) {
+                    self.error(
+                        e.line,
+                        word,
+                        format!("this type test is always {}: the value is a {}", if *negate { "true" } else { "false" }, show(&value)),
+                        Some("the value can never have that type; remove the test or check another value".into()),
+                    );
+                } else if verdicts.iter().any(|v| *v == ALWAYS) {
+                    self.warning(
+                        e.line,
+                        word,
+                        format!("this type test is always {}: the value is already a {}", if *negate { "false" } else { "true" }, show(&value)),
+                        None,
+                    );
+                }
+                "bool".into()
+            }
         }
     }
 
@@ -1838,3 +1917,8 @@ fn condition_help(t: &str) -> Option<String> {
         None
     }
 }
+
+/// What `value:is<T>` can give, as the checker sees it.
+const NEVER: u8 = 0;
+const MAYBE: u8 = 1;
+const ALWAYS: u8 = 2;

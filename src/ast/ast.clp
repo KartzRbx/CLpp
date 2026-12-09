@@ -48,7 +48,10 @@ export enum class NodeKind {
     << `catch (Type name) { }`: Name is the binding, TypeName the type ("" catches everything).
     CatchClause,
     << `comptime { ... }`: one child, the Block; run by the compiler.
-    ComptimeExpression
+    ComptimeExpression,
+    << `value:is<Hero>` / `value:isnt<string | number>`: Name is "is" or
+    << "isnt", TypeName the types joined by "|", one child (the value).
+    IsExpression
 }
 
 export def DocTag {
