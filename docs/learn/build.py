@@ -474,30 +474,6 @@ const on=document.querySelector('aside a.on');if(on)on.scrollIntoView({block:'ce
 """
 
 
-def blue_icon(source, target):
-    """The logo in the site's blue: the hue of each pixel turned from red to
-    blue. Without Pillow, the logo is copied as it is."""
-    try:
-        from PIL import Image
-    except ImportError:
-        shutil.copy(source, target)
-        return
-    import colorsys
-    im = Image.open(source).convert("RGBA")
-    pixels = im.load()
-    for y in range(im.height):
-        for x in range(im.width):
-            r, g, b, a = pixels[x, y]
-            if a == 0:
-                continue
-            h, l, sat = colorsys.rgb_to_hls(r / 255, g / 255, b / 255)
-            if sat > 0.25:
-                h = (h + 0.6) % 1.0
-            nr, ng, nb = colorsys.hls_to_rgb(h, l, sat)
-            pixels[x, y] = (round(nr * 255), round(ng * 255), round(nb * 255), a)
-    im.save(target)
-
-
 def page(lesson, index, lessons, sidebar_html, name):
     """`name`: this page's file name, the same in both languages."""
     ui = LANG.ui
@@ -562,9 +538,9 @@ def main():
     build_language("en", out)
     pt = build_language("pt", out / "pt")
     examples = sum(1 for lesson in LESSONS for b in lesson["blocks"] if b[0] in ("example", "error"))
-    icon = ROOT / "editors" / "vscode" / "images" / "icon.png"
-    if icon.exists():
-        blue_icon(icon, out / "icon.png")
+    # The CL++ glasses, the same file as the VS Code extension icon.
+    icon = ROOT / "editors" / "vscode" / "images" / "icon-glasses.png"
+    shutil.copy(icon, out / "icon.png")
     print(f"{'checked' if check else 'built'} {len(LESSONS)} pages, {examples} examples run" + ("" if check else f" -> {out.relative_to(ROOT)}"))
     if pt.missing:
         print(f"pt: {len(pt.missing)} text(s) not translated yet (python docs/learn/build.py --todo)")

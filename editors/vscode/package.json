@@ -1,8 +1,8 @@
 {
   "name": "clpp-dev",
-  "displayName": "CL++ (self-hosted)",
-  "description": "CL++ self-hosted dialect: highlighting, snippets, diagnostics, hover, go to definition, outline, completion, references, rename, signature help, quick fixes, inlay hints, formatting, a debugger, a REPL and color swatches via clpp-boot.",
-  "version": "0.1.0",
+  "displayName": "CL++",
+  "description": "The CL++ language: highlighting, snippets, diagnostics, hover, go to definition, outline, completion, references, rename, signature help, quick fixes, inlay hints, formatting, a debugger, a REPL and color swatches via clpp-boot.",
+  "version": "0.1.1",
   "publisher": "kartzrbx",
   "license": "MIT",
   "engines": {
@@ -27,8 +27,8 @@
         ],
         "configuration": "./language-configuration.json",
         "icon": {
-          "light": "./images/clp-file.png",
-          "dark": "./images/clp-file.png"
+          "light": "./images/clp-file-glasses.png",
+          "dark": "./images/clp-file-glasses.png"
         }
       }
     ],
@@ -48,20 +48,20 @@
     "commands": [
       {
         "command": "clppDev.runFile",
-        "title": "CL++ (self-hosted): Run File",
+        "title": "CL++: Run File",
         "icon": "$(play)"
       },
       {
         "command": "clppDev.runTests",
-        "title": "CL++ (self-hosted): Run Tests"
+        "title": "CL++: Run Tests"
       },
       {
         "command": "clppDev.repl",
-        "title": "CL++ (self-hosted): Open REPL"
+        "title": "CL++: Open REPL"
       },
       {
         "command": "clppDev.restartServer",
-        "title": "CL++ (self-hosted): Restart Language Server"
+        "title": "CL++: Restart Language Server"
       }
     ],
     "keybindings": [
@@ -72,7 +72,7 @@
       }
     ],
     "configuration": {
-      "title": "CL++ (self-hosted)",
+      "title": "CL++",
       "properties": {
         "clppDev.serverPath": {
           "type": "string",
@@ -83,6 +83,36 @@
           "type": "boolean",
           "default": false,
           "description": "Log language server messages to the CL++ output channel."
+        },
+        "clppDev.discord.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show \"Playing CL++\" on Discord (Rich Presence) while a .clp file is open. Needs the Discord desktop app."
+        },
+        "clppDev.discord.clientId": {
+          "type": "string",
+          "default": "",
+          "description": "Application ID of the CL++ app in the Discord Developer Portal. Empty: Rich Presence is off."
+        },
+        "clppDev.discord.largeImage": {
+          "type": "string",
+          "default": "clpp",
+          "description": "Name of the Rich Presence art asset uploaded to that Discord app."
+        },
+        "clppDev.discord.showFileName": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the name of the file being edited on Discord."
+        },
+        "clppDev.discord.showWorkspace": {
+          "type": "boolean",
+          "default": true,
+          "description": "Show the workspace name on Discord."
+        },
+        "clppDev.discord.showGitHubButton": {
+          "type": "boolean",
+          "default": true,
+          "description": "Add a \"CL++ on GitHub\" button to the Discord profile card."
         }
       }
     },
@@ -156,7 +186,7 @@
       }
     ]
   },
-  "icon": "images/icon.png",
+  "icon": "images/icon-glasses.png",
   "repository": {
     "type": "git",
     "url": "https://github.com/KartzRbx/CLpp.git"

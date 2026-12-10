@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="docs/brand/clpp-icon.svg" alt="CL++" width="160">
+
 # CL++
 
 **Uma linguagem tipada e fácil de ler para jogos e ferramentas, com o compilador escrito nela mesma.**

@@ -16,7 +16,7 @@ import zipfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-FILES = ["package.json", "extension.js", "client.js", "colors.js", "language-configuration.json", "README.md"]
+FILES = ["package.json", "extension.js", "client.js", "colors.js", "discord.js", "language-configuration.json", "README.md"]
 FOLDERS = ["syntaxes", "snippets", "images"]
 
 

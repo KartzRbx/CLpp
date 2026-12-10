@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-30.5 -33.5 329.4 329.4">
+  <title>CL++</title>
+  <rect x="-30.5" y="-33.5" width="329.4" height="329.4" rx="72.5" fill="#16161D"/>
+  <g fill="none" stroke="#A3E635" stroke-linecap="round" stroke-linejoin="round" transform="rotate(15 128 128)">
+    <circle cx="74" cy="132" r="40" stroke-width="14"/>
+    <circle cx="182" cy="132" r="40" stroke-width="14"/>
+    <path d="M114 126C120 110 136 110 142 126" stroke-width="12"/>
+    <path d="M34 122C26 118 20 112 16 104" stroke-width="12"/>
+    <path d="M222 122C230 118 236 112 240 104" stroke-width="12"/>
+    <path d="M70 112V144M54 128H86" stroke-width="11"/>
+    <path d="M178 112V144M162 128H194" stroke-width="11"/>
+  </g>
+</svg>

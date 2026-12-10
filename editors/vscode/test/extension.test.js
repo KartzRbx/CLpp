@@ -85,6 +85,8 @@ const vscode = {
     createOutputChannel: () => ({ appendLine: (t) => console.log('   [output] ' + t), dispose() {} }),
     showErrorMessage: (t) => console.log('   [error] ' + t),
     showWarningMessage: () => {},
+    onDidChangeActiveTextEditor: () => ({ dispose() {} }),
+    activeTextEditor: undefined,
     terminals: [],
   },
   workspace: {

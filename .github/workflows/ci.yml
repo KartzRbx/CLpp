@@ -42,6 +42,9 @@ jobs:
       - name: VS Code extension
         run: node editors/vscode/test/extension.test.js
 
+      - name: Discord Rich Presence
+        run: node editors/vscode/test/discord.test.js
+
       - name: Package the VS Code extension for this platform
         run: python editors/vscode/package.py
 

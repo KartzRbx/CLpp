@@ -39,13 +39,36 @@ The extension looks for the server in this order:
 2. `bootstrap/target/release/clpp-boot(.exe)` in the open workspace;
 3. `clpp-boot` on `PATH`.
 
+## Discord Rich Presence
+
+While a `.clp` file is open, Discord shows **Playing CL++** with the CL++ icon, the file
+and the workspace. The extension talks only to the Discord desktop app on your
+computer (its local IPC socket). It needs a Discord application, made once:
+
+1. Open the [Discord Developer Portal](https://discord.com/developers/applications),
+   click **New Application** and name it `CL++` (Discord shows this name after "Playing").
+2. In **Rich Presence → Art Assets**, upload `docs/brand/clpp-icon-tile.png` with the
+   name `clpp`.
+3. Copy the **Application ID** into the `clppDev.discord.clientId` setting.
+
+| Setting | Default | What it does |
+| --- | --- | --- |
+| `clppDev.discord.enabled` | `true` | turns Rich Presence on or off |
+| `clppDev.discord.clientId` | empty | the Application ID; empty means off |
+| `clppDev.discord.largeImage` | `clpp` | the name of the art asset |
+| `clppDev.discord.showFileName` | `true` | shows "Editing Main.clp" (else "Editing a CL++ file") |
+| `clppDev.discord.showWorkspace` | `true` | shows the folder name (else the line count) |
+| `clppDev.discord.showGitHubButton` | `true` | adds a "CL++ on GitHub" button |
+
 ## Test
 
 ```bash
 ELECTRON_RUN_AS_NODE=1 code-path/Code.exe editors/vscode/test/extension.test.js
 ```
 
-The test loads `extension.js` with a fake `vscode` module, starts the real server and
+`test/discord.test.js` checks Rich Presence against a fake Discord.
+
+The extension test loads `extension.js` with a fake `vscode` module, starts the real server and
 checks diagnostics, hover, go to definition, outline and completion on
 `src/parser/parser.clp`.
 

@@ -6,11 +6,13 @@ const fs = require('fs');
 const path = require('path');
 const { LspClient } = require('./client');
 const colors = require('./colors');
+const { DiscordPresence } = require('./discord');
 
 let client = null;
 let extensionPath = __dirname;
 let output = null;
 let diagnostics = null;
+let presence = null;
 const versions = new Map();
 
 function serverPath() {
@@ -398,10 +400,39 @@ function activate(context) {
     })
   );
 
+  presence = new DiscordPresence(discordSettings, (text) => output.appendLine(text));
+  const showPresence = () => {
+    const editor = vscode.window.activeTextEditor;
+    presence.update(editor && editor.document.languageId === 'clpp' ? editor.document : null);
+  };
+  context.subscriptions.push(
+    vscode.window.onDidChangeActiveTextEditor(showPresence),
+    vscode.workspace.onDidChangeConfiguration((e) => {
+      if (e.affectsConfiguration('clppDev.discord')) showPresence();
+    }),
+    { dispose: () => presence.dispose() }
+  );
+  showPresence();
+
   return startServer();
 }
 
+/** Discord Rich Presence settings (clppDev.discord.*). */
+function discordSettings() {
+  const c = vscode.workspace.getConfiguration('clppDev.discord');
+  return {
+    enabled: c.get('enabled', true),
+    clientId: c.get('clientId', ''),
+    showFileName: c.get('showFileName', true),
+    showWorkspace: c.get('showWorkspace', true),
+    largeImage: c.get('largeImage', 'clpp'),
+    buttonUrl: c.get('showGitHubButton', true) ? 'https://github.com/KartzRbx/CLpp' : '',
+    workspace: vscode.workspace.name || '',
+  };
+}
+
 function deactivate() {
+  if (presence) presence.dispose();
   return stopServer();
 }
 
