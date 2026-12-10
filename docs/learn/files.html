@@ -224,6 +224,38 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 first line
 second line</pre></div></div>
 <div class="note"><strong>Note:</strong> For safety, paths may not contain <code>..</code>.</div>
+<h2>Reading, changing and writing back</h2>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">fs</span> <span class="decl">as</span> <span class="name">Fs</span>
+<span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">text</span> <span class="decl">as</span> <span class="name">Text</span>
+
+<span class="ns">Fs</span><span class="punct">.</span><span class="call">write</span>(<span class="str">&quot;scores.txt&quot;</span><span class="punct">,</span> <span class="str">&quot;Ada 120\nLin 95&quot;</span>)
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">lines</span> <span class="oper">=</span> <span class="ns">Text</span><span class="punct">.</span><span class="call">split</span>(<span class="ns">Fs</span><span class="punct">.</span><span class="call">read</span>(<span class="str">&quot;scores.txt&quot;</span>)<span class="punct">,</span> <span class="str">&quot;\n&quot;</span>)
+<span class="fn">push</span>(<span class="var">lines</span><span class="punct">,</span> <span class="str">&quot;Bia 130&quot;</span>)
+<span class="ns">Fs</span><span class="punct">.</span><span class="call">write</span>(<span class="str">&quot;scores.txt&quot;</span><span class="punct">,</span> <span class="ns">Text</span><span class="punct">.</span><span class="call">join</span>(<span class="var">lines</span><span class="punct">,</span> <span class="str">&quot;\n&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Fs</span><span class="punct">.</span><span class="call">read</span>(<span class="str">&quot;scores.txt&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>Ada 120
+Lin 95
+Bia 130</pre></div></div>
+<h2>Checking before reading</h2>
+<p>Reading a file that does not exist is an error. Check with <code>Fs.exists</code>, for example to start a new save when there is none.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">fs</span> <span class="decl">as</span> <span class="name">Fs</span>
+<span class="ty">string</span> <span class="call">Load</span>(<span class="ty">string</span> <span class="var">path</span>) {
+    <span class="kw">guard</span> (<span class="ns">Fs</span><span class="punct">.</span><span class="call">exists</span>(<span class="var">path</span>)) <span class="kw">else</span> {
+        <span class="kw">return</span> <span class="str">&quot;new game&quot;</span>
+    }
+    <span class="kw">return</span> <span class="ns">Fs</span><span class="punct">.</span><span class="call">read</span>(<span class="var">path</span>)
+}
+<span class="fn">post</span>(<span class="call">Load</span>(<span class="str">&quot;missing-save.txt&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>new game</pre></div></div>
+<h2>Saving structured data</h2>
+<p>Combine with <code>@clpp.json</code> to save dictionaries and arrays, and with <code>@clpp.path</code> to build file names.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">fs</span> <span class="decl">as</span> <span class="name">Fs</span>
+<span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">json</span> <span class="decl">as</span> <span class="name">Json</span>
+<span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">path</span> <span class="decl">as</span> <span class="name">Path</span>
+
+<span class="ty">string</span> <span class="var">file</span> <span class="oper">=</span> <span class="ns">Path</span><span class="punct">.</span><span class="call">join</span>(<span class="str">&quot;.&quot;</span><span class="punct">,</span> <span class="str">&quot;slot1.json&quot;</span>)
+<span class="ns">Fs</span><span class="punct">.</span><span class="call">write</span>(<span class="var">file</span><span class="punct">,</span> <span class="ns">Json</span><span class="punct">.</span><span class="call">stringify</span>({ <span class="name">Level</span> <span class="oper">=</span> <span class="num">4</span><span class="punct">,</span> <span class="name">Gold</span> <span class="oper">=</span> <span class="num">250</span> }))
+<span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">save</span> <span class="oper">=</span> <span class="ns">Json</span><span class="punct">.</span><span class="call">parse</span>(<span class="ns">Fs</span><span class="punct">.</span><span class="call">read</span>(<span class="var">file</span>))
+<span class="fn">post</span>(<span class="var">save</span>[<span class="str">&quot;Gold&quot;</span>])</code></pre></div><div class="output "><span>Output</span><pre>250</pre></div></div>
+<div class="note"><strong>Note:</strong> Paths are relative to the folder where the program runs. Text is read and written as UTF-8.</div>
 <hr><div class="pager"><a href="json.html">&#10094; Previous</a><span></span><a href="compile_and_run.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

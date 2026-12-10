@@ -221,6 +221,43 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="kw">for</span> (<span class="ty">string</span> <span class="var">word</span> <span class="kw">in</span> <span class="var">words</span>) {
     <span class="fn">post</span>(<span class="var">word</span>)
 }</code></pre></div><div class="output "><span>Output</span><pre>received 0 arguments</pre></div></div>
+<h2>Running with arguments</h2>
+<p>Everything written after the file name is passed to the program, as text: <code>clpp-boot tool.clp copy a.txt b.txt</code> gives <code>{ &quot;copy&quot;, &quot;a.txt&quot;, &quot;b.txt&quot; }</code>. A compiled program gets them the same way: <code>clpp-vm tool.clpb copy a.txt b.txt</code>, or <code>tool.exe copy a.txt b.txt</code> for an executable.</p>
+<p>On this site the examples run without arguments, so <code>args()</code> is empty here.</p>
+<h2>A small command-line tool</h2>
+<p>Check how many arguments came, read them by position, and convert numbers with <code>Text.toNumber</code> (after <code>Text.isNumber</code>, so a typo gives a clear message instead of an error).</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">text</span> <span class="decl">as</span> <span class="name">Text</span>
+
+<span class="ty">void</span> <span class="call">Run</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">words</span>) {
+    <span class="kw">guard</span> (<span class="fn">len</span>(<span class="var">words</span>) <span class="oper">&gt;=</span> <span class="num">2</span>) <span class="kw">else</span> {
+        <span class="fn">post</span>(<span class="str">&quot;usage: clpp-boot calc.clp &lt;add|mul&gt; &lt;numbers...&gt;&quot;</span>)
+        <span class="kw">return</span>
+    }
+    <span class="ty">string</span> <span class="var">command</span> <span class="oper">=</span> <span class="var">words</span>[<span class="num">0</span>]
+    <span class="ty">number</span> <span class="var">result</span> <span class="oper">=</span> <span class="var">command</span> <span class="oper">==</span> <span class="str">&quot;mul&quot;</span> <span class="oper">?</span> <span class="num">1</span> <span class="oper">:</span> <span class="num">0</span>
+    <span class="kw">for</span> (<span class="ty">string</span> <span class="var">word</span> <span class="kw">in</span> <span class="var">words</span>[<span class="num">1</span> <span class="op">..</span> <span class="fn">len</span>(<span class="var">words</span>)]) {
+        <span class="kw">guard</span> (<span class="ns">Text</span><span class="punct">.</span><span class="call">isNumber</span>(<span class="var">word</span>)) <span class="kw">else</span> {
+            <span class="fn">post</span>(<span class="str">&quot;not a number: &quot;</span> <span class="op">.:</span> <span class="var">word</span>)
+            <span class="kw">return</span>
+        }
+        <span class="ty">number</span> <span class="var">n</span> <span class="oper">=</span> <span class="ns">Text</span><span class="punct">.</span><span class="call">toNumber</span>(<span class="var">word</span>)
+        <span class="var">result</span> <span class="oper">=</span> <span class="var">command</span> <span class="oper">==</span> <span class="str">&quot;mul&quot;</span> <span class="oper">?</span> <span class="var">result</span> <span class="oper">*</span> <span class="var">n</span> <span class="oper">:</span> <span class="var">result</span> <span class="oper">+</span> <span class="var">n</span>
+    }
+    <span class="fn">post</span>(<span class="var">result</span>)
+}
+
+<span class="call">Run</span>(<span class="fn">args</span>())
+<span class="comment">&lt;&lt; What the program does with arguments:</span>
+<span class="call">Run</span>({ <span class="str">&quot;add&quot;</span><span class="punct">,</span> <span class="str">&quot;2&quot;</span><span class="punct">,</span> <span class="str">&quot;3&quot;</span><span class="punct">,</span> <span class="str">&quot;4&quot;</span> })
+<span class="call">Run</span>({ <span class="str">&quot;mul&quot;</span><span class="punct">,</span> <span class="str">&quot;2&quot;</span><span class="punct">,</span> <span class="str">&quot;x&quot;</span> })</code></pre></div><div class="output "><span>Output</span><pre>usage: clpp-boot calc.clp &lt;add|mul&gt; &lt;numbers...&gt;
+9
+not a number: x</pre></div></div>
+<h2>Flags</h2>
+<p>Options such as <code>--verbose</code> are just words in the array; look for them with <code>find</code>.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">words</span> <span class="oper">=</span> { <span class="str">&quot;build&quot;</span><span class="punct">,</span> <span class="str">&quot;--verbose&quot;</span><span class="punct">,</span> <span class="str">&quot;game.clp&quot;</span> }
+<span class="ty">bool</span> <span class="var">verbose</span> <span class="oper">=</span> <span class="fn">find</span>(<span class="var">words</span><span class="punct">,</span> <span class="str">&quot;--verbose&quot;</span>) <span class="oper">&gt;=</span> <span class="num">0</span>
+<span class="fn">post</span>(<span class="var">verbose</span>)</code></pre></div><div class="output "><span>Output</span><pre>true</pre></div></div>
+<div class="tip"><strong>Tip:</strong> Also see <code>@clpp.env</code> for settings that come from environment variables and <code>@clpp.io</code> for reading what the user types.</div>
 <hr><div class="pager"><a href="recursion.html">&#10094; Previous</a><span></span><a href="lambdas.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

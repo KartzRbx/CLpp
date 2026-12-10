@@ -231,6 +231,40 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
     &quot;map&quot;
   ]
 }</pre></div></div>
+<h2>Salvando e carregando um jogo</h2>
+<p><code>Json.stringify</code> transforma valores em texto que você pode gravar num arquivo, e <code>Json.parse</code> os lê de volta. <code>Json.pretty</code> escreve o mesmo com quebras de linha, mais fácil de ler e de editar à mão.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">json</span> <span class="decl">as</span> <span class="name">Json</span>
+<span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="var">any</span><span class="oper">&gt;</span> <span class="var">save</span> <span class="oper">=</span> { <span class="name">Level</span> <span class="oper">=</span> <span class="num">3</span><span class="punct">,</span> <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Ada&quot;</span><span class="punct">,</span> <span class="name">Items</span> <span class="oper">=</span> { <span class="str">&quot;sword&quot;</span><span class="punct">,</span> <span class="str">&quot;key&quot;</span> } }
+<span class="ty">string</span> <span class="var">text</span> <span class="oper">=</span> <span class="ns">Json</span><span class="punct">.</span><span class="call">stringify</span>(<span class="var">save</span>)
+<span class="fn">post</span>(<span class="var">text</span>)
+<span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="var">any</span><span class="oper">&gt;</span> <span class="var">loaded</span> <span class="oper">=</span> <span class="ns">Json</span><span class="punct">.</span><span class="call">parse</span>(<span class="var">text</span>)
+<span class="fn">post</span>(<span class="var">loaded</span>[<span class="str">&quot;Name&quot;</span>])
+<span class="fn">post</span>(<span class="ns">Json</span><span class="punct">.</span><span class="call">pretty</span>(<span class="var">loaded</span>))</code></pre></div><div class="output "><span>Saída</span><pre>{&quot;Level&quot;:3,&quot;Name&quot;:&quot;Ada&quot;,&quot;Items&quot;:[&quot;sword&quot;,&quot;key&quot;]}
+Ada
+{
+  &quot;Level&quot;: 3,
+  &quot;Name&quot;: &quot;Ada&quot;,
+  &quot;Items&quot;: [
+    &quot;sword&quot;,
+    &quot;key&quot;
+  ]
+}</pre></div></div>
+<h2>No que cada valor JSON se transforma</h2>
+<table class="ref"><tr><th>JSON</th><th>CL++</th></tr><tr><td><code>{ ... }</code></td><td><code>dictionary&lt;string, ...&gt;</code></td></tr><tr><td><code>[ ... ]</code></td><td><code>array&lt;...&gt;</code></td></tr><tr><td><code>12</code></td><td><code>number</code></td></tr><tr><td><code>1.5</code></td><td><code>float</code></td></tr><tr><td><code>&quot;text&quot;</code></td><td><code>string</code></td></tr><tr><td><code>true</code> / <code>false</code></td><td><code>bool</code></td></tr><tr><td><code>null</code></td><td><code>null</code></td></tr></table>
+<h2>Lendo dados que você não controla</h2>
+<p>JSON vindo de um arquivo ou de uma API web pode ter qualquer formato. Leia como <code>any</code> e confira com <code>:is</code> antes de usar, para que um campo faltando ou errado dê uma mensagem clara.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">json</span> <span class="decl">as</span> <span class="name">Json</span>
+<span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="var">any</span><span class="oper">&gt;</span> <span class="var">data</span> <span class="oper">=</span> <span class="ns">Json</span><span class="punct">.</span><span class="call">parse</span>(<span class="str">&quot;{\&quot;hp\&quot;: 30, \&quot;name\&quot;: 5}&quot;</span>)
+<span class="var">any</span> <span class="var">hp</span> <span class="oper">=</span> <span class="var">data</span>[<span class="str">&quot;hp&quot;</span>]
+<span class="var">any</span> <span class="var">name</span> <span class="oper">=</span> <span class="var">data</span>[<span class="str">&quot;name&quot;</span>]
+<span class="kw">if</span> (<span class="var">hp</span><span class="oper">:</span><span class="var">is</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;hp &quot;</span> <span class="op">.:</span> <span class="var">hp</span>)
+}
+<span class="kw">if</span> (<span class="var">name</span><span class="oper">:</span><span class="var">isnt</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;name is missing or not text&quot;</span>)
+}</code></pre></div><div class="output "><span>Saída</span><pre>hp 30
+name is missing or not text</pre></div></div>
+<div class="note"><strong>Nota:</strong> Texto que não é JSON válido é um erro; capture com <code>try</code>/<code>catch</code> quando o texto vier de fora.</div>
 <hr><div class="pager"><a href="time.html">&#10094; Anterior</a><span></span><a href="files.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

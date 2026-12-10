@@ -19,7 +19,7 @@ def _catalog():
     """(module, member, signature, description) from stdlib.rs."""
     text = (ROOT / "bootstrap" / "runtime" / "stdlib.rs").read_text(encoding="utf-8")
     body = text[text.index("pub const CATALOG"):]
-    body = body[: body.index("];")]
+    body = body[: body.index("\n];")]  # a description may contain "];"
     return re.findall(r'\(\s*"(\w+)",\s*"(\w+)",\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"\s*\)', body)
 
 
@@ -27,7 +27,7 @@ def _builtins():
     """(name, signature, description) from analysis.rs BUILTINS."""
     text = (ROOT / "bootstrap" / "runtime" / "analysis.rs").read_text(encoding="utf-8")
     body = text[text.index("pub const BUILTINS"):]
-    body = body[: body.index("];")]
+    body = body[: body.index("\n];")]  # a description may contain "];"
     return re.findall(r'\(\s*"(\w+)",\s*"((?:[^"\\]|\\.)*)",\s*"((?:[^"\\]|\\.)*)"\s*\)', body)
 
 
@@ -343,7 +343,7 @@ TITLES = {
 }
 
 
-from api_reference_more import MORE_EXAMPLES, MORE_INTRO, MORE_MODULES, MORE_NOTES, MORE_TITLES  # noqa: E402
+from api_reference_more import MORE_EXAMPLES, MORE_INTRO, MORE_MODULES, MORE_NOTES, MORE_TITLES, PRACTICE  # noqa: E402
 
 EXAMPLES.update(MORE_EXAMPLES)
 NOTES.update(MORE_NOTES)
@@ -382,6 +382,7 @@ def api_lessons():
         title, menu = TITLES[module]
         blocks = list(MODULE_INTRO[module])
         blocks.append(("table", [["Member", "What it does"]] + [[f"`{_unescape(sig)}`", _unescape(desc)] for _, _, sig, desc in entries]))
+        blocks += PRACTICE.get(module, [])
         for _, member, signature, desc in entries:
             key = f"{module}.{member}"
             if key not in EXAMPLES:

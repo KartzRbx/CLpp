@@ -243,6 +243,43 @@ false
 visit a
 visit z
 3</pre></div></div>
+<h2>Passing a collection to a function</h2>
+<p>A function receives the same array, not a copy: changes made inside are seen by the caller. Copy with <code>Table.copy</code> when the function must not change the original.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">table</span> <span class="decl">as</span> <span class="name">Table</span>
+<span class="ty">void</span> <span class="call">AddBonus</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">scores</span>) {
+    <span class="fn">push</span>(<span class="var">scores</span><span class="punct">,</span> <span class="num">100</span>)
+}
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">mine</span> <span class="oper">=</span> { <span class="num">1</span><span class="punct">,</span> <span class="num">2</span> }
+<span class="call">AddBonus</span>(<span class="var">mine</span>)
+<span class="fn">post</span>(<span class="var">mine</span>)
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">safe</span> <span class="oper">=</span> <span class="ns">Table</span><span class="punct">.</span><span class="call">copy</span>(<span class="var">mine</span>)
+<span class="call">AddBonus</span>(<span class="var">safe</span>)
+<span class="fn">post</span>(<span class="var">mine</span>)
+<span class="fn">post</span>(<span class="var">safe</span>)</code></pre></div><div class="output "><span>Output</span><pre>{1, 2, 100}
+{1, 2, 100}
+{1, 2, 100, 100}</pre></div></div>
+<h2>Reading outside the array</h2>
+<p>An index that is not in the array is an error with the index and the length, never a silent <code>null</code>.</p>
+<div class="example"><h3>Example with an error</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">items</span> <span class="oper">=</span> { <span class="num">1</span><span class="punct">,</span> <span class="num">2</span><span class="punct">,</span> <span class="num">3</span> }
+<span class="fn">post</span>(<span class="var">items</span>[<span class="num">3</span>])</code></pre></div><div class="output bad"><span>Error</span><pre>error: index 3 is out of range (length 3)
+help: valid indexes go from 0 to len(...) - 1; check with &#x27;if (i &lt; len(items))&#x27; first</pre></div></div>
+<h2>Missing dictionary keys</h2>
+<p>Reading a key that is not there is an error too. Check with <code>Table.has</code> or read with a fallback with <code>Table.get</code>.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">table</span> <span class="decl">as</span> <span class="name">Table</span>
+<span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">stock</span> <span class="oper">=</span> { <span class="name">Apples</span> <span class="oper">=</span> <span class="num">3</span> }
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">has</span>(<span class="var">stock</span><span class="punct">,</span> <span class="str">&quot;Pears&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">get</span>(<span class="var">stock</span><span class="punct">,</span> <span class="str">&quot;Pears&quot;</span><span class="punct">,</span> <span class="num">0</span>))</code></pre></div><div class="output "><span>Output</span><pre>false
+0</pre></div></div>
+<h2>Changing a collection while looping</h2>
+<p>Build a new array instead of removing items from the one you are looping over.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">hp</span> <span class="oper">=</span> { <span class="num">10</span><span class="punct">,</span> <span class="num">0</span><span class="punct">,</span> <span class="num">7</span><span class="punct">,</span> <span class="num">0</span> }
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">alive</span> <span class="oper">=</span> {}
+<span class="kw">for</span> (<span class="ty">number</span> <span class="var">h</span> <span class="kw">in</span> <span class="var">hp</span>) {
+    <span class="kw">if</span> (<span class="var">h</span> <span class="oper">&gt;</span> <span class="num">0</span>) {
+        <span class="fn">push</span>(<span class="var">alive</span><span class="punct">,</span> <span class="var">h</span>)
+    }
+}
+<span class="fn">post</span>(<span class="var">alive</span>)</code></pre></div><div class="output "><span>Output</span><pre>{10, 7}</pre></div></div>
 <hr><div class="pager"><a href="table_functions.html">&#10094; Previous</a><span></span><a href="functions.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

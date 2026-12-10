@@ -11,7 +11,7 @@ Player.Teste()
 
 const string name = newUser.GetPlayerName()
 
-if (type(name) == "string") {
+if (name:is<string>) {
     post("Name: " .: name)
 } else {
     post("Name is not a string")

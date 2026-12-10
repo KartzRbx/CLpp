@@ -726,7 +726,7 @@ post(next())
 auto other = MakeCounter()
 post(other())'''),
         ("h2", "Functions are values"),
-        ("p", "A named function can be stored and passed like a lambda. The type of any function value is `func`; give it a name with an alias (`def Handler = func`). A `func` parameter only accepts functions, so passing a number or text there is an error."),
+        ("p", "A named function can be stored and passed like a lambda. The plain type `func` accepts any function; give it a name with an alias (`def Handler = func`). A `func` parameter only accepts functions, so passing a number or text there is an error. To say which parameters and result the function has, use a function type, `func<...>`, explained below."),
         ("example", '''def Handler = func
 
 number Double(number x) {
@@ -1326,3 +1326,12 @@ LESSONS[_reference:_reference] = API_LESSONS
 for _after, _new in CONCEPT_INSERTS:
     _at = next(i for i, lesson in enumerate(LESSONS) if lesson["title"] == _after) + 1
     LESSONS[_at:_at] = _new
+
+# More depth for lessons that were short (lessons_depth.py): extra sections at the end.
+from lessons_depth import DEPTH  # noqa: E402
+
+for _lesson in LESSONS:
+    if _lesson["title"] in DEPTH:
+        _lesson["blocks"] = list(_lesson["blocks"]) + DEPTH[_lesson["title"]]
+_missing = set(DEPTH) - {lesson["title"] for lesson in LESSONS}
+assert not _missing, f"lessons_depth.py names unknown lessons: {_missing}"

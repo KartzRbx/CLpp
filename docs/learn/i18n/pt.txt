@@ -1518,3 +1518,215 @@
 @25837855f3 Use `:is` para descobrir o que tem dentro antes de usar como um tipo (veja Testes de Tipo). Dentro do `if`, o valor tem aquele tipo:
 @dc419091c1 Um valor errado só é encontrado quando aquela linha roda:
 @903c9229ef Prefira um tipo de verdade sempre que souber qual é: com `any` você perde os erros que o checker acharia antes do programa rodar. Ele é útil para dados que vêm de fora, como JSON ou mensagens de rede.
+@f851dae576 Constantes não podem ser alteradas
+@6395bdab82 Atribuir um valor a uma constante é um erro, encontrado antes do programa rodar. Isso protege valores dos quais o programa inteiro depende, como limites, nomes de arquivos ou números de física.
+@8176d78c07 Arrays e dicionários constantes
+@cf276793ee `const` fixa a variável: ela sempre aponta para o mesmo array ou dicionário. Os itens dentro dele ainda podem mudar. Para deixar os itens somente leitura também, envolva o valor em `freeze(...)`: qualquer mudança passa a ser um erro enquanto o programa roda.
+@12099f43c2 const ou uma variável normal?
+@769bb19e61 Quando
+@5285b22d50 o valor é decidido uma vez e nunca muda: limites, configurações, tabelas
+@92d0c4e274 uma variável
+@9096c91350 o valor muda enquanto o programa roda: pontuação, posição, vida
+@0e87d684e7 Escreva constantes em maiúsculas (`MAX_PLAYERS`) para que quem lê o código veja na hora que o valor nunca muda.
+@623783b134 Texto para número, com segurança
+@24efee05f9 `Text.toNumber` reporta um erro em texto que não é um número. Quando o texto vem do usuário ou de um arquivo, confira antes com `Text.isNumber`.
+@b747c5a886 Float para número inteiro
+@cb81ff1d96 Um `float` nunca vira `number` sozinho, porque a parte decimal seria perdida. Escolha como arredondar:
+@ca84325108 Número inteiro para float
+@50ecb9f646 Um `number` entra num `float` sem nada especial. Dividir dois valores `number` dá um número inteiro, então transforme um deles em float quando quiser a parte decimal.
+@a6f013acad Qualquer coisa para texto
+@5b283f1ea4 `.:` junta qualquer valor como texto, e as template strings colocam valores dentro do texto. Booleanos viram `true`/`false`; arrays e dicionários são escritos com seus itens.
+@45f053dc73 Aritmética
+@804d42fcc2 `/` entre dois valores `number` dá um número inteiro (a parte decimal é descartada); com um `float` em qualquer um dos lados, a parte decimal é mantida. `%` é o resto da divisão.
+@8356f308b8 Comparação e lógica
+@20dff590aa Comparações dão um `bool`. `and` e `or` param cedo: em `a and b`, `b` não é calculado quando `a` é falso. Isso deixa seguras checagens como `len(items) > 0 and items[0] == 1`.
+@aa098245c1 Operadores de atribuição
+@4fc0d34d63 Juntando texto com .:
+@396a2c2ca2 `.:` transforma os dois lados em texto e os junta. Ele é separado do `+`, então `"1" .: 2` é `"12"` e `1 + 2` é `3`, sem surpresas no meio do caminho.
+@74719290c6 `&`, `|`, `^`, `shl` e `shr` trabalham com os bits de números inteiros: flags, cores, dados de rede.
+@e3e339338f O operador condicional
+@5549ad76d5 `condição ? a : b` escolhe um valor. Os dois lados precisam ter o mesmo tipo.
+@a03e977359 Quando dois operadores se encontram, veja Precedência de Operadores; parênteses sempre deixam a ordem clara.
+@21d46c04b5 break: parar o laço
+@d0ecbf0c20 `break` sai do laço mais interno na hora; o programa continua depois do laço. Use quando a resposta já foi encontrada e o resto do laço seria trabalho desperdiçado.
+@9e4e4ab6fe continue: pular esta volta
+@932b9d0a32 `continue` pula para a próxima volta do laço, ignorando o resto do corpo. Ele mantém o caminho principal do laço livre de `if` aninhados.
+@9dbbad4db2 Em laços while
+@1b41789c10 `break` e `continue` funcionam do mesmo jeito em `while` e `do ... while`. Com `continue` num `while`, mude o contador antes dele, senão o laço repete a mesma volta para sempre.
+@d76b49a12b Laços aninhados
+@68ddbd33ee `break` e `continue` agem só no laço onde estão escritos. Para sair de dois laços de uma vez, coloque-os numa função e use `return`.
+@1c59311ba3 Fora de um laço, `break` e `continue` são erros.
+@a795991362 Por que guard
+@954a9f6d48 `guard` coloca as checagens no topo de uma função e deixa o trabalho de verdade na margem esquerda, sem um `if` dentro de outro. Cada `guard` diz algo que precisa ser verdade para o resto da função fazer sentido.
+@0f659f04e3 O bloco else precisa sair
+@aab883a9b5 O bloco `else` de um `guard` precisa sair do bloco atual: `return` numa função, `break` ou `continue` num laço, ou `report` para um erro. Um `guard` cujo `else` poderia seguir adiante é um erro, porque o código depois dele rodaria com a condição falsa.
+@bb789ec36a guard em laços
+@27c35b875d guard estreita tipos
+@32b9c4d5f3 Depois de `guard (x != null)` ou `guard (shape:is<Circle>)`, o checker sabe que a condição é verdadeira no resto do bloco, então `x` deixa de ser opcional e `shape` é um `Circle`.
+@eed6596c97 Arrays: arrays novos, o original fica igual
+@8aa121d97e As funções de `Table` devolvem coleções novas e deixam o argumento como estava; os built-ins `push`, `pop`, `insert`, `remove` e `sort` mudam o próprio array.
+@98cc363c01 Buscando
+@587fb4ba21 Todas as funções, cada uma com seu exemplo, estão em API: Table.
+@6dc5b2fd9f Passando uma coleção para uma função
+@1a89084020 Uma função recebe o mesmo array, não uma cópia: mudanças feitas dentro dela são vistas por quem chamou. Copie com `Table.copy` quando a função não deve mudar o original.
+@26c30bcc01 Lendo fora do array
+@3fe7d38ce6 Um índice que não está no array é um erro com o índice e o tamanho, nunca um `null` silencioso.
+@6db39f2345 Chaves que faltam no dicionário
+@7a3d11c6c9 Ler uma chave que não existe também é um erro. Confira com `Table.has` ou leia com um valor padrão usando `Table.get`.
+@1522221495 Mudando uma coleção durante o laço
+@58606b477d Monte um array novo em vez de remover itens daquele que você está percorrendo.
+@a67710b673 Rodando com argumentos
+@2e43b1781c Tudo o que é escrito depois do nome do arquivo é passado ao programa, como texto: `clpp-boot tool.clp copy a.txt b.txt` dá `{ "copy", "a.txt", "b.txt" }`. Um programa compilado recebe do mesmo jeito: `clpp-vm tool.clpb copy a.txt b.txt`, ou `tool.exe copy a.txt b.txt` para um executável.
+@900fa4e5ec Neste site os exemplos rodam sem argumentos, então `args()` fica vazio aqui.
+@643c920f39 Uma pequena ferramenta de linha de comando
+@307b79855f Confira quantos argumentos chegaram, leia-os pela posição e converta números com `Text.toNumber` (depois de `Text.isNumber`, para que um erro de digitação dê uma mensagem clara em vez de um erro).
+@32c4818f09 O que o programa faz com argumentos:
+@5d728758ad Flags
+@5deef5dfc1 Opções como `--verbose` são só palavras no array; procure por elas com `find`.
+@54e8cf6477 Veja também `@clpp.env` para configurações que vêm de variáveis de ambiente e `@clpp.io` para ler o que o usuário digita.
+@abd05ae95e Uma função com nome pode ser guardada e passada como uma lambda. O tipo simples `func` aceita qualquer função; dê um nome a ele com um apelido (`def Handler = func`). Um parâmetro `func` só aceita funções, então passar um número ou um texto ali é um erro. Para dizer quais parâmetros e qual resultado a função tem, use um tipo de função, `func<...>`, explicado abaixo.
+@9cd0af5a9d Tipos de função: func<parâmetros..., resultado>
+@bcecda792c `func<number, string>` é o tipo de uma função que recebe um `number` e devolve uma `string`. Os tipos dos parâmetros vêm primeiro e o tipo do resultado sempre vem por último. Com um tipo de função o checker sabe o que a função recebe e devolve, então um argumento errado, um argumento faltando ou um uso errado do resultado é um erro antes do programa rodar.
+@3853fee619 Uma função que
+@dedf0b4a6c não recebe nada e devolve um número
+@b92f132dc0 recebe um número e devolve um número
+@c513241b25 recebe uma string e um bool e não devolve nada
+@25ebaa6f93 não recebe nada e não devolve nada
+@76c6a91fef recebe um número e devolve outra função
+@be9f0f6d7c qualquer função: nada é conferido
+@2aa1c0590e Uma função que devolve uma função
+@f5bacc8e2c Escreva o tipo de função como tipo de retorno. A função devolvida aqui lembra o `n`, então cada chamada de `MakeAdder` cria um somador diferente.
+@3ea451982b Uma função que recebe uma função
+@a29f46dfb7 Tanto uma lambda quanto uma função com nome servem para um tipo de função quando os parâmetros e o resultado combinam.
+@0da04850a5 Dando nome a um tipo de função
+@c6fff830c1 Dê um nome a um tipo de função com `def Nome = func<...>` e use o nome dentro de outros tipos de função. É assim que se diz "uma função que recebe um bool e devolve a função que faz a limpeza":
+@fd11e8757a O que o checker pega
+@44bddd4bb6 Uma lambda escrita sem `-> tipo` não devolve nada: o tipo dela é `func<..., void>`. Tipos de função também descrevem callbacks de C em funções `extern` (veja Chamando C).
+@37c1c93af8 Chamando métodos
+@9643dfc293 Chame um método com um ponto: `account.Deposit(10)`. O método trabalha naquele objeto, então duas contas mantêm cada uma o seu saldo.
+@4973cacd50 Métodos chamando métodos
+@e202f3b11d Dentro de um método, `@Outro()` chama outro método do mesmo objeto.
+@2522645649 Devolvendo um objeto novo
+@940ad3da55 Um método pode montar e devolver um objeto novo em vez de mudar este. Assim o original fica como estava.
+@ef9a922450 Chamar um método que não existe, ou com os argumentos errados, é um erro antes do programa rodar.
+@1e1e5f85c7 Adicionando campos
+@e23c29a557 O filho mantém todos os campos da base e pode adicionar os seus. Criar um objeto filho preenche os dois.
+@3c496ee8db Substituindo um método
+@51f9508eee Um filho pode escrever um método com o mesmo nome e os mesmos parâmetros da base. Chamadas por uma variável do tipo da base continuam usando a versão do filho: é isso que permite uma lista guardar tipos diferentes de coisas.
+@5e9ec96811 Conferindo o tipo real
+@41aa0a13df Uma variável do tipo da base pode guardar qualquer filho. `:is<T>` diz qual é, e dentro do `if` a variável tem aquele tipo.
+@2b81308032 Cadeias
+@8aeaf3b605 Um filho também pode ser base: `def Sword : Weapon` recebe tudo de `Weapon` e de `Item`. Mantenha as cadeias curtas; dois ou três níveis são fáceis de acompanhar.
+@24d7f609e7 Veja Defs Abstratos e Finais para exigir que os filhos escrevam um método, ou para proibir filhos.
+@ad72ea1b60 Usando enums no match
+@f202992e07 `match` confere cada caso de um enum. Cada braço trata um valor; o checker avisa sobre um `match` que esquece um valor, então adicionar um valor novo depois mostra todo lugar que precisa tratá-lo.
+@8f1879367e Comparando e mostrando
+@60b16695c5 Valores de enum se comparam com `==` e `!=`. `post` e `.:` mostram o nome do valor, o que é útil em logs.
+@72bc93c951 Enums como campos e parâmetros
+@ebed77c350 Um valor de enum só pode ser um dos nomes listados: um erro de digitação como `Weather::Snw` é um erro antes do programa rodar. Para valores que carregam dados, veja Enums com Dados.
+@f0dedde58b Limpando e conferindo entradas
+@dd0357e29f Procurando e substituindo
+@4d0f3f2fe6 Dividindo e juntando
+@d209e5e043 `split` corta o texto num separador (`""` dá um item por caractere); `join` faz o contrário.
+@8e144f6e31 Alinhando colunas
+@841f832857 Formatando
+@add06ceb53 `Text.format` troca cada `{}` pelo próximo valor. Template strings (`` `${x}` ``) fazem o mesmo dentro do código.
+@b6f59f08fd Caracteres
+@9cbab8a9f6 Indexar uma string dá um caractere como string; `len` conta caracteres, não bytes, então acentos e emoji contam como um.
+@b2f39a5819 Todas as funções, cada uma com seu exemplo, estão em API: Text.
+@fdec1b2728 Medindo quanto tempo algo demora
+@5747f1e81b `Time.clock()` conta os segundos desde que o programa começou, com frações. Leia antes e depois, e subtraia.
+@842b7b5d71 Datas
+@ac19a859d9 `Time.now()` é o momento atual em segundos desde 1970 (UTC). `Time.date` divide um momento em partes e `Time.format` o escreve como texto.
+@7434509b70 `Time.sleep(ms)` pausa o programa, por exemplo entre os frames de um jogo simples de terminal.
+@21a9f94cc3 Todas as datas estão em UTC. Para mostrar a hora local, some o fuso do jogador em segundos antes de formatar.
+@fc03702774 Salvando e carregando um jogo
+@a695525848 `Json.stringify` transforma valores em texto que você pode gravar num arquivo, e `Json.parse` os lê de volta. `Json.pretty` escreve o mesmo com quebras de linha, mais fácil de ler e de editar à mão.
+@a8ae7cfff8 No que cada valor JSON se transforma
+@2066cfc5e4 Lendo dados que você não controla
+@214b1403a9 JSON vindo de um arquivo ou de uma API web pode ter qualquer formato. Leia como `any` e confira com `:is` antes de usar, para que um campo faltando ou errado dê uma mensagem clara.
+@646344c986 Texto que não é JSON válido é um erro; capture com `try`/`catch` quando o texto vier de fora.
+@a09d35dd55 Ler, mudar e gravar de volta
+@a5e9d8e063 Conferindo antes de ler
+@7d3d53cd51 Ler um arquivo que não existe é um erro. Confira com `Fs.exists`, por exemplo para começar um save novo quando não houver nenhum.
+@20f95cf815 Salvando dados estruturados
+@c88c7c808a Combine com `@clpp.json` para salvar dicionários e arrays, e com `@clpp.path` para montar nomes de arquivo.
+@6b81b0c9a0 Os caminhos são relativos à pasta onde o programa roda. O texto é lido e gravado em UTF-8.
+@e104e67db1 A primeira ocorrência e seus grupos ( ): [inteiro, grupo1, grupo2, ...]; vazio quando nada combina.
+@bf7842290e Troca cada ocorrência; $0 é a ocorrência e $1..$9 seus grupos.
+@f041e18e42 Divide o texto onde o padrão combina.
+@c81b48c8e6 O texto com cada caractere especial escapado, para combinar com ele literalmente.
+@46cfb3934a Na prática
+@490774bc31 Lendo um comando de chat como `/give sword 3`: `Regex.groups` dá a ocorrência inteira e cada grupo `( )`.
+@24be96d14b Lendo comandos digitados no chat de um jogo: "/give sword 3".
+@ce5ebe97d2 Cada ocorrência é trocada. `$0` é a ocorrência inteira, `$1`..`$9` os grupos.
+@104c5280d1 SHA-256 do texto (UTF-8) em 64 dígitos hexadecimais.
+@1b9720e9e7 Assinatura HMAC-SHA-256 em hexadecimal, como muitas APIs web pedem.
+@3b4a9cd204 Um hash rápido de 64 bits (FNV-1a) para separar em grupos e detectar mudanças; não serve para segurança.
+@04d7bf4bfd Um UUID aleatório (versão 4).
+@d993a263c0 bytes bytes aleatórios em hexadecimal, da fonte aleatória do sistema.
+@5b96bf912b Um arquivo de save carrega uma assinatura do seu conteúdo. Se alguém editar o arquivo à mão, a assinatura deixa de bater e o jogo pode recusá-lo.
+@e5eb049c83 Um arquivo de save guarda uma assinatura do seu conteúdo: se alguém editar o
+@6989780421 arquivo à mão, a assinatura deixa de bater.
+@69ebde1d34 Para checksums e assinaturas. Nunca guarde senhas como um SHA-256 simples: elas precisam de um algoritmo lento e com salt.
+@2849db78cd Muito rápido, não criptográfico: qualquer um pode produzir colisões de propósito.
+@090dd31e08 Usa a fonte aleatória do sistema; bom para ids e tokens de sessão em ferramentas e jogos.
+@3ed850075b Faz os números seguintes se repetirem para a mesma semente.
+@b3bd398e24 Um número inteiro de low até high, os dois incluídos.
+@ab5eb6ee55 Um float de 0 (incluído) a 1 (não incluído).
+@9fdec27617 Verdadeiro com a probabilidade dada: Random.chance(0.25) é verdadeiro mais ou menos uma vez em quatro.
+@b0da8671a7 Um item de um array não vazio.
+@d919e31bb2 Uma cópia embaralhada do array.
+@5c51138ca4 Um drop de itens. `Random.seed` faz a mesma execução dar os mesmos drops, o que facilita reproduzir um bug; tire-o para ter drops diferentes a cada vez.
+@c5e302a198 Um drop de itens: a mesma semente sempre dá os mesmos drops, o que
+@4fa87aaac8 facilita reproduzir bugs.
+@db83bbaba2 Mesma semente, mesmos números: replays, testes e mapas procedurais que precisam sair iguais. Sem semente, cada execução é diferente.
+@bdc6dfab45 Fisher-Yates: toda ordem tem a mesma chance. O array original não muda.
+@d2ca91fa1a Base64 do texto (UTF-8).
+@c28050ecbe Decodifica Base64 de volta para texto.
+@6333dbdaad Cada byte do texto (UTF-8) como dois dígitos hexadecimais.
+@01b801a9cb Decodifica dígitos hexadecimais de volta para texto.
+@24339f354e Linhas de um texto CSV; campos entre aspas podem ter vírgulas, aspas ("") e quebras de linha.
+@050ff93b74 Linhas como texto CSV, colocando aspas nos campos que precisam.
+@d006448734 Um documento TOML como dicionário: chave = valor, [tabelas], [tabelas.aninhadas], strings, números, bools e arrays.
+@f47730f87f Um documento YAML (estilo em bloco: chave: valor, indentação aninhada, listas com -, valores simples) como dicionários e arrays.
+@16e4c9fce9 Escapa & < > " ' para XML e HTML.
+@18cf6105c2 Desfaz o escapeXml (e os códigos &#NN;).
+@cca7ba1237 Uma tabela de recordes guardada em CSV: leia, adicione uma linha, grave de volta. Base64 transforma qualquer texto em letras e dígitos, seguro para colocar numa URL ou num campo JSON.
+@95d648d52b Uma tabela de recordes lida de um CSV e gravada de volta com uma pontuação nova.
+@df2118bce6 Trata campos entre aspas com vírgulas, aspas duplicadas e quebras de linha (RFC 4180).
+@de9d47cc90 Suportado: chave = valor, chaves com ponto, [tabelas] e [tabelas.aninhadas], strings, números, bools e arrays. Não suportado: [[arrays de tabelas]], tabelas inline e datas.
+@aa8a9e12e0 Só o estilo em bloco: mapeamentos, indentação aninhada, listas com `- ` (também listas de mapeamentos) e valores simples, com comentários `#`. Não suportado: âncoras, estilo `{ }` em linha, strings de várias linhas.
+@d61b4b47a4 Verdadeiro para MAJOR.MINOR.PATCH com um -prerelease e um +build opcionais.
+@8d01f83175 As partes: major, minor, patch, pre, build (como texto).
+@8625ce2654 -1, 0 ou 1; um prerelease vem antes da sua versão final (1.0.0-beta < 1.0.0).
+@fb0fcec235 Faixas: 1.2.3, >=1.2, <2.0.0, ^1.2.3, ~1.2, 1.x, combinadas com espaços (e) e || (ou).
+@22b4a17548 A próxima versão "major", "minor" ou "patch".
+@7cb42575d4 Conferindo se a versão instalada de um jogo ou pacote está atrás da mais nova, e calculando o próximo número de versão.
+@eb2d079fdf O jogo está atualizado? O jogador deve atualizar?
+@0a712d8da1 `^1.2.3` permite mudanças que mantêm a versão major (para 0.x mantém a minor); `~1.2.3` mantém a versão minor.
+@c024819fbb Abre uma conexão TCP e devolve o id dela.
+@dc994732a5 Espera conexões TCP em host:porta (a porta 0 escolhe uma livre) e devolve o id do listener.
+@8d25f5ba96 Espera a próxima conexão num listener e devolve o id dela.
+@c09f8b6180 Envia texto por uma conexão TCP.
+@e46994a938 Espera dados (até maxBytes); "" quando o outro lado fechou.
+@7275f657da Abre um socket UDP em host:porta (a porta 0 escolhe uma livre).
+@3e2e9dcf26 Envia uma mensagem UDP.
+@b92073d98e Espera uma mensagem UDP.
+@c25ef105ba A porta que um listener ou socket usa (útil depois da porta 0).
+@e5324f10e3 Quanto tempo receive/accept podem esperar antes de virar erro (0 espera para sempre).
+@c7711019f5 Fecha uma conexão, um listener ou um socket.
+@a1a31e8675 Um servidor e um cliente no mesmo programa, conversando pela rede do próprio computador (`127.0.0.1`). A porta `0` deixa o sistema escolher uma porta livre; `Net.localPort` diz qual.
+@b13ceada7b Um servidor e um cliente no mesmo programa, conversando pela placa
+@2b80f66779 de rede deste computador (127.0.0.1). A porta 0 deixa o sistema escolher.
+@bd0dd961ce Use "127.0.0.1" para aceitar só esta máquina e "0.0.0.0" para aceitar a rede (o firewall pode perguntar).
+@fd2270a6de TCP é um fluxo: um `send` pode chegar em várias chamadas de `receive` ou junto com o próximo. Adicione seus próprios separadores (uma quebra de linha, um tamanho).
+@638f90a4d5 Sem um timeout, `receive` e `accept` esperam para sempre.
+@0faa66d50e Baixa uma URL e devolve o corpo. Um status 400 ou maior é um erro. Usa o curl do sistema.
+@ccedcf923c Envia body com POST e devolve o corpo da resposta.
+@47b1dd7dda O código de status HTTP de um GET (0 quando não houve resposta).
+@1eee8c7ec7 Salva uma URL num arquivo.
+@53f139b258 Lendo JSON de uma API web e baixando um arquivo. (Este exemplo precisa de internet, então o site o mostra sem rodar.)
+@e8a05099e8 Pergunta ao GitHub qual é a versão mais nova da CL++ e lê o número dela.
+@91d19efa6e Baixa um arquivo para perto do programa.
+@daf30a24e6 Usa o `curl` do sistema (Windows 10+, macOS e Linux já têm), então os certificados HTTPS são conferidos pelo sistema. Cada chamada inicia um processo: para muitas requisições pequenas por segundo, reaproveite uma conexão com `Net`.

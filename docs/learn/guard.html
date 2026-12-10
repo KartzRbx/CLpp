@@ -226,6 +226,64 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>(<span class="call">SafeDivide</span>(<span class="num">10</span><span class="punct">,</span> <span class="num">2</span>))
 <span class="fn">post</span>(<span class="call">SafeDivide</span>(<span class="num">10</span><span class="punct">,</span> <span class="num">0</span>))</code></pre></div><div class="output "><span>Output</span><pre>5
 0</pre></div></div>
+<h2>Why guard</h2>
+<p><code>guard</code> puts the checks at the top of a function and keeps the real work at the left margin, without one <code>if</code> inside another. Each <code>guard</code> states something that must be true for the rest of the function to make sense.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">string</span> <span class="call">Buy</span>(<span class="ty">number</span> <span class="var">gold</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">price</span><span class="punct">,</span> <span class="ty">bool</span> <span class="var">inStock</span>) {
+    <span class="kw">guard</span> (<span class="var">inStock</span>) <span class="kw">else</span> {
+        <span class="kw">return</span> <span class="str">&quot;out of stock&quot;</span>
+    }
+    <span class="kw">guard</span> (<span class="var">gold</span> <span class="oper">&gt;=</span> <span class="var">price</span>) <span class="kw">else</span> {
+        <span class="kw">return</span> <span class="str">&quot;not enough gold&quot;</span>
+    }
+    <span class="kw">return</span> <span class="str">&quot;bought, &quot;</span> <span class="op">.:</span> (<span class="var">gold</span> <span class="oper">-</span> <span class="var">price</span>) <span class="op">.:</span> <span class="str">&quot; gold left&quot;</span>
+}
+
+<span class="fn">post</span>(<span class="call">Buy</span>(<span class="num">50</span><span class="punct">,</span> <span class="num">30</span><span class="punct">,</span> <span class="const">true</span>))
+<span class="fn">post</span>(<span class="call">Buy</span>(<span class="num">10</span><span class="punct">,</span> <span class="num">30</span><span class="punct">,</span> <span class="const">true</span>))
+<span class="fn">post</span>(<span class="call">Buy</span>(<span class="num">50</span><span class="punct">,</span> <span class="num">30</span><span class="punct">,</span> <span class="const">false</span>))</code></pre></div><div class="output "><span>Output</span><pre>bought, 20 gold left
+not enough gold
+out of stock</pre></div></div>
+<h2>The else block must leave</h2>
+<p>The <code>else</code> block of a <code>guard</code> has to leave the current block: <code>return</code> in a function, <code>break</code> or <code>continue</code> in a loop, or <code>report</code> for an error. A <code>guard</code> whose <code>else</code> could fall through is an error, because the code after it would run with the condition false.</p>
+<div class="example"><h3>Example with an error</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">void</span> <span class="call">Check</span>(<span class="ty">number</span> <span class="var">hp</span>) {
+    <span class="kw">guard</span> (<span class="var">hp</span> <span class="oper">&gt;</span> <span class="num">0</span>) <span class="kw">else</span> {
+        <span class="fn">post</span>(<span class="str">&quot;dead&quot;</span>)
+    }
+    <span class="fn">post</span>(<span class="str">&quot;alive&quot;</span>)
+}</code></pre></div><div class="output bad"><span>Error</span><pre>error: the else block of &#x27;guard&#x27; must leave: end it with return, break, continue or report(...)
+help: for example: guard (value != null) else { return }</pre></div></div>
+<h2>guard in loops</h2>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">lines</span> <span class="oper">=</span> { <span class="str">&quot;hp=10&quot;</span><span class="punct">,</span> <span class="str">&quot;&quot;</span><span class="punct">,</span> <span class="str">&quot;mp=4&quot;</span><span class="punct">,</span> <span class="str">&quot;# comment&quot;</span> }
+<span class="kw">for</span> (<span class="ty">string</span> <span class="var">line</span> <span class="kw">in</span> <span class="var">lines</span>) {
+    <span class="kw">guard</span> (<span class="var">line</span> <span class="oper">!=</span> <span class="str">&quot;&quot;</span>) <span class="kw">else</span> {
+        <span class="kw">continue</span>
+    }
+    <span class="kw">guard</span> (<span class="var">line</span>[<span class="num">0</span>] <span class="oper">!=</span> <span class="str">&quot;#&quot;</span>) <span class="kw">else</span> {
+        <span class="kw">continue</span>
+    }
+    <span class="fn">post</span>(<span class="str">&quot;setting: &quot;</span> <span class="op">.:</span> <span class="var">line</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>setting: hp=10
+setting: mp=4</pre></div></div>
+<h2>guard narrows types</h2>
+<p>After <code>guard (x != null)</code> or <code>guard (shape:is&lt;Circle&gt;)</code>, the checker knows the condition is true for the rest of the block, so <code>x</code> is not optional anymore and <code>shape</code> is a <code>Circle</code>.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">optional</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="call">Nickname</span>(<span class="ty">string</span> <span class="var">name</span>) {
+    <span class="kw">if</span> (<span class="var">name</span> <span class="oper">==</span> <span class="str">&quot;Ada&quot;</span>) {
+        <span class="kw">return</span> <span class="str">&quot;Countess&quot;</span>
+    }
+    <span class="kw">return</span> <span class="const">null</span>
+}
+
+<span class="ty">void</span> <span class="call">Greet</span>(<span class="ty">string</span> <span class="var">name</span>) {
+    <span class="ty">optional</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">nick</span> <span class="oper">=</span> <span class="call">Nickname</span>(<span class="var">name</span>)
+    <span class="kw">guard</span> (<span class="var">nick</span> <span class="oper">!=</span> <span class="const">null</span>) <span class="kw">else</span> {
+        <span class="fn">post</span>(<span class="str">&quot;Hello, &quot;</span> <span class="op">.:</span> <span class="var">name</span>)
+        <span class="kw">return</span>
+    }
+    <span class="fn">post</span>(<span class="str">&quot;Hello, &quot;</span> <span class="op">.:</span> <span class="var">nick</span>)
+}
+<span class="call">Greet</span>(<span class="str">&quot;Ada&quot;</span>)
+<span class="call">Greet</span>(<span class="str">&quot;Lin&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>Hello, Countess
+Hello, Lin</pre></div></div>
 <hr><div class="pager"><a href="break_and_continue.html">&#10094; Previous</a><span></span><a href="arrays.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

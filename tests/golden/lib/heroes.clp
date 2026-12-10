@@ -1,12 +1,5 @@
 << A module that exports a def and also returns a table (Lua style).
 
-<<{
-!name Hero
-!desc Hero Classe: essa classe serve para criar um herói
-!params Name: string / Level: number
-!return Title = func() -> string {}
-}>>
-
 enum class Log {
     Ok(number arg),
     Error(string message),
@@ -21,7 +14,7 @@ Log Division(number a, number b) {
     return Log::Ok(a / b)
 }
 
-match Division(10, 0) {
+match (Division(10, 0)) {
     Log::Ok(result) => post("result: " .: result),
     Log::Error(message) => post("error: " .: message),
     Log::Peding => post("pending")
@@ -29,6 +22,12 @@ match Division(10, 0) {
 
 
 
+<<{
+!name Hero
+!desc Hero Classe: essa classe serve para criar um herói
+!params Name: string / Level: number
+!return Title = func() -> string {}
+}>>
 export def Hero {
     string Name
     number Level = 1

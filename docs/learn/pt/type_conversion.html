@@ -233,6 +233,47 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 9
 3.5
 false</pre></div></div>
+<h2>Texto para número, com segurança</h2>
+<p><code>Text.toNumber</code> reporta um erro em texto que não é um número. Quando o texto vem do usuário ou de um arquivo, confira antes com <code>Text.isNumber</code>.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">text</span> <span class="decl">as</span> <span class="name">Text</span>
+
+<span class="kw">for</span> (<span class="ty">string</span> <span class="var">input</span> <span class="kw">in</span> { <span class="str">&quot;42&quot;</span><span class="punct">,</span> <span class="str">&quot;-7&quot;</span><span class="punct">,</span> <span class="str">&quot;0xFF&quot;</span><span class="punct">,</span> <span class="str">&quot;2.5&quot;</span><span class="punct">,</span> <span class="str">&quot;ten&quot;</span> }) {
+    <span class="kw">if</span> (<span class="ns">Text</span><span class="punct">.</span><span class="call">isNumber</span>(<span class="var">input</span>)) {
+        <span class="fn">post</span>(<span class="var">input</span> <span class="op">.:</span> <span class="str">&quot; -&gt; &quot;</span> <span class="op">.:</span> <span class="ns">Text</span><span class="punct">.</span><span class="call">toNumber</span>(<span class="var">input</span>))
+    } <span class="kw">else</span> {
+        <span class="fn">post</span>(<span class="var">input</span> <span class="op">.:</span> <span class="str">&quot; is not a number&quot;</span>)
+    }
+}</code></pre></div><div class="output "><span>Saída</span><pre>42 -&gt; 42
+-7 -&gt; -7
+0xFF -&gt; 255
+2.5 -&gt; 2.5
+ten is not a number</pre></div></div>
+<h2>Float para número inteiro</h2>
+<p>Um <code>float</code> nunca vira <code>number</code> sozinho, porque a parte decimal seria perdida. Escolha como arredondar:</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="ty">float</span> <span class="var">x</span> <span class="oper">=</span> <span class="num">2.7</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">floor</span>(<span class="var">x</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">round</span>(<span class="var">x</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">ceil</span>(<span class="var">x</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">trunc</span>(<span class="oper">-</span><span class="num">2.7</span>))</code></pre></div><div class="output "><span>Saída</span><pre>2
+3
+3
+-2</pre></div></div>
+<h2>Número inteiro para float</h2>
+<p>Um <code>number</code> entra num <code>float</code> sem nada especial. Dividir dois valores <code>number</code> dá um número inteiro, então transforme um deles em float quando quiser a parte decimal.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">hits</span> <span class="oper">=</span> <span class="num">7</span>
+<span class="ty">number</span> <span class="var">shots</span> <span class="oper">=</span> <span class="num">2</span>
+<span class="fn">post</span>(<span class="var">hits</span> <span class="oper">/</span> <span class="var">shots</span>)
+<span class="ty">float</span> <span class="var">rate</span> <span class="oper">=</span> <span class="var">hits</span>
+<span class="fn">post</span>(<span class="var">rate</span> <span class="oper">/</span> <span class="var">shots</span>)</code></pre></div><div class="output "><span>Saída</span><pre>3
+3.5</pre></div></div>
+<h2>Qualquer coisa para texto</h2>
+<p><code>.:</code> junta qualquer valor como texto, e as template strings colocam valores dentro do texto. Booleanos viram <code>true</code>/<code>false</code>; arrays e dicionários são escritos com seus itens.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">bool</span> <span class="var">alive</span> <span class="oper">=</span> <span class="const">true</span>
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">pos</span> <span class="oper">=</span> { <span class="num">3</span><span class="punct">,</span> <span class="num">4</span> }
+<span class="fn">post</span>(<span class="str">&quot;alive: &quot;</span> <span class="op">.:</span> <span class="var">alive</span>)
+<span class="fn">post</span>(<span class="str">`position </span><span class="tpl">${</span><span class="var">pos</span><span class="tpl">}</span><span class="str">`</span>)</code></pre></div><div class="output "><span>Saída</span><pre>alive: true
+position {3, 4}</pre></div></div>
 <hr><div class="pager"><a href="typed_values.html">&#10094; Anterior</a><span></span><a href="number_rules.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

@@ -244,6 +244,59 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>(<span class="var">account</span><span class="punct">.</span><span class="call">Describe</span>())</code></pre></div><div class="output "><span>Output</span><pre>false
 true
 Rui: 30</pre></div></div>
+<h2>Calling methods</h2>
+<p>Call a method with a dot: <code>account.Deposit(10)</code>. The method works on that object, so two accounts keep their own balance.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Counter</span> {
+    <span class="ty">number</span> <span class="name">Value</span>
+
+    <span class="ty">void</span> <span class="call">Add</span>(<span class="ty">number</span> <span class="var">amount</span>) {
+        <span class="this">@</span><span class="prop">Value</span> <span class="oper">+=</span> <span class="var">amount</span>
+    }
+
+    <span class="ty">number</span> <span class="call">Get</span>() {
+        <span class="kw">return</span> <span class="this">@</span><span class="prop">Value</span>
+    }
+}
+
+<span class="name">Counter</span> <span class="var">a</span> <span class="oper">=</span> <span class="name">Counter</span> { <span class="name">Value</span> <span class="oper">=</span> <span class="num">0</span> }
+<span class="name">Counter</span> <span class="var">b</span> <span class="oper">=</span> <span class="name">Counter</span> { <span class="name">Value</span> <span class="oper">=</span> <span class="num">100</span> }
+<span class="var">a</span><span class="punct">.</span><span class="call">Add</span>(<span class="num">5</span>)
+<span class="var">b</span><span class="punct">.</span><span class="call">Add</span>(<span class="num">1</span>)
+<span class="fn">post</span>(<span class="var">a</span><span class="punct">.</span><span class="call">Get</span>() <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">b</span><span class="punct">.</span><span class="call">Get</span>())</code></pre></div><div class="output "><span>Output</span><pre>5 101</pre></div></div>
+<h2>Methods calling methods</h2>
+<p>Inside a method, <code>@Other()</code> calls another method of the same object.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Rect</span> {
+    <span class="ty">number</span> <span class="name">W</span>
+    <span class="ty">number</span> <span class="name">H</span>
+
+    <span class="ty">number</span> <span class="call">Area</span>() {
+        <span class="kw">return</span> <span class="this">@</span><span class="prop">W</span> <span class="oper">*</span> <span class="this">@</span><span class="prop">H</span>
+    }
+
+    <span class="ty">bool</span> <span class="call">IsBig</span>() {
+        <span class="kw">return</span> <span class="this">@</span><span class="call">Area</span>() <span class="oper">&gt;</span> <span class="num">100</span>
+    }
+}
+<span class="name">Rect</span> <span class="var">r</span> <span class="oper">=</span> <span class="name">Rect</span> { <span class="name">W</span> <span class="oper">=</span> <span class="num">20</span><span class="punct">,</span> <span class="name">H</span> <span class="oper">=</span> <span class="num">8</span> }
+<span class="fn">post</span>(<span class="var">r</span><span class="punct">.</span><span class="call">Area</span>())
+<span class="fn">post</span>(<span class="var">r</span><span class="punct">.</span><span class="call">IsBig</span>())</code></pre></div><div class="output "><span>Output</span><pre>160
+true</pre></div></div>
+<h2>Returning a new object</h2>
+<p>A method can build and return a new object instead of changing this one. That keeps the original as it was.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Vec</span> {
+    <span class="ty">number</span> <span class="name">X</span>
+    <span class="ty">number</span> <span class="name">Y</span>
+
+    <span class="name">Vec</span> <span class="call">Plus</span>(<span class="name">Vec</span> <span class="var">other</span>) {
+        <span class="kw">return</span> <span class="name">Vec</span> { <span class="name">X</span> <span class="oper">=</span> <span class="this">@</span><span class="prop">X</span> <span class="oper">+</span> <span class="var">other</span><span class="punct">.</span><span class="prop">X</span><span class="punct">,</span> <span class="name">Y</span> <span class="oper">=</span> <span class="this">@</span><span class="prop">Y</span> <span class="oper">+</span> <span class="var">other</span><span class="punct">.</span><span class="prop">Y</span> }
+    }
+}
+<span class="name">Vec</span> <span class="var">a</span> <span class="oper">=</span> <span class="name">Vec</span> { <span class="name">X</span> <span class="oper">=</span> <span class="num">1</span><span class="punct">,</span> <span class="name">Y</span> <span class="oper">=</span> <span class="num">2</span> }
+<span class="name">Vec</span> <span class="var">b</span> <span class="oper">=</span> <span class="var">a</span><span class="punct">.</span><span class="call">Plus</span>(<span class="name">Vec</span> { <span class="name">X</span> <span class="oper">=</span> <span class="num">10</span><span class="punct">,</span> <span class="name">Y</span> <span class="oper">=</span> <span class="num">10</span> })
+<span class="fn">post</span>(<span class="var">a</span><span class="punct">.</span><span class="prop">X</span> <span class="op">.:</span> <span class="str">&quot;,&quot;</span> <span class="op">.:</span> <span class="var">a</span><span class="punct">.</span><span class="prop">Y</span>)
+<span class="fn">post</span>(<span class="var">b</span><span class="punct">.</span><span class="prop">X</span> <span class="op">.:</span> <span class="str">&quot;,&quot;</span> <span class="op">.:</span> <span class="var">b</span><span class="punct">.</span><span class="prop">Y</span>)</code></pre></div><div class="output "><span>Output</span><pre>1,2
+11,12</pre></div></div>
+<div class="note"><strong>Note:</strong> Calling a method that does not exist, or with the wrong arguments, is an error before the program runs.</div>
 <hr><div class="pager"><a href="defs.html">&#10094; Previous</a><span></span><a href="private_and_public.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

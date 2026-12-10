@@ -4,6 +4,15 @@ Todas as mudanças importantes da CL++ ficam aqui. O formato segue o
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 
+## Não lançado
+
+### Novidades
+- Tipos de função: `func<parâmetros..., resultado>` (o resultado sempre por último). `func<number, number> MakeAdder(number n)` devolve uma função; `func<void>` não recebe nem devolve nada; `def Cleanup = func<void>` dá nome ao tipo. Os dois checkers conferem chamadas por variável, parâmetro ou campo (quantidade e tipo dos argumentos, tipo do resultado) e se a lambda ou a função passada combina com o tipo. Uma lambda sem `-> tipo` é `func<..., void>`. O `func` simples continua aceitando qualquer função. Aula Lambdas.
+- Aulas mais completas: Constants, Operators, Break and Continue, Guard, Command-Line Arguments, Enums, Type Conversion, Methods, Inheritance, Text, Time, JSON, Files, Table Functions e Collection Rules ganharam seções com exemplos (todos rodam no build do site), em inglês e português. Cada módulo da API (Crypto, Random, Encoding, Semver, Net, Regex, Https) tem um exemplo "Na prática".
+
+### Correções
+- Site: as páginas de API de Crypto, Random, Encoding, Semver, Net, Https e parte de Regex saíam sem a tabela de funções nem os exemplos (uma descrição com `];` cortava o catálogo).
+
 ## 0.1.1 - 2026-12-09
 
 ### Novidades

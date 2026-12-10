@@ -224,6 +224,60 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>((<span class="num">6</span> <span class="oper">&amp;</span> <span class="num">3</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> (<span class="num">6</span> <span class="oper">|</span> <span class="num">3</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> (<span class="num">1</span> <span class="kw">shl</span> <span class="num">4</span>))</code></pre></div><div class="output "><span>Saída</span><pre>16
 big
 2 7 16</pre></div></div>
+<h2>Aritmética</h2>
+<p><code>/</code> entre dois valores <code>number</code> dá um número inteiro (a parte decimal é descartada); com um <code>float</code> em qualquer um dos lados, a parte decimal é mantida. <code>%</code> é o resto da divisão.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="fn">post</span>(<span class="num">7</span> <span class="oper">/</span> <span class="num">2</span>)
+<span class="fn">post</span>(<span class="num">7.0</span> <span class="oper">/</span> <span class="num">2</span>)
+<span class="fn">post</span>(<span class="num">7</span> <span class="oper">%</span> <span class="num">3</span>)
+<span class="fn">post</span>(<span class="oper">-</span><span class="num">7</span> <span class="oper">%</span> <span class="num">3</span>)
+<span class="fn">post</span>(<span class="num">2</span> <span class="oper">*</span> <span class="num">3</span> <span class="oper">+</span> <span class="num">4</span>)</code></pre></div><div class="output "><span>Saída</span><pre>3
+3.5
+1
+-1
+10</pre></div></div>
+<h2>Comparação e lógica</h2>
+<p>Comparações dão um <code>bool</code>. <code>and</code> e <code>or</code> param cedo: em <code>a and b</code>, <code>b</code> não é calculado quando <code>a</code> é falso. Isso deixa seguras checagens como <code>len(items) &gt; 0 and items[0] == 1</code>.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">items</span> <span class="oper">=</span> {}
+<span class="fn">post</span>(<span class="fn">len</span>(<span class="var">items</span>) <span class="oper">&gt;</span> <span class="num">0</span> <span class="kw">and</span> <span class="var">items</span>[<span class="num">0</span>] <span class="oper">==</span> <span class="num">1</span>)
+<span class="fn">post</span>(<span class="kw">not</span> (<span class="num">3</span> <span class="oper">&gt;</span> <span class="num">2</span>))
+<span class="ty">number</span> <span class="var">lives</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="fn">post</span>(<span class="var">lives</span> <span class="oper">==</span> <span class="num">0</span> <span class="kw">or</span> <span class="num">10</span> <span class="oper">/</span> <span class="var">lives</span> <span class="oper">&gt;</span> <span class="num">1</span>)</code></pre></div><div class="output "><span>Saída</span><pre>false
+false
+true</pre></div></div>
+<h2>Operadores de atribuição</h2>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">gold</span> <span class="oper">=</span> <span class="num">10</span>
+<span class="var">gold</span> <span class="oper">+=</span> <span class="num">5</span>
+<span class="var">gold</span> <span class="oper">-=</span> <span class="num">3</span>
+<span class="var">gold</span> <span class="oper">*=</span> <span class="num">2</span>
+<span class="var">gold</span> <span class="oper">/=</span> <span class="num">4</span>
+<span class="var">gold</span> <span class="oper">%=</span> <span class="num">4</span>
+<span class="fn">post</span>(<span class="var">gold</span>)
+<span class="var">gold</span><span class="oper">++</span>
+<span class="fn">post</span>(<span class="var">gold</span>)</code></pre></div><div class="output "><span>Saída</span><pre>2
+3</pre></div></div>
+<h2>Juntando texto com .:</h2>
+<p><code>.:</code> transforma os dois lados em texto e os junta. Ele é separado do <code>+</code>, então <code>&quot;1&quot; .: 2</code> é <code>&quot;12&quot;</code> e <code>1 + 2</code> é <code>3</code>, sem surpresas no meio do caminho.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="fn">post</span>(<span class="str">&quot;level &quot;</span> <span class="op">.:</span> <span class="num">3</span>)
+<span class="fn">post</span>(<span class="num">1</span> <span class="op">.:</span> <span class="num">2</span>)
+<span class="fn">post</span>(<span class="num">1</span> <span class="oper">+</span> <span class="num">2</span>)</code></pre></div><div class="output "><span>Saída</span><pre>level 3
+12
+3</pre></div></div>
+<h2>Bits</h2>
+<p><code>&amp;</code>, <code>|</code>, <code>^</code>, <code>shl</code> e <code>shr</code> trabalham com os bits de números inteiros: flags, cores, dados de rede.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">const</span> <span class="ty">number</span> <span class="const">CAN_JUMP</span> <span class="oper">=</span> <span class="num">1</span>
+<span class="decl">const</span> <span class="ty">number</span> <span class="const">CAN_SWIM</span> <span class="oper">=</span> <span class="num">2</span>
+<span class="decl">const</span> <span class="ty">number</span> <span class="const">CAN_FLY</span> <span class="oper">=</span> <span class="num">4</span>
+<span class="ty">number</span> <span class="var">abilities</span> <span class="oper">=</span> <span class="const">CAN_JUMP</span> <span class="oper">|</span> <span class="const">CAN_FLY</span>
+<span class="fn">post</span>((<span class="var">abilities</span> <span class="oper">&amp;</span> <span class="const">CAN_FLY</span>) <span class="oper">!=</span> <span class="num">0</span>)
+<span class="fn">post</span>((<span class="var">abilities</span> <span class="oper">&amp;</span> <span class="const">CAN_SWIM</span>) <span class="oper">!=</span> <span class="num">0</span>)
+<span class="fn">post</span>(<span class="num">0xFF</span> <span class="kw">shr</span> <span class="num">4</span>)</code></pre></div><div class="output "><span>Saída</span><pre>true
+false
+15</pre></div></div>
+<h2>O operador condicional</h2>
+<p><code>condição ? a : b</code> escolhe um valor. Os dois lados precisam ter o mesmo tipo.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">hp</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="fn">post</span>(<span class="var">hp</span> <span class="oper">&gt;</span> <span class="num">0</span> <span class="oper">?</span> <span class="str">&quot;alive&quot;</span> <span class="oper">:</span> <span class="str">&quot;dead&quot;</span>)</code></pre></div><div class="output "><span>Saída</span><pre>dead</pre></div></div>
+<div class="tip"><strong>Dica:</strong> Quando dois operadores se encontram, veja Precedência de Operadores; parênteses sempre deixam a ordem clara.</div>
 <hr><div class="pager"><a href="type_tests.html">&#10094; Anterior</a><span></span><a href="operator_precedence.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

@@ -226,6 +226,56 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="fn">post</span>(<span class="var">choice</span>)
 <span class="fn">post</span>(<span class="var">choice</span> <span class="oper">==</span> <span class="name">Element</span><span class="op">::</span><span class="enum">Water</span>)</code></pre></div><div class="output "><span>Saída</span><pre>Element::Water
 true</pre></div></div>
+<h2>Usando enums no match</h2>
+<p><code>match</code> confere cada caso de um enum. Cada braço trata um valor; o checker avisa sobre um <code>match</code> que esquece um valor, então adicionar um valor novo depois mostra todo lugar que precisa tratá-lo.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Weather</span> {
+    <span class="name">Sun</span><span class="punct">,</span>
+    <span class="name">Rain</span><span class="punct">,</span>
+    <span class="name">Snow</span>
+}
+
+<span class="ty">string</span> <span class="call">Advice</span>(<span class="name">Weather</span> <span class="var">w</span>) {
+    <span class="kw">match</span> (<span class="var">w</span>) {
+        <span class="name">Weather</span><span class="op">::</span><span class="enum">Sun</span> <span class="op">=&gt;</span> <span class="kw">return</span> <span class="str">&quot;wear a hat&quot;</span>
+        <span class="name">Weather</span><span class="op">::</span><span class="enum">Rain</span> <span class="op">=&gt;</span> <span class="kw">return</span> <span class="str">&quot;take an umbrella&quot;</span>
+        <span class="name">Weather</span><span class="op">::</span><span class="enum">Snow</span> <span class="op">=&gt;</span> <span class="kw">return</span> <span class="str">&quot;wear boots&quot;</span>
+    }
+    <span class="kw">return</span> <span class="str">&quot;&quot;</span>
+}
+
+<span class="fn">post</span>(<span class="call">Advice</span>(<span class="name">Weather</span><span class="op">::</span><span class="enum">Rain</span>))
+<span class="fn">post</span>(<span class="call">Advice</span>(<span class="name">Weather</span><span class="op">::</span><span class="enum">Snow</span>))</code></pre></div><div class="output "><span>Saída</span><pre>take an umbrella
+wear boots</pre></div></div>
+<h2>Comparando e mostrando</h2>
+<p>Valores de enum se comparam com <code>==</code> e <code>!=</code>. <code>post</code> e <code>.:</code> mostram o nome do valor, o que é útil em logs.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">State</span> {
+    <span class="name">Idle</span><span class="punct">,</span>
+    <span class="name">Running</span><span class="punct">,</span>
+    <span class="name">Done</span>
+}
+<span class="name">State</span> <span class="var">s</span> <span class="oper">=</span> <span class="name">State</span><span class="op">::</span><span class="enum">Running</span>
+<span class="fn">post</span>(<span class="var">s</span> <span class="oper">==</span> <span class="name">State</span><span class="op">::</span><span class="enum">Running</span>)
+<span class="fn">post</span>(<span class="str">&quot;state: &quot;</span> <span class="op">.:</span> <span class="var">s</span>)
+<span class="var">s</span> <span class="oper">=</span> <span class="name">State</span><span class="op">::</span><span class="enum">Done</span>
+<span class="fn">post</span>(<span class="var">s</span> <span class="oper">!=</span> <span class="name">State</span><span class="op">::</span><span class="enum">Running</span>)</code></pre></div><div class="output "><span>Saída</span><pre>true
+state: State::Running
+true</pre></div></div>
+<h2>Enums como campos e parâmetros</h2>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">enum</span> <span class="decl">class</span> <span class="name">Team</span> {
+    <span class="name">Red</span><span class="punct">,</span>
+    <span class="name">Blue</span>
+}
+<span class="decl">def</span> <span class="name">Player</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+    <span class="name">Team</span> <span class="name">Side</span>
+}
+<span class="ty">array</span><span class="oper">&lt;</span><span class="name">Player</span><span class="oper">&gt;</span> <span class="var">players</span> <span class="oper">=</span> { <span class="name">Player</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Ada&quot;</span><span class="punct">,</span> <span class="name">Side</span> <span class="oper">=</span> <span class="name">Team</span><span class="op">::</span><span class="enum">Red</span> }<span class="punct">,</span> <span class="name">Player</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Lin&quot;</span><span class="punct">,</span> <span class="name">Side</span> <span class="oper">=</span> <span class="name">Team</span><span class="op">::</span><span class="enum">Blue</span> } }
+<span class="kw">for</span> (<span class="name">Player</span> <span class="var">p</span> <span class="kw">in</span> <span class="var">players</span>) {
+    <span class="kw">if</span> (<span class="var">p</span><span class="punct">.</span><span class="prop">Side</span> <span class="oper">==</span> <span class="name">Team</span><span class="op">::</span><span class="enum">Red</span>) {
+        <span class="fn">post</span>(<span class="var">p</span><span class="punct">.</span><span class="prop">Name</span> <span class="op">.:</span> <span class="str">&quot; plays for red&quot;</span>)
+    }
+}</code></pre></div><div class="output "><span>Saída</span><pre>Ada plays for red</pre></div></div>
+<div class="note"><strong>Nota:</strong> Um valor de enum só pode ser um dos nomes listados: um erro de digitação como <code>Weather::Snw</code> é um erro antes do programa rodar. Para valores que carregam dados, veja Enums com Dados.</div>
 <hr><div class="pager"><a href="abstract_and_final_defs.html">&#10094; Anterior</a><span></span><a href="enums_with_data.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

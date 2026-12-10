@@ -217,7 +217,57 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <main><h1>API: Https</h1><div class="pager"><a href="api_net.html">&#10094; Previous</a><span></span><a href="reference.html">Next &#10095;</a></div><hr>
 <p><code>link @clpp.https as Https</code> downloads and sends data over HTTP and HTTPS using the system&#x27;s <code>curl</code>, so certificates and proxies follow the system&#x27;s settings.</p>
 <ul><li><strong>When to use:</strong> web APIs, downloads, webhooks.</li><li><strong>Watch out:</strong> every call starts <code>curl</code> (tens of milliseconds); a status of 400 or more is an error with the server&#x27;s answer in the message.</li></ul>
-<table class="ref"><tr><th>Member</th><th>What it does</th></tr></table>
+<table class="ref"><tr><th>Member</th><th>What it does</th></tr><tr><td><code>string Https.get(string url)</code></td><td>Downloads a URL and returns the body. A status of 400 or more is an error. Uses the system&#x27;s curl.</td></tr><tr><td><code>string Https.post(string url, string contentType, string body)</code></td><td>Sends body with POST and returns the response body.</td></tr><tr><td><code>number Https.status(string url)</code></td><td>The HTTP status code of a GET (0 when there was no answer).</td></tr><tr><td><code>void Https.download(string url, string path)</code></td><td>Saves a URL to a file.</td></tr></table>
+<h2>In practice</h2>
+<p>Reading JSON from a web API and downloading a file. (This example needs the internet, so the site shows it without running it.)</p>
+<div class="syntax"><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">https</span> <span class="decl">as</span> <span class="name">Https</span>
+<span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">json</span> <span class="decl">as</span> <span class="name">Json</span>
+
+<span class="comment">&lt;&lt; Ask GitHub for the latest CL++ release and read its version.</span>
+<span class="ty">string</span> <span class="var">body</span> <span class="oper">=</span> <span class="ns">Https</span><span class="punct">.</span><span class="call">get</span>(<span class="str">&quot;https://api.github.com/repos/KartzRbx/CLpp/releases/latest&quot;</span>)
+<span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="var">any</span><span class="oper">&gt;</span> <span class="var">release</span> <span class="oper">=</span> <span class="ns">Json</span><span class="punct">.</span><span class="call">parse</span>(<span class="var">body</span>)
+<span class="fn">post</span>(<span class="str">&quot;latest CL++: &quot;</span> <span class="op">.:</span> <span class="var">release</span>[<span class="str">&quot;tag_name&quot;</span>])
+
+<span class="comment">&lt;&lt; Download a file next to the program.</span>
+<span class="ns">Https</span><span class="punct">.</span><span class="call">download</span>(<span class="str">&quot;https://raw.githubusercontent.com/KartzRbx/CLpp/main/LICENSE&quot;</span><span class="punct">,</span> <span class="str">&quot;LICENSE.txt&quot;</span>)</code></pre></div>
+<h2>Https.get</h2>
+<p><code>string Https.get(string url)</code>: Downloads a URL and returns the body. A status of 400 or more is an error. Uses the system&#x27;s curl.</p>
+<div class="tip"><strong>Tip:</strong> Uses the system&#x27;s <code>curl</code> (Windows 10+, macOS and Linux have it), so HTTPS certificates are checked by the system. Every call starts a process: for many small requests per second, reuse a connection with <code>Net</code> instead.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">https</span> <span class="decl">as</span> <span class="name">Https</span>
+<span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">fs</span> <span class="decl">as</span> <span class="name">Fs</span>
+<span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">process</span> <span class="decl">as</span> <span class="name">Process</span>
+<span class="ns">Fs</span><span class="punct">.</span><span class="call">write</span>(<span class="str">&quot;page.txt&quot;</span><span class="punct">,</span> <span class="str">&quot;hello&quot;</span>)
+<span class="ty">string</span> <span class="var">cwd</span> <span class="oper">=</span> <span class="ns">Process</span><span class="punct">.</span><span class="call">cwd</span>()
+<span class="ty">string</span> <span class="var">url</span> <span class="oper">=</span> <span class="var">cwd</span>[<span class="num">0</span>] <span class="oper">==</span> <span class="str">&quot;/&quot;</span> <span class="oper">?</span> <span class="str">&quot;file://&quot;</span> <span class="op">.:</span> <span class="var">cwd</span> <span class="op">.:</span> <span class="str">&quot;/page.txt&quot;</span> <span class="oper">:</span> <span class="str">&quot;file:///&quot;</span> <span class="op">.:</span> <span class="var">cwd</span> <span class="op">.:</span> <span class="str">&quot;/page.txt&quot;</span>
+<span class="fn">post</span>(<span class="ns">Https</span><span class="punct">.</span><span class="call">get</span>(<span class="var">url</span>))
+<span class="kw">try</span> {
+    <span class="ns">Https</span><span class="punct">.</span><span class="call">get</span>(<span class="str">&quot;http://127.0.0.1:1/&quot;</span>)
+} <span class="kw">catch</span> (<span class="var">e</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;request failed&quot;</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>hello
+request failed</pre></div></div>
+<h2>Https.post</h2>
+<p><code>string Https.post(string url, string contentType, string body)</code>: Sends body with POST and returns the response body.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">https</span> <span class="decl">as</span> <span class="name">Https</span>
+<span class="kw">try</span> {
+    <span class="ns">Https</span><span class="punct">.</span><span class="call">post</span>(<span class="str">&quot;http://127.0.0.1:1/api&quot;</span><span class="punct">,</span> <span class="str">&quot;application/json&quot;</span><span class="punct">,</span> <span class="str">&quot;{\&quot;score\&quot;: 10}&quot;</span>)
+} <span class="kw">catch</span> (<span class="var">e</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;no server on port 1: the error says why&quot;</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>no server on port 1: the error says why</pre></div></div>
+<h2>Https.status</h2>
+<p><code>number Https.status(string url)</code>: The HTTP status code of a GET (0 when there was no answer).</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">https</span> <span class="decl">as</span> <span class="name">Https</span>
+<span class="fn">post</span>(<span class="ns">Https</span><span class="punct">.</span><span class="call">status</span>(<span class="str">&quot;http://127.0.0.1:1/&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>0</pre></div></div>
+<h2>Https.download</h2>
+<p><code>void Https.download(string url, string path)</code>: Saves a URL to a file.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">https</span> <span class="decl">as</span> <span class="name">Https</span>
+<span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">fs</span> <span class="decl">as</span> <span class="name">Fs</span>
+<span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">process</span> <span class="decl">as</span> <span class="name">Process</span>
+<span class="ns">Fs</span><span class="punct">.</span><span class="call">write</span>(<span class="str">&quot;source.txt&quot;</span><span class="punct">,</span> <span class="str">&quot;data&quot;</span>)
+<span class="ty">string</span> <span class="var">cwd</span> <span class="oper">=</span> <span class="ns">Process</span><span class="punct">.</span><span class="call">cwd</span>()
+<span class="ty">string</span> <span class="var">url</span> <span class="oper">=</span> <span class="var">cwd</span>[<span class="num">0</span>] <span class="oper">==</span> <span class="str">&quot;/&quot;</span> <span class="oper">?</span> <span class="str">&quot;file://&quot;</span> <span class="op">.:</span> <span class="var">cwd</span> <span class="op">.:</span> <span class="str">&quot;/source.txt&quot;</span> <span class="oper">:</span> <span class="str">&quot;file:///&quot;</span> <span class="op">.:</span> <span class="var">cwd</span> <span class="op">.:</span> <span class="str">&quot;/source.txt&quot;</span>
+<span class="ns">Https</span><span class="punct">.</span><span class="call">download</span>(<span class="var">url</span><span class="punct">,</span> <span class="str">&quot;copy.txt&quot;</span>)
+<span class="fn">post</span>(<span class="ns">Fs</span><span class="punct">.</span><span class="call">read</span>(<span class="str">&quot;copy.txt&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>data</pre></div></div>
 <hr><div class="pager"><a href="api_net.html">&#10094; Previous</a><span></span><a href="reference.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

@@ -236,6 +236,53 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 4 2
 {0, 1, 2, 3, 4}</pre></div></div>
 <table class="ref"><tr><th>Função</th><th>Descrição</th></tr><tr><td><code>keys(d)</code>, <code>values(d)</code>, <code>has(d, k)</code>, <code>get(d, k, fallback)</code>, <code>merge(a, b)</code></td><td>dicionários</td></tr><tr><td><code>sorted</code>, <code>reverse</code>, <code>unique</code>, <code>slice</code>, <code>concat</code>, <code>copy</code></td><td>arrays novos</td></tr><tr><td><code>contains</code>, <code>indexOf</code>, <code>count</code></td><td>busca</td></tr><tr><td><code>sum</code>, <code>min</code>, <code>max</code>, <code>isEmpty</code></td><td>resumos</td></tr><tr><td><code>range(a, b)</code>, <code>fill(n, value)</code></td><td>montar arrays</td></tr></table>
+<h2>Dicionários</h2>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">table</span> <span class="decl">as</span> <span class="name">Table</span>
+<span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">prices</span> <span class="oper">=</span> { <span class="name">Sword</span> <span class="oper">=</span> <span class="num">30</span><span class="punct">,</span> <span class="name">Shield</span> <span class="oper">=</span> <span class="num">20</span> }
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">keys</span>(<span class="var">prices</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">values</span>(<span class="var">prices</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">has</span>(<span class="var">prices</span><span class="punct">,</span> <span class="str">&quot;Bow&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">get</span>(<span class="var">prices</span><span class="punct">,</span> <span class="str">&quot;Bow&quot;</span><span class="punct">,</span> <span class="num">0</span>))
+<span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">sale</span> <span class="oper">=</span> <span class="ns">Table</span><span class="punct">.</span><span class="call">merge</span>(<span class="var">prices</span><span class="punct">,</span> { <span class="name">Sword</span> <span class="oper">=</span> <span class="num">25</span> })
+<span class="fn">post</span>(<span class="var">sale</span>)</code></pre></div><div class="output "><span>Saída</span><pre>{&quot;Sword&quot;, &quot;Shield&quot;}
+{30, 20}
+false
+0
+{[&quot;Sword&quot;] = 25, [&quot;Shield&quot;] = 20}</pre></div></div>
+<h2>Arrays: arrays novos, o original fica igual</h2>
+<p>As funções de <code>Table</code> devolvem coleções novas e deixam o argumento como estava; os built-ins <code>push</code>, <code>pop</code>, <code>insert</code>, <code>remove</code> e <code>sort</code> mudam o próprio array.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">table</span> <span class="decl">as</span> <span class="name">Table</span>
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">rolls</span> <span class="oper">=</span> { <span class="num">4</span><span class="punct">,</span> <span class="num">1</span><span class="punct">,</span> <span class="num">6</span><span class="punct">,</span> <span class="num">1</span><span class="punct">,</span> <span class="num">3</span> }
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">sorted</span>(<span class="var">rolls</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">unique</span>(<span class="var">rolls</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">reverse</span>(<span class="var">rolls</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">slice</span>(<span class="var">rolls</span><span class="punct">,</span> <span class="num">1</span><span class="punct">,</span> <span class="num">3</span>))
+<span class="fn">post</span>(<span class="var">rolls</span>)</code></pre></div><div class="output "><span>Saída</span><pre>{1, 1, 3, 4, 6}
+{4, 1, 6, 3}
+{3, 1, 6, 1, 4}
+{1, 6}
+{4, 1, 6, 1, 3}</pre></div></div>
+<h2>Números</h2>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">table</span> <span class="decl">as</span> <span class="name">Table</span>
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">damage</span> <span class="oper">=</span> { <span class="num">12</span><span class="punct">,</span> <span class="num">7</span><span class="punct">,</span> <span class="num">30</span><span class="punct">,</span> <span class="num">18</span> }
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">sum</span>(<span class="var">damage</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">min</span>(<span class="var">damage</span>) <span class="op">.:</span> <span class="str">&quot; to &quot;</span> <span class="op">.:</span> <span class="ns">Table</span><span class="punct">.</span><span class="call">max</span>(<span class="var">damage</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">range</span>(<span class="num">0</span><span class="punct">,</span> <span class="num">5</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">fill</span>(<span class="num">3</span><span class="punct">,</span> <span class="num">0</span>))</code></pre></div><div class="output "><span>Saída</span><pre>67
+7 to 30
+{0, 1, 2, 3, 4}
+{0, 0, 0}</pre></div></div>
+<h2>Buscando</h2>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">table</span> <span class="decl">as</span> <span class="name">Table</span>
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">bag</span> <span class="oper">=</span> { <span class="str">&quot;key&quot;</span><span class="punct">,</span> <span class="str">&quot;map&quot;</span><span class="punct">,</span> <span class="str">&quot;key&quot;</span> }
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">contains</span>(<span class="var">bag</span><span class="punct">,</span> <span class="str">&quot;map&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">indexOf</span>(<span class="var">bag</span><span class="punct">,</span> <span class="str">&quot;key&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">count</span>(<span class="var">bag</span><span class="punct">,</span> <span class="str">&quot;key&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Table</span><span class="punct">.</span><span class="call">isEmpty</span>(<span class="var">bag</span>))</code></pre></div><div class="output "><span>Saída</span><pre>true
+0
+2
+false</pre></div></div>
+<div class="tip"><strong>Dica:</strong> Todas as funções, cada uma com seu exemplo, estão em API: Table.</div>
 <hr><div class="pager"><a href="dictionaries.html">&#10094; Anterior</a><span></span><a href="collection_rules.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

@@ -234,6 +234,66 @@ true true
 256
 Ada has 100 hp</pre></div></div>
 <table class="ref"><tr><th>Function</th><th>Description</th></tr><tr><td><code>trim</code>, <code>trimStart</code>, <code>trimEnd</code>, <code>lower</code>, <code>upper</code></td><td>clean up and change case</td></tr><tr><td><code>contains</code>, <code>startsWith</code>, <code>endsWith</code>, <code>indexOf</code>, <code>lastIndexOf</code>, <code>count</code></td><td>search</td></tr><tr><td><code>replace</code>, <code>split</code>, <code>join</code>, <code>repeat</code>, <code>reverse</code>, <code>chars</code></td><td>transform</td></tr><tr><td><code>padLeft</code>, <code>padRight</code>, <code>format</code></td><td>layout</td></tr><tr><td><code>code</code>, <code>fromCode</code>, <code>toNumber</code>, <code>isNumber</code></td><td>convert</td></tr></table>
+<h2>Cleaning and checking input</h2>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">text</span> <span class="decl">as</span> <span class="name">Text</span>
+<span class="ty">string</span> <span class="var">input</span> <span class="oper">=</span> <span class="str">&quot;   Ada Lovelace  &quot;</span>
+<span class="ty">string</span> <span class="var">name</span> <span class="oper">=</span> <span class="ns">Text</span><span class="punct">.</span><span class="call">trim</span>(<span class="var">input</span>)
+<span class="fn">post</span>(<span class="str">&quot;[&quot;</span> <span class="op">.:</span> <span class="var">name</span> <span class="op">.:</span> <span class="str">&quot;]&quot;</span>)
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">upper</span>(<span class="var">name</span>))
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">startsWith</span>(<span class="var">name</span><span class="punct">,</span> <span class="str">&quot;Ada&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">contains</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">lower</span>(<span class="var">name</span>)<span class="punct">,</span> <span class="str">&quot;love&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>[Ada Lovelace]
+ADA LOVELACE
+true
+true</pre></div></div>
+<h2>Finding and replacing</h2>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">text</span> <span class="decl">as</span> <span class="name">Text</span>
+<span class="ty">string</span> <span class="var">log</span> <span class="oper">=</span> <span class="str">&quot;error: disk full; error: no network&quot;</span>
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">indexOf</span>(<span class="var">log</span><span class="punct">,</span> <span class="str">&quot;error&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">lastIndexOf</span>(<span class="var">log</span><span class="punct">,</span> <span class="str">&quot;error&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">count</span>(<span class="var">log</span><span class="punct">,</span> <span class="str">&quot;error&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">replace</span>(<span class="var">log</span><span class="punct">,</span> <span class="str">&quot;error&quot;</span><span class="punct">,</span> <span class="str">&quot;warning&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>0
+18
+2
+warning: disk full; warning: no network</pre></div></div>
+<h2>Splitting and joining</h2>
+<p><code>split</code> cuts text at a separator (<code>&quot;&quot;</code> gives one item per character); <code>join</code> does the opposite.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">text</span> <span class="decl">as</span> <span class="name">Text</span>
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">parts</span> <span class="oper">=</span> <span class="ns">Text</span><span class="punct">.</span><span class="call">split</span>(<span class="str">&quot;red,green,blue&quot;</span><span class="punct">,</span> <span class="str">&quot;,&quot;</span>)
+<span class="fn">post</span>(<span class="fn">len</span>(<span class="var">parts</span>))
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">join</span>(<span class="var">parts</span><span class="punct">,</span> <span class="str">&quot; | &quot;</span>))
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">split</span>(<span class="str">&quot;abc&quot;</span><span class="punct">,</span> <span class="str">&quot;&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>3
+red | green | blue
+{&quot;a&quot;, &quot;b&quot;, &quot;c&quot;}</pre></div></div>
+<h2>Lining up columns</h2>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">text</span> <span class="decl">as</span> <span class="name">Text</span>
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">names</span> <span class="oper">=</span> { <span class="str">&quot;Ada&quot;</span><span class="punct">,</span> <span class="str">&quot;Lin&quot;</span><span class="punct">,</span> <span class="str">&quot;Bia&quot;</span> }
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">scores</span> <span class="oper">=</span> { <span class="num">120</span><span class="punct">,</span> <span class="num">95</span><span class="punct">,</span> <span class="num">7</span> }
+<span class="ty">number</span> <span class="var">i</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="kw">while</span> (<span class="var">i</span> <span class="oper">&lt;</span> <span class="fn">len</span>(<span class="var">names</span>)) {
+    <span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">padRight</span>(<span class="var">names</span>[<span class="var">i</span>]<span class="punct">,</span> <span class="num">6</span><span class="punct">,</span> <span class="str">&quot;.&quot;</span>) <span class="op">.:</span> <span class="ns">Text</span><span class="punct">.</span><span class="call">padLeft</span>(<span class="var">scores</span>[<span class="var">i</span>] <span class="op">.:</span> <span class="str">&quot;&quot;</span><span class="punct">,</span> <span class="num">5</span><span class="punct">,</span> <span class="str">&quot; &quot;</span>))
+    <span class="var">i</span> <span class="oper">+=</span> <span class="num">1</span>
+}</code></pre></div><div class="output "><span>Output</span><pre>Ada...  120
+Lin...   95
+Bia...    7</pre></div></div>
+<h2>Formatting</h2>
+<p><code>Text.format</code> replaces each <code>{}</code> with the next value. Template strings (`<code> </code>${x}<code> </code>`) do the same inside the code.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">text</span> <span class="decl">as</span> <span class="name">Text</span>
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">format</span>(<span class="str">&quot;{} has {} hp&quot;</span><span class="punct">,</span> <span class="str">&quot;Ada&quot;</span><span class="punct">,</span> <span class="num">30</span>))
+<span class="ty">string</span> <span class="var">hero</span> <span class="oper">=</span> <span class="str">&quot;Lin&quot;</span>
+<span class="fn">post</span>(<span class="str">`</span><span class="tpl">${</span><span class="var">hero</span><span class="tpl">}</span><span class="str"> wins`</span>)</code></pre></div><div class="output "><span>Output</span><pre>Ada has 30 hp
+Lin wins</pre></div></div>
+<h2>Characters</h2>
+<p>Indexing a string gives one character as a string; <code>len</code> counts characters, not bytes, so accents and emoji count as one.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">text</span> <span class="decl">as</span> <span class="name">Text</span>
+<span class="ty">string</span> <span class="var">word</span> <span class="oper">=</span> <span class="str">&quot;ação&quot;</span>
+<span class="fn">post</span>(<span class="fn">len</span>(<span class="var">word</span>))
+<span class="fn">post</span>(<span class="var">word</span>[<span class="num">1</span>])
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">reverse</span>(<span class="str">&quot;abc&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Text</span><span class="punct">.</span><span class="call">code</span>(<span class="str">&quot;A&quot;</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="ns">Text</span><span class="punct">.</span><span class="call">fromCode</span>(<span class="num">66</span>))</code></pre></div><div class="output "><span>Output</span><pre>4
+ç
+cba
+65 B</pre></div></div>
+<div class="tip"><strong>Tip:</strong> Every function with its own example is in API: Text.</div>
 <hr><div class="pager"><a href="macros.html">&#10094; Previous</a><span></span><a href="time.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

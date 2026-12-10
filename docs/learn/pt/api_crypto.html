@@ -217,7 +217,55 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <main><h1>API: Crypto</h1><div class="pager"><a href="api_regex.html">&#10094; Anterior</a><span></span><a href="api_random.html">Próxima &#10095;</a></div><hr>
 <p><code>link @clpp.crypto as Crypto</code> traz SHA-256, assinaturas HMAC-SHA-256, ids aleatórios e hashes rápidos, testados contra os vetores de teste padrão.</p>
 <ul><li><strong>Quando usar:</strong> checksums, assinar requisições de API, ids únicos, tokens.</li><li><strong>Não serve para:</strong> guardar senhas (use um hash lento próprio num servidor) ou criptografar dados.</li></ul>
-<table class="ref"><tr><th>Membro</th><th>O que faz</th></tr></table>
+<table class="ref"><tr><th>Membro</th><th>O que faz</th></tr><tr><td><code>string Crypto.sha256(string text)</code></td><td>SHA-256 do texto (UTF-8) em 64 dígitos hexadecimais.</td></tr><tr><td><code>string Crypto.hmacSha256(string key, string text)</code></td><td>Assinatura HMAC-SHA-256 em hexadecimal, como muitas APIs web pedem.</td></tr><tr><td><code>number Crypto.hash(string text)</code></td><td>Um hash rápido de 64 bits (FNV-1a) para separar em grupos e detectar mudanças; não serve para segurança.</td></tr><tr><td><code>string Crypto.uuid()</code></td><td>Um UUID aleatório (versão 4).</td></tr><tr><td><code>string Crypto.randomHex(number bytes)</code></td><td>bytes bytes aleatórios em hexadecimal, da fonte aleatória do sistema.</td></tr></table>
+<h2>Na prática</h2>
+<p>Um arquivo de save carrega uma assinatura do seu conteúdo. Se alguém editar o arquivo à mão, a assinatura deixa de bater e o jogo pode recusá-lo.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+
+<span class="comment">&lt;&lt; Um arquivo de save guarda uma assinatura do seu conteúdo: se alguém editar o</span>
+<span class="comment">&lt;&lt; arquivo à mão, a assinatura deixa de bater.</span>
+<span class="decl">const</span> <span class="ty">string</span> <span class="const">SECRET</span> <span class="oper">=</span> <span class="str">&quot;game-secret-key&quot;</span>
+
+<span class="ty">string</span> <span class="call">Sign</span>(<span class="ty">string</span> <span class="var">data</span>) {
+    <span class="kw">return</span> <span class="ns">Crypto</span><span class="punct">.</span><span class="call">hmacSha256</span>(<span class="const">SECRET</span><span class="punct">,</span> <span class="var">data</span>)
+}
+
+<span class="ty">string</span> <span class="var">save</span> <span class="oper">=</span> <span class="str">&quot;gold=120;level=4&quot;</span>
+<span class="ty">string</span> <span class="var">signature</span> <span class="oper">=</span> <span class="call">Sign</span>(<span class="var">save</span>)
+
+<span class="ty">string</span> <span class="var">edited</span> <span class="oper">=</span> <span class="str">&quot;gold=999999;level=4&quot;</span>
+<span class="fn">post</span>(<span class="str">&quot;original is valid: &quot;</span> <span class="op">.:</span> (<span class="call">Sign</span>(<span class="var">save</span>) <span class="oper">==</span> <span class="var">signature</span>))
+<span class="fn">post</span>(<span class="str">&quot;edited is valid: &quot;</span> <span class="op">.:</span> (<span class="call">Sign</span>(<span class="var">edited</span>) <span class="oper">==</span> <span class="var">signature</span>))
+<span class="fn">post</span>(<span class="str">&quot;new player id: &quot;</span> <span class="op">.:</span> <span class="fn">len</span>(<span class="ns">Crypto</span><span class="punct">.</span><span class="call">uuid</span>()) <span class="op">.:</span> <span class="str">&quot; characters&quot;</span>)</code></pre></div><div class="output "><span>Saída</span><pre>original is valid: true
+edited is valid: false
+new player id: 36 characters</pre></div></div>
+<h2>Crypto.sha256</h2>
+<p><code>string Crypto.sha256(string text)</code>: SHA-256 do texto (UTF-8) em 64 dígitos hexadecimais.</p>
+<div class="tip"><strong>Dica:</strong> Para checksums e assinaturas. Nunca guarde senhas como um SHA-256 simples: elas precisam de um algoritmo lento e com salt.</div>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+<span class="fn">post</span>(<span class="ns">Crypto</span><span class="punct">.</span><span class="call">sha256</span>(<span class="str">&quot;abc&quot;</span>))</code></pre></div><div class="output "><span>Saída</span><pre>ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad</pre></div></div>
+<h2>Crypto.hmacSha256</h2>
+<p><code>string Crypto.hmacSha256(string key, string text)</code>: Assinatura HMAC-SHA-256 em hexadecimal, como muitas APIs web pedem.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+<span class="fn">post</span>(<span class="ns">Crypto</span><span class="punct">.</span><span class="call">hmacSha256</span>(<span class="str">&quot;secret&quot;</span><span class="punct">,</span> <span class="str">&quot;user=ada&amp;time=1700000000&quot;</span>))</code></pre></div><div class="output "><span>Saída</span><pre>5345cab0c36bca48de8f9c9c92a2e70b770af3492fd895056c97c3653ee1e661</pre></div></div>
+<h2>Crypto.hash</h2>
+<p><code>number Crypto.hash(string text)</code>: Um hash rápido de 64 bits (FNV-1a) para separar em grupos e detectar mudanças; não serve para segurança.</p>
+<div class="tip"><strong>Dica:</strong> Muito rápido, não criptográfico: qualquer um pode produzir colisões de propósito.</div>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+<span class="fn">post</span>(<span class="ns">Crypto</span><span class="punct">.</span><span class="call">hash</span>(<span class="str">&quot;level-1&quot;</span>) <span class="oper">==</span> <span class="ns">Crypto</span><span class="punct">.</span><span class="call">hash</span>(<span class="str">&quot;level-1&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Crypto</span><span class="punct">.</span><span class="call">hash</span>(<span class="str">&quot;a&quot;</span>) <span class="oper">!=</span> <span class="ns">Crypto</span><span class="punct">.</span><span class="call">hash</span>(<span class="str">&quot;b&quot;</span>))</code></pre></div><div class="output "><span>Saída</span><pre>true
+true</pre></div></div>
+<h2>Crypto.uuid</h2>
+<p><code>string Crypto.uuid()</code>: Um UUID aleatório (versão 4).</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+<span class="ty">string</span> <span class="var">id</span> <span class="oper">=</span> <span class="ns">Crypto</span><span class="punct">.</span><span class="call">uuid</span>()
+<span class="fn">post</span>(<span class="fn">len</span>(<span class="var">id</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">id</span>[<span class="num">14</span>])</code></pre></div><div class="output "><span>Saída</span><pre>36 4</pre></div></div>
+<h2>Crypto.randomHex</h2>
+<p><code>string Crypto.randomHex(number bytes)</code>: bytes bytes aleatórios em hexadecimal, da fonte aleatória do sistema.</p>
+<div class="tip"><strong>Dica:</strong> Usa a fonte aleatória do sistema; bom para ids e tokens de sessão em ferramentas e jogos.</div>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+<span class="ty">string</span> <span class="var">token</span> <span class="oper">=</span> <span class="ns">Crypto</span><span class="punct">.</span><span class="call">randomHex</span>(<span class="num">16</span>)
+<span class="fn">post</span>(<span class="fn">len</span>(<span class="var">token</span>))</code></pre></div><div class="output "><span>Saída</span><pre>32</pre></div></div>
 <hr><div class="pager"><a href="api_regex.html">&#10094; Anterior</a><span></span><a href="api_random.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

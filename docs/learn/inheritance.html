@@ -245,6 +245,59 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 Mia says meow
 Fish says ...</pre></div></div>
 <div class="note"><strong>Note:</strong> A <code>Dog</code> can be used wherever an <code>Animal</code> is expected, but not the other way round.</div>
+<h2>Adding fields</h2>
+<p>The child keeps every field of the base and can add its own. Building a child object sets both.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Item</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+    <span class="ty">number</span> <span class="name">Price</span>
+}
+<span class="decl">def</span> <span class="name">Weapon</span> <span class="oper">:</span> <span class="name">Item</span> {
+    <span class="ty">number</span> <span class="name">Damage</span>
+}
+<span class="name">Weapon</span> <span class="var">sword</span> <span class="oper">=</span> <span class="name">Weapon</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Sword&quot;</span><span class="punct">,</span> <span class="name">Price</span> <span class="oper">=</span> <span class="num">30</span><span class="punct">,</span> <span class="name">Damage</span> <span class="oper">=</span> <span class="num">7</span> }
+<span class="fn">post</span>(<span class="var">sword</span><span class="punct">.</span><span class="prop">Name</span> <span class="op">.:</span> <span class="str">&quot; costs &quot;</span> <span class="op">.:</span> <span class="var">sword</span><span class="punct">.</span><span class="prop">Price</span> <span class="op">.:</span> <span class="str">&quot; and hits for &quot;</span> <span class="op">.:</span> <span class="var">sword</span><span class="punct">.</span><span class="prop">Damage</span>)</code></pre></div><div class="output "><span>Output</span><pre>Sword costs 30 and hits for 7</pre></div></div>
+<h2>Replacing a method</h2>
+<p>A child can write a method with the same name and parameters as the base. Calls through a base-typed variable still use the child&#x27;s version: this is what lets one list hold different kinds of things.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Shape</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+    <span class="ty">number</span> <span class="call">Area</span>() {
+        <span class="kw">return</span> <span class="num">0</span>
+    }
+}
+<span class="decl">def</span> <span class="name">Square</span> <span class="oper">:</span> <span class="name">Shape</span> {
+    <span class="ty">number</span> <span class="name">Side</span>
+    <span class="ty">number</span> <span class="call">Area</span>() {
+        <span class="kw">return</span> <span class="this">@</span><span class="prop">Side</span> <span class="oper">*</span> <span class="this">@</span><span class="prop">Side</span>
+    }
+}
+<span class="decl">def</span> <span class="name">Rect</span> <span class="oper">:</span> <span class="name">Shape</span> {
+    <span class="ty">number</span> <span class="name">W</span>
+    <span class="ty">number</span> <span class="name">H</span>
+    <span class="ty">number</span> <span class="call">Area</span>() {
+        <span class="kw">return</span> <span class="this">@</span><span class="prop">W</span> <span class="oper">*</span> <span class="this">@</span><span class="prop">H</span>
+    }
+}
+
+<span class="ty">array</span><span class="oper">&lt;</span><span class="name">Shape</span><span class="oper">&gt;</span> <span class="var">shapes</span> <span class="oper">=</span> { <span class="name">Square</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;square&quot;</span><span class="punct">,</span> <span class="name">Side</span> <span class="oper">=</span> <span class="num">3</span> }<span class="punct">,</span> <span class="name">Rect</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;rect&quot;</span><span class="punct">,</span> <span class="name">W</span> <span class="oper">=</span> <span class="num">2</span><span class="punct">,</span> <span class="name">H</span> <span class="oper">=</span> <span class="num">5</span> } }
+<span class="kw">for</span> (<span class="name">Shape</span> <span class="var">s</span> <span class="kw">in</span> <span class="var">shapes</span>) {
+    <span class="fn">post</span>(<span class="var">s</span><span class="punct">.</span><span class="prop">Name</span> <span class="op">.:</span> <span class="str">&quot;: &quot;</span> <span class="op">.:</span> <span class="var">s</span><span class="punct">.</span><span class="call">Area</span>())
+}</code></pre></div><div class="output "><span>Output</span><pre>square: 9
+rect: 10</pre></div></div>
+<h2>Checking the real type</h2>
+<p>A variable of the base type may hold any child. <code>:is&lt;T&gt;</code> tells which one it is, and inside the <code>if</code> the variable has that type.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">def</span> <span class="name">Animal</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+}
+<span class="decl">def</span> <span class="name">Bird</span> <span class="oper">:</span> <span class="name">Animal</span> {
+    <span class="ty">number</span> <span class="name">Wings</span>
+}
+<span class="name">Animal</span> <span class="var">a</span> <span class="oper">=</span> <span class="name">Bird</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Kiwi&quot;</span><span class="punct">,</span> <span class="name">Wings</span> <span class="oper">=</span> <span class="num">2</span> }
+<span class="kw">if</span> (<span class="var">a</span><span class="oper">:</span><span class="var">is</span><span class="oper">&lt;</span><span class="name">Bird</span><span class="oper">&gt;</span>) {
+    <span class="fn">post</span>(<span class="var">a</span><span class="punct">.</span><span class="prop">Name</span> <span class="op">.:</span> <span class="str">&quot; has &quot;</span> <span class="op">.:</span> <span class="var">a</span><span class="punct">.</span><span class="prop">Wings</span> <span class="op">.:</span> <span class="str">&quot; wings&quot;</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>Kiwi has 2 wings</pre></div></div>
+<h2>Chains</h2>
+<p>A child can itself be a base: <code>def Sword : Weapon</code> gets everything from <code>Weapon</code> and from <code>Item</code>. Keep chains short; two or three levels are easy to follow.</p>
+<div class="tip"><strong>Tip:</strong> See Abstract and Final Defs to require that children write a method, or to forbid children.</div>
 <hr><div class="pager"><a href="tasks.html">&#10094; Previous</a><span></span><a href="abstract_and_final_defs.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

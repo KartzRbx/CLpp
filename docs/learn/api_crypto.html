@@ -217,7 +217,55 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <main><h1>API: Crypto</h1><div class="pager"><a href="api_regex.html">&#10094; Previous</a><span></span><a href="api_random.html">Next &#10095;</a></div><hr>
 <p><code>link @clpp.crypto as Crypto</code> gives SHA-256, HMAC-SHA-256 signatures, random ids and fast hashes, tested against the standard test vectors.</p>
 <ul><li><strong>When to use:</strong> checksums, signing API requests, unique ids, tokens.</li><li><strong>Not for:</strong> storing passwords (use a dedicated slow hash on a server) or encrypting data.</li></ul>
-<table class="ref"><tr><th>Member</th><th>What it does</th></tr></table>
+<table class="ref"><tr><th>Member</th><th>What it does</th></tr><tr><td><code>string Crypto.sha256(string text)</code></td><td>SHA-256 of the text (UTF-8) as 64 hex digits.</td></tr><tr><td><code>string Crypto.hmacSha256(string key, string text)</code></td><td>HMAC-SHA-256 signature as hex, as many web APIs ask for.</td></tr><tr><td><code>number Crypto.hash(string text)</code></td><td>A fast 64-bit hash (FNV-1a) for buckets and change detection; not for security.</td></tr><tr><td><code>string Crypto.uuid()</code></td><td>A random UUID (version 4).</td></tr><tr><td><code>string Crypto.randomHex(number bytes)</code></td><td>bytes random bytes as hex, from the system&#x27;s random source.</td></tr></table>
+<h2>In practice</h2>
+<p>A save file carries a signature of its contents. If someone edits the file by hand, the signature no longer matches and the game can refuse it.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+
+<span class="comment">&lt;&lt; A save file keeps a signature of its contents: if someone edits the</span>
+<span class="comment">&lt;&lt; file by hand, the signature no longer matches.</span>
+<span class="decl">const</span> <span class="ty">string</span> <span class="const">SECRET</span> <span class="oper">=</span> <span class="str">&quot;game-secret-key&quot;</span>
+
+<span class="ty">string</span> <span class="call">Sign</span>(<span class="ty">string</span> <span class="var">data</span>) {
+    <span class="kw">return</span> <span class="ns">Crypto</span><span class="punct">.</span><span class="call">hmacSha256</span>(<span class="const">SECRET</span><span class="punct">,</span> <span class="var">data</span>)
+}
+
+<span class="ty">string</span> <span class="var">save</span> <span class="oper">=</span> <span class="str">&quot;gold=120;level=4&quot;</span>
+<span class="ty">string</span> <span class="var">signature</span> <span class="oper">=</span> <span class="call">Sign</span>(<span class="var">save</span>)
+
+<span class="ty">string</span> <span class="var">edited</span> <span class="oper">=</span> <span class="str">&quot;gold=999999;level=4&quot;</span>
+<span class="fn">post</span>(<span class="str">&quot;original is valid: &quot;</span> <span class="op">.:</span> (<span class="call">Sign</span>(<span class="var">save</span>) <span class="oper">==</span> <span class="var">signature</span>))
+<span class="fn">post</span>(<span class="str">&quot;edited is valid: &quot;</span> <span class="op">.:</span> (<span class="call">Sign</span>(<span class="var">edited</span>) <span class="oper">==</span> <span class="var">signature</span>))
+<span class="fn">post</span>(<span class="str">&quot;new player id: &quot;</span> <span class="op">.:</span> <span class="fn">len</span>(<span class="ns">Crypto</span><span class="punct">.</span><span class="call">uuid</span>()) <span class="op">.:</span> <span class="str">&quot; characters&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>original is valid: true
+edited is valid: false
+new player id: 36 characters</pre></div></div>
+<h2>Crypto.sha256</h2>
+<p><code>string Crypto.sha256(string text)</code>: SHA-256 of the text (UTF-8) as 64 hex digits.</p>
+<div class="tip"><strong>Tip:</strong> For checksums and signatures. Never store passwords as a plain SHA-256: they need a slow, salted algorithm.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+<span class="fn">post</span>(<span class="ns">Crypto</span><span class="punct">.</span><span class="call">sha256</span>(<span class="str">&quot;abc&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad</pre></div></div>
+<h2>Crypto.hmacSha256</h2>
+<p><code>string Crypto.hmacSha256(string key, string text)</code>: HMAC-SHA-256 signature as hex, as many web APIs ask for.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+<span class="fn">post</span>(<span class="ns">Crypto</span><span class="punct">.</span><span class="call">hmacSha256</span>(<span class="str">&quot;secret&quot;</span><span class="punct">,</span> <span class="str">&quot;user=ada&amp;time=1700000000&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>5345cab0c36bca48de8f9c9c92a2e70b770af3492fd895056c97c3653ee1e661</pre></div></div>
+<h2>Crypto.hash</h2>
+<p><code>number Crypto.hash(string text)</code>: A fast 64-bit hash (FNV-1a) for buckets and change detection; not for security.</p>
+<div class="tip"><strong>Tip:</strong> Very fast, not cryptographic: anybody can produce collisions on purpose.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+<span class="fn">post</span>(<span class="ns">Crypto</span><span class="punct">.</span><span class="call">hash</span>(<span class="str">&quot;level-1&quot;</span>) <span class="oper">==</span> <span class="ns">Crypto</span><span class="punct">.</span><span class="call">hash</span>(<span class="str">&quot;level-1&quot;</span>))
+<span class="fn">post</span>(<span class="ns">Crypto</span><span class="punct">.</span><span class="call">hash</span>(<span class="str">&quot;a&quot;</span>) <span class="oper">!=</span> <span class="ns">Crypto</span><span class="punct">.</span><span class="call">hash</span>(<span class="str">&quot;b&quot;</span>))</code></pre></div><div class="output "><span>Output</span><pre>true
+true</pre></div></div>
+<h2>Crypto.uuid</h2>
+<p><code>string Crypto.uuid()</code>: A random UUID (version 4).</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+<span class="ty">string</span> <span class="var">id</span> <span class="oper">=</span> <span class="ns">Crypto</span><span class="punct">.</span><span class="call">uuid</span>()
+<span class="fn">post</span>(<span class="fn">len</span>(<span class="var">id</span>) <span class="op">.:</span> <span class="str">&quot; &quot;</span> <span class="op">.:</span> <span class="var">id</span>[<span class="num">14</span>])</code></pre></div><div class="output "><span>Output</span><pre>36 4</pre></div></div>
+<h2>Crypto.randomHex</h2>
+<p><code>string Crypto.randomHex(number bytes)</code>: bytes random bytes as hex, from the system&#x27;s random source.</p>
+<div class="tip"><strong>Tip:</strong> Uses the system&#x27;s random source; good for ids and session tokens in tools and games.</div>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">crypto</span> <span class="decl">as</span> <span class="name">Crypto</span>
+<span class="ty">string</span> <span class="var">token</span> <span class="oper">=</span> <span class="ns">Crypto</span><span class="punct">.</span><span class="call">randomHex</span>(<span class="num">16</span>)
+<span class="fn">post</span>(<span class="fn">len</span>(<span class="var">token</span>))</code></pre></div><div class="output "><span>Output</span><pre>32</pre></div></div>
 <hr><div class="pager"><a href="api_regex.html">&#10094; Previous</a><span></span><a href="api_random.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

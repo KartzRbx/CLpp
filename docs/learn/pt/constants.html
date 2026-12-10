@@ -220,6 +220,30 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <span class="decl">const</span> <span class="ty">float</span> <span class="const">GRAVITY</span> <span class="oper">=</span> <span class="num">9.8</span>
 <span class="fn">post</span>(<span class="const">MAX_PLAYERS</span> <span class="op">.:</span> <span class="str">&quot; players, gravity &quot;</span> <span class="op">.:</span> <span class="const">GRAVITY</span>)</code></pre></div><div class="output "><span>Saída</span><pre>4 players, gravity 9.8</pre></div></div>
 <div class="note"><strong>Nota:</strong> Uma constante precisa de um valor quando é declarada.</div>
+<h2>Constantes não podem ser alteradas</h2>
+<p>Atribuir um valor a uma constante é um erro, encontrado antes do programa rodar. Isso protege valores dos quais o programa inteiro depende, como limites, nomes de arquivos ou números de física.</p>
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">const</span> <span class="ty">number</span> <span class="const">MAX_PLAYERS</span> <span class="oper">=</span> <span class="num">4</span>
+<span class="const">MAX_PLAYERS</span> <span class="oper">=</span> <span class="num">5</span></code></pre></div><div class="output bad"><span>Erro</span><pre>error: &#x27;MAX_PLAYERS&#x27; is a const and cannot change
+help: declare it without &#x27;const&#x27; if it must change</pre></div></div>
+<h2>Arrays e dicionários constantes</h2>
+<p><code>const</code> fixa a variável: ela sempre aponta para o mesmo array ou dicionário. Os itens dentro dele ainda podem mudar. Para deixar os itens somente leitura também, envolva o valor em <code>freeze(...)</code>: qualquer mudança passa a ser um erro enquanto o programa roda.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">const</span> <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="const">LEVELS</span> <span class="oper">=</span> <span class="call">freeze</span>({ <span class="str">&quot;Forest&quot;</span><span class="punct">,</span> <span class="str">&quot;Cave&quot;</span><span class="punct">,</span> <span class="str">&quot;Castle&quot;</span> })
+<span class="fn">post</span>(<span class="const">LEVELS</span>[<span class="num">1</span>])
+<span class="fn">post</span>(<span class="fn">len</span>(<span class="const">LEVELS</span>))
+<span class="fn">post</span>(<span class="call">isfreeze</span>(<span class="const">LEVELS</span>))
+<span class="kw">for</span> (<span class="ty">string</span> <span class="var">level</span> <span class="kw">in</span> <span class="const">LEVELS</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;- &quot;</span> <span class="op">.:</span> <span class="var">level</span>)
+}</code></pre></div><div class="output "><span>Saída</span><pre>Cave
+3
+true
+- Forest
+- Cave
+- Castle</pre></div></div>
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">const</span> <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="const">LEVELS</span> <span class="oper">=</span> <span class="call">freeze</span>({ <span class="str">&quot;Forest&quot;</span><span class="punct">,</span> <span class="str">&quot;Cave&quot;</span> })
+<span class="fn">push</span>(<span class="const">LEVELS</span><span class="punct">,</span> <span class="str">&quot;Castle&quot;</span>)</code></pre></div><div class="output bad"><span>Erro</span><pre>error: cannot change a frozen array (it was frozen with freeze(); call unfreeze() first)</pre></div></div>
+<h2>const ou uma variável normal?</h2>
+<table class="ref"><tr><th>Uso</th><th>Quando</th></tr><tr><td><code>const</code></td><td>o valor é decidido uma vez e nunca muda: limites, configurações, tabelas</td></tr><tr><td>uma variável</td><td>o valor muda enquanto o programa roda: pontuação, posição, vida</td></tr></table>
+<div class="tip"><strong>Dica:</strong> Escreva constantes em maiúsculas (<code>MAX_PLAYERS</code>) para que quem lê o código veja na hora que o valor nunca muda.</div>
 <hr><div class="pager"><a href="variables.html">&#10094; Anterior</a><span></span><a href="scope.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

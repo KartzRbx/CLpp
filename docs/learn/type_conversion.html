@@ -233,6 +233,47 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 9
 3.5
 false</pre></div></div>
+<h2>Text to number, safely</h2>
+<p><code>Text.toNumber</code> reports an error on text that is not a number. When the text comes from the user or a file, check it first with <code>Text.isNumber</code>.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">text</span> <span class="decl">as</span> <span class="name">Text</span>
+
+<span class="kw">for</span> (<span class="ty">string</span> <span class="var">input</span> <span class="kw">in</span> { <span class="str">&quot;42&quot;</span><span class="punct">,</span> <span class="str">&quot;-7&quot;</span><span class="punct">,</span> <span class="str">&quot;0xFF&quot;</span><span class="punct">,</span> <span class="str">&quot;2.5&quot;</span><span class="punct">,</span> <span class="str">&quot;ten&quot;</span> }) {
+    <span class="kw">if</span> (<span class="ns">Text</span><span class="punct">.</span><span class="call">isNumber</span>(<span class="var">input</span>)) {
+        <span class="fn">post</span>(<span class="var">input</span> <span class="op">.:</span> <span class="str">&quot; -&gt; &quot;</span> <span class="op">.:</span> <span class="ns">Text</span><span class="punct">.</span><span class="call">toNumber</span>(<span class="var">input</span>))
+    } <span class="kw">else</span> {
+        <span class="fn">post</span>(<span class="var">input</span> <span class="op">.:</span> <span class="str">&quot; is not a number&quot;</span>)
+    }
+}</code></pre></div><div class="output "><span>Output</span><pre>42 -&gt; 42
+-7 -&gt; -7
+0xFF -&gt; 255
+2.5 -&gt; 2.5
+ten is not a number</pre></div></div>
+<h2>Float to whole number</h2>
+<p>A <code>float</code> never becomes a <code>number</code> by itself, because the fraction would be lost. Choose how to round:</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">math</span> <span class="decl">as</span> <span class="name">Math</span>
+<span class="ty">float</span> <span class="var">x</span> <span class="oper">=</span> <span class="num">2.7</span>
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">floor</span>(<span class="var">x</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">round</span>(<span class="var">x</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">ceil</span>(<span class="var">x</span>))
+<span class="fn">post</span>(<span class="ns">Math</span><span class="punct">.</span><span class="call">trunc</span>(<span class="oper">-</span><span class="num">2.7</span>))</code></pre></div><div class="output "><span>Output</span><pre>2
+3
+3
+-2</pre></div></div>
+<h2>Whole number to float</h2>
+<p>A <code>number</code> goes into a <code>float</code> without anything special. Dividing two <code>number</code> values gives a whole number, so make one of them a float when you want the fraction.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">number</span> <span class="var">hits</span> <span class="oper">=</span> <span class="num">7</span>
+<span class="ty">number</span> <span class="var">shots</span> <span class="oper">=</span> <span class="num">2</span>
+<span class="fn">post</span>(<span class="var">hits</span> <span class="oper">/</span> <span class="var">shots</span>)
+<span class="ty">float</span> <span class="var">rate</span> <span class="oper">=</span> <span class="var">hits</span>
+<span class="fn">post</span>(<span class="var">rate</span> <span class="oper">/</span> <span class="var">shots</span>)</code></pre></div><div class="output "><span>Output</span><pre>3
+3.5</pre></div></div>
+<h2>Anything to text</h2>
+<p><code>.:</code> joins any value as text, and template strings put values inside text. Booleans become <code>true</code>/<code>false</code>, arrays and dictionaries are written with their items.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="ty">bool</span> <span class="var">alive</span> <span class="oper">=</span> <span class="const">true</span>
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">pos</span> <span class="oper">=</span> { <span class="num">3</span><span class="punct">,</span> <span class="num">4</span> }
+<span class="fn">post</span>(<span class="str">&quot;alive: &quot;</span> <span class="op">.:</span> <span class="var">alive</span>)
+<span class="fn">post</span>(<span class="str">`position </span><span class="tpl">${</span><span class="var">pos</span><span class="tpl">}</span><span class="str">`</span>)</code></pre></div><div class="output "><span>Output</span><pre>alive: true
+position {3, 4}</pre></div></div>
 <hr><div class="pager"><a href="typed_values.html">&#10094; Previous</a><span></span><a href="number_rules.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

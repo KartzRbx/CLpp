@@ -263,7 +263,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 2
 1</pre></div></div>
 <h2>Funções são valores</h2>
-<p>Uma função com nome pode ser guardada e passada como uma lambda. O tipo de qualquer valor de função é <code>func</code>; dê um nome a ele com um alias (<code>def Handler = func</code>). Um parâmetro <code>func</code> só aceita funções, então passar um número ou texto ali é um erro.</p>
+<p>Uma função com nome pode ser guardada e passada como uma lambda. O tipo simples <code>func</code> aceita qualquer função; dê um nome a ele com um apelido (<code>def Handler = func</code>). Um parâmetro <code>func</code> só aceita funções, então passar um número ou um texto ali é um erro. Para dizer quais parâmetros e qual resultado a função tem, use um tipo de função, <code>func&lt;...&gt;</code>, explicado abaixo.</p>
 <div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Handler</span> <span class="oper">=</span> <span class="decl">func</span>
 
 <span class="ty">number</span> <span class="call">Double</span>(<span class="ty">number</span> <span class="var">x</span>) {
@@ -292,6 +292,78 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 
 <span class="fn">post</span>(<span class="call">Apply</span>(<span class="num">5</span><span class="punct">,</span> <span class="num">1</span>))</code></pre></div><div class="output bad"><span>Erro</span><pre>error: argument 1 of Apply: expected func, got number
 help: pass a function: a name like MyFunction, or a lambda: func (number x) -&gt; number { return x }</pre></div></div>
+<h2>Tipos de função: func&lt;parâmetros..., resultado&gt;</h2>
+<p><code>func&lt;number, string&gt;</code> é o tipo de uma função que recebe um <code>number</code> e devolve uma <code>string</code>. Os tipos dos parâmetros vêm primeiro e o tipo do resultado sempre vem por último. Com um tipo de função o checker sabe o que a função recebe e devolve, então um argumento errado, um argumento faltando ou um uso errado do resultado é um erro antes do programa rodar.</p>
+<table class="ref"><tr><th>Tipo</th><th>Uma função que</th></tr><tr><td><code>func&lt;number&gt;</code></td><td>não recebe nada e devolve um número</td></tr><tr><td><code>func&lt;number, number&gt;</code></td><td>recebe um número e devolve um número</td></tr><tr><td><code>func&lt;string, bool, void&gt;</code></td><td>recebe uma string e um bool e não devolve nada</td></tr><tr><td><code>func&lt;void&gt;</code></td><td>não recebe nada e não devolve nada</td></tr><tr><td><code>func&lt;number, func&lt;number&gt;&gt;</code></td><td>recebe um número e devolve outra função</td></tr><tr><td><code>func</code></td><td>qualquer função: nada é conferido</td></tr></table>
+<h2>Uma função que devolve uma função</h2>
+<p>Escreva o tipo de função como tipo de retorno. A função devolvida aqui lembra o <code>n</code>, então cada chamada de <code>MakeAdder</code> cria um somador diferente.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">func</span><span class="oper">&lt;</span><span class="ty">number</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="call">MakeAdder</span>(<span class="ty">number</span> <span class="var">n</span>) {
+    <span class="kw">return</span> <span class="decl">func</span>(<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> {
+        <span class="kw">return</span> <span class="var">x</span> <span class="oper">+</span> <span class="var">n</span>
+    }
+}
+
+<span class="decl">func</span><span class="oper">&lt;</span><span class="ty">number</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">add5</span> <span class="oper">=</span> <span class="call">MakeAdder</span>(<span class="num">5</span>)
+<span class="fn">post</span>(<span class="call">add5</span>(<span class="num">10</span>))
+<span class="fn">post</span>(<span class="call">MakeAdder</span>(<span class="num">1</span>)(<span class="num">1</span>))</code></pre></div><div class="output "><span>Saída</span><pre>15
+2</pre></div></div>
+<h2>Uma função que recebe uma função</h2>
+<p>Tanto uma lambda quanto uma função com nome servem para um tipo de função quando os parâmetros e o resultado combinam.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="call">Map</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">items</span><span class="punct">,</span> <span class="decl">func</span><span class="oper">&lt;</span><span class="ty">number</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">f</span>) {
+    <span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">out</span> <span class="oper">=</span> {}
+    <span class="kw">for</span> (<span class="ty">number</span> <span class="var">item</span> <span class="kw">in</span> <span class="var">items</span>) {
+        <span class="fn">push</span>(<span class="var">out</span><span class="punct">,</span> <span class="call">f</span>(<span class="var">item</span>))
+    }
+    <span class="kw">return</span> <span class="var">out</span>
+}
+
+<span class="ty">number</span> <span class="call">Double</span>(<span class="ty">number</span> <span class="var">x</span>) {
+    <span class="kw">return</span> <span class="var">x</span> <span class="oper">*</span> <span class="num">2</span>
+}
+
+<span class="fn">post</span>(<span class="call">Map</span>({ <span class="num">1</span><span class="punct">,</span> <span class="num">2</span><span class="punct">,</span> <span class="num">3</span> }<span class="punct">,</span> <span class="name">Double</span>))
+<span class="fn">post</span>(<span class="call">Map</span>({ <span class="num">1</span><span class="punct">,</span> <span class="num">2</span><span class="punct">,</span> <span class="num">3</span> }<span class="punct">,</span> <span class="decl">func</span>(<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> { <span class="kw">return</span> <span class="var">x</span> <span class="oper">+</span> <span class="num">100</span> }))</code></pre></div><div class="output "><span>Saída</span><pre>{2, 4, 6}
+{101, 102, 103}</pre></div></div>
+<h2>Dando nome a um tipo de função</h2>
+<p>Dê um nome a um tipo de função com <code>def Nome = func&lt;...&gt;</code> e use o nome dentro de outros tipos de função. É assim que se diz &quot;uma função que recebe um bool e devolve a função que faz a limpeza&quot;:</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Cleanup</span> <span class="oper">=</span> <span class="decl">func</span><span class="oper">&lt;</span><span class="ty">void</span><span class="oper">&gt;</span>
+<span class="decl">def</span> <span class="name">Start</span> <span class="oper">=</span> <span class="decl">func</span><span class="oper">&lt;</span><span class="ty">bool</span><span class="punct">,</span> <span class="name">Cleanup</span><span class="oper">&gt;</span>
+
+<span class="name">Cleanup</span> <span class="call">Begin</span>(<span class="ty">bool</span> <span class="var">loud</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;started, loud: &quot;</span> <span class="op">.:</span> <span class="var">loud</span>)
+    <span class="kw">return</span> <span class="decl">func</span>() <span class="op">-&gt;</span> <span class="ty">void</span> {
+        <span class="fn">post</span>(<span class="str">&quot;cleaned up&quot;</span>)
+    }
+}
+
+<span class="ty">void</span> <span class="call">Run</span>(<span class="name">Start</span> <span class="var">start</span>) {
+    <span class="name">Cleanup</span> <span class="var">stop</span> <span class="oper">=</span> <span class="call">start</span>(<span class="const">true</span>)
+    <span class="call">stop</span>()
+}
+
+<span class="call">Run</span>(<span class="name">Begin</span>)</code></pre></div><div class="output "><span>Saída</span><pre>started, loud: true
+cleaned up</pre></div></div>
+<h2>O que o checker pega</h2>
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">func</span><span class="oper">&lt;</span><span class="ty">number</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">add5</span> <span class="oper">=</span> <span class="decl">func</span>(<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> {
+    <span class="kw">return</span> <span class="var">x</span> <span class="oper">+</span> <span class="num">5</span>
+}
+<span class="ty">string</span> <span class="var">text</span> <span class="oper">=</span> <span class="call">add5</span>(<span class="num">1</span>)</code></pre></div><div class="output bad"><span>Erro</span><pre>error: &#x27;text&#x27;: expected string, got number
+help: turn the number into text with .: &quot;&quot; or Text.format(&quot;{}&quot;, value)</pre></div></div>
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">func</span><span class="oper">&lt;</span><span class="ty">number</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">add5</span> <span class="oper">=</span> <span class="decl">func</span>(<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> {
+    <span class="kw">return</span> <span class="var">x</span> <span class="oper">+</span> <span class="num">5</span>
+}
+<span class="call">add5</span>(<span class="str">&quot;one&quot;</span>)</code></pre></div><div class="output bad"><span>Erro</span><pre>error: argument 1 of add5: expected number, got string
+help: convert the text with Text.toNumber(...)</pre></div></div>
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">func</span><span class="oper">&lt;</span><span class="ty">number</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">add5</span> <span class="oper">=</span> <span class="decl">func</span>(<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> {
+    <span class="kw">return</span> <span class="var">x</span> <span class="oper">+</span> <span class="num">5</span>
+}
+<span class="call">add5</span>()</code></pre></div><div class="output bad"><span>Erro</span><pre>error: add5 expects 1 argument(s), got 0
+help: its type is func&lt;number, number&gt;</pre></div></div>
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">func</span><span class="oper">&lt;</span><span class="ty">number</span><span class="punct">,</span> <span class="ty">string</span><span class="oper">&gt;</span> <span class="var">label</span> <span class="oper">=</span> <span class="decl">func</span>(<span class="ty">number</span> <span class="var">x</span>) <span class="op">-&gt;</span> <span class="ty">number</span> {
+    <span class="kw">return</span> <span class="var">x</span>
+}</code></pre></div><div class="output bad"><span>Erro</span><pre>error: &#x27;label&#x27;: expected func&lt;number, string&gt;, got func&lt;number, number&gt;
+help: pass a function: a name like MyFunction, or a lambda: func (number x) -&gt; number { return x }</pre></div></div>
+<div class="note"><strong>Nota:</strong> Uma lambda escrita sem <code>-&gt; tipo</code> não devolve nada: o tipo dela é <code>func&lt;..., void&gt;</code>. Tipos de função também descrevem callbacks de C em funções <code>extern</code> (veja Chamando C).</div>
 <hr><div class="pager"><a href="command_line_arguments.html">&#10094; Anterior</a><span></span><a href="attributes.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

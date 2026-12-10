@@ -217,7 +217,73 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <main><h1>API: Random</h1><div class="pager"><a href="api_crypto.html">&#10094; Anterior</a><span></span><a href="api_encoding.html">Próxima &#10095;</a></div><hr>
 <p><code>link @clpp.random as Random</code> é um gerador rápido (xorshift64*) para jogos e simulações, com seed própria, separada do <code>Math.random</code>.</p>
 <ul><li><strong>Quando usar:</strong> loot, dados, decisões de IA, conteúdo procedural; <code>seed</code> para resultados repetíveis.</li><li><strong>Não serve para:</strong> segredos: use <code>Crypto.randomHex</code> ou <code>Crypto.uuid</code>.</li></ul>
-<table class="ref"><tr><th>Membro</th><th>O que faz</th></tr></table>
+<table class="ref"><tr><th>Membro</th><th>O que faz</th></tr><tr><td><code>void Random.seed(number value)</code></td><td>Faz os números seguintes se repetirem para a mesma semente.</td></tr><tr><td><code>number Random.int(number low, number high)</code></td><td>Um número inteiro de low até high, os dois incluídos.</td></tr><tr><td><code>float Random.float()</code></td><td>Um float de 0 (incluído) a 1 (não incluído).</td></tr><tr><td><code>bool Random.chance(float probability)</code></td><td>Verdadeiro com a probabilidade dada: Random.chance(0.25) é verdadeiro mais ou menos uma vez em quatro.</td></tr><tr><td><code>T Random.choice(array&lt;T&gt; items)</code></td><td>Um item de um array não vazio.</td></tr><tr><td><code>array&lt;T&gt; Random.shuffle(array&lt;T&gt; items)</code></td><td>Uma cópia embaralhada do array.</td></tr></table>
+<h2>Na prática</h2>
+<p>Um drop de itens. <code>Random.seed</code> faz a mesma execução dar os mesmos drops, o que facilita reproduzir um bug; tire-o para ter drops diferentes a cada vez.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">random</span> <span class="decl">as</span> <span class="name">Random</span>
+
+<span class="comment">&lt;&lt; Um drop de itens: a mesma semente sempre dá os mesmos drops, o que</span>
+<span class="comment">&lt;&lt; facilita reproduzir bugs.</span>
+<span class="ns">Random</span><span class="punct">.</span><span class="call">seed</span>(<span class="num">7</span>)
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">loot</span> <span class="oper">=</span> { <span class="str">&quot;sword&quot;</span><span class="punct">,</span> <span class="str">&quot;shield&quot;</span><span class="punct">,</span> <span class="str">&quot;potion&quot;</span><span class="punct">,</span> <span class="str">&quot;gem&quot;</span> }
+<span class="ty">number</span> <span class="var">i</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="kw">while</span> (<span class="var">i</span> <span class="oper">&lt;</span> <span class="num">3</span>) {
+    <span class="kw">if</span> (<span class="ns">Random</span><span class="punct">.</span><span class="call">chance</span>(<span class="num">0.5</span>)) {
+        <span class="fn">post</span>(<span class="str">&quot;dropped &quot;</span> <span class="op">.:</span> <span class="ns">Random</span><span class="punct">.</span><span class="call">choice</span>(<span class="var">loot</span>))
+    } <span class="kw">else</span> {
+        <span class="fn">post</span>(<span class="str">&quot;nothing&quot;</span>)
+    }
+    <span class="var">i</span> <span class="oper">+=</span> <span class="num">1</span>
+}
+<span class="fn">post</span>(<span class="str">&quot;damage &quot;</span> <span class="op">.:</span> <span class="ns">Random</span><span class="punct">.</span><span class="call">int</span>(<span class="num">10</span><span class="punct">,</span> <span class="num">20</span>))</code></pre></div><div class="output "><span>Saída</span><pre>dropped sword
+nothing
+dropped sword
+damage 14</pre></div></div>
+<h2>Random.seed</h2>
+<p><code>void Random.seed(number value)</code>: Faz os números seguintes se repetirem para a mesma semente.</p>
+<div class="tip"><strong>Dica:</strong> Mesma semente, mesmos números: replays, testes e mapas procedurais que precisam sair iguais. Sem semente, cada execução é diferente.</div>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">random</span> <span class="decl">as</span> <span class="name">Random</span>
+<span class="ns">Random</span><span class="punct">.</span><span class="call">seed</span>(<span class="num">2026</span>)
+<span class="ty">number</span> <span class="var">a</span> <span class="oper">=</span> <span class="ns">Random</span><span class="punct">.</span><span class="call">int</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">100</span>)
+<span class="ns">Random</span><span class="punct">.</span><span class="call">seed</span>(<span class="num">2026</span>)
+<span class="fn">post</span>(<span class="ns">Random</span><span class="punct">.</span><span class="call">int</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">100</span>) <span class="oper">==</span> <span class="var">a</span>)</code></pre></div><div class="output "><span>Saída</span><pre>true</pre></div></div>
+<h2>Random.int</h2>
+<p><code>number Random.int(number low, number high)</code>: Um número inteiro de low até high, os dois incluídos.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">random</span> <span class="decl">as</span> <span class="name">Random</span>
+<span class="ty">number</span> <span class="var">dice</span> <span class="oper">=</span> <span class="ns">Random</span><span class="punct">.</span><span class="call">int</span>(<span class="num">1</span><span class="punct">,</span> <span class="num">6</span>)
+<span class="fn">post</span>(<span class="var">dice</span> <span class="oper">&gt;=</span> <span class="num">1</span> <span class="kw">and</span> <span class="var">dice</span> <span class="oper">&lt;=</span> <span class="num">6</span>)</code></pre></div><div class="output "><span>Saída</span><pre>true</pre></div></div>
+<h2>Random.float</h2>
+<p><code>float Random.float()</code>: Um float de 0 (incluído) a 1 (não incluído).</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">random</span> <span class="decl">as</span> <span class="name">Random</span>
+<span class="ty">float</span> <span class="var">f</span> <span class="oper">=</span> <span class="ns">Random</span><span class="punct">.</span><span class="call">float</span>()
+<span class="fn">post</span>(<span class="var">f</span> <span class="oper">&gt;=</span> <span class="num">0.0</span> <span class="kw">and</span> <span class="var">f</span> <span class="oper">&lt;</span> <span class="num">1.0</span>)</code></pre></div><div class="output "><span>Saída</span><pre>true</pre></div></div>
+<h2>Random.chance</h2>
+<p><code>bool Random.chance(float probability)</code>: Verdadeiro com a probabilidade dada: Random.chance(0.25) é verdadeiro mais ou menos uma vez em quatro.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">random</span> <span class="decl">as</span> <span class="name">Random</span>
+<span class="ty">number</span> <span class="var">crits</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="ns">Random</span><span class="punct">.</span><span class="call">seed</span>(<span class="num">1</span>)
+<span class="kw">for</span> (<span class="ty">number</span> <span class="var">i</span> <span class="kw">in</span> <span class="num">0</span> <span class="op">..</span> <span class="num">1000</span>) {
+    <span class="kw">if</span> (<span class="ns">Random</span><span class="punct">.</span><span class="call">chance</span>(<span class="num">0.25</span>)) {
+        <span class="var">crits</span> <span class="oper">+=</span> <span class="num">1</span>
+    }
+}
+<span class="fn">post</span>(<span class="var">crits</span> <span class="oper">&gt;</span> <span class="num">180</span> <span class="kw">and</span> <span class="var">crits</span> <span class="oper">&lt;</span> <span class="num">320</span>)</code></pre></div><div class="output "><span>Saída</span><pre>true</pre></div></div>
+<h2>Random.choice</h2>
+<p><code>T Random.choice(array&lt;T&gt; items)</code>: Um item de um array não vazio.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">random</span> <span class="decl">as</span> <span class="name">Random</span>
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">loot</span> <span class="oper">=</span> { <span class="str">&quot;sword&quot;</span><span class="punct">,</span> <span class="str">&quot;shield&quot;</span><span class="punct">,</span> <span class="str">&quot;potion&quot;</span> }
+<span class="ty">string</span> <span class="var">drop</span> <span class="oper">=</span> <span class="ns">Random</span><span class="punct">.</span><span class="call">choice</span>(<span class="var">loot</span>)
+<span class="fn">post</span>(<span class="fn">find</span>(<span class="var">loot</span><span class="punct">,</span> <span class="var">drop</span>) <span class="oper">&gt;=</span> <span class="num">0</span>)</code></pre></div><div class="output "><span>Saída</span><pre>true</pre></div></div>
+<h2>Random.shuffle</h2>
+<p><code>array&lt;T&gt; Random.shuffle(array&lt;T&gt; items)</code>: Uma cópia embaralhada do array.</p>
+<div class="tip"><strong>Dica:</strong> Fisher-Yates: toda ordem tem a mesma chance. O array original não muda.</div>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">random</span> <span class="decl">as</span> <span class="name">Random</span>
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">deck</span> <span class="oper">=</span> { <span class="num">1</span><span class="punct">,</span> <span class="num">2</span><span class="punct">,</span> <span class="num">3</span><span class="punct">,</span> <span class="num">4</span><span class="punct">,</span> <span class="num">5</span> }
+<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">mixed</span> <span class="oper">=</span> <span class="ns">Random</span><span class="punct">.</span><span class="call">shuffle</span>(<span class="var">deck</span>)
+<span class="fn">sort</span>(<span class="var">mixed</span>)
+<span class="fn">post</span>(<span class="var">mixed</span>)
+<span class="fn">post</span>(<span class="var">deck</span>)</code></pre></div><div class="output "><span>Saída</span><pre>{1, 2, 3, 4, 5}
+{1, 2, 3, 4, 5}</pre></div></div>
 <hr><div class="pager"><a href="api_crypto.html">&#10094; Anterior</a><span></span><a href="api_encoding.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

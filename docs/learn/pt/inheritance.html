@@ -245,6 +245,59 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 Mia says meow
 Fish says ...</pre></div></div>
 <div class="note"><strong>Nota:</strong> Um <code>Dog</code> pode ser usado onde se espera um <code>Animal</code>, mas não o contrário.</div>
+<h2>Adicionando campos</h2>
+<p>O filho mantém todos os campos da base e pode adicionar os seus. Criar um objeto filho preenche os dois.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Item</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+    <span class="ty">number</span> <span class="name">Price</span>
+}
+<span class="decl">def</span> <span class="name">Weapon</span> <span class="oper">:</span> <span class="name">Item</span> {
+    <span class="ty">number</span> <span class="name">Damage</span>
+}
+<span class="name">Weapon</span> <span class="var">sword</span> <span class="oper">=</span> <span class="name">Weapon</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Sword&quot;</span><span class="punct">,</span> <span class="name">Price</span> <span class="oper">=</span> <span class="num">30</span><span class="punct">,</span> <span class="name">Damage</span> <span class="oper">=</span> <span class="num">7</span> }
+<span class="fn">post</span>(<span class="var">sword</span><span class="punct">.</span><span class="prop">Name</span> <span class="op">.:</span> <span class="str">&quot; costs &quot;</span> <span class="op">.:</span> <span class="var">sword</span><span class="punct">.</span><span class="prop">Price</span> <span class="op">.:</span> <span class="str">&quot; and hits for &quot;</span> <span class="op">.:</span> <span class="var">sword</span><span class="punct">.</span><span class="prop">Damage</span>)</code></pre></div><div class="output "><span>Saída</span><pre>Sword costs 30 and hits for 7</pre></div></div>
+<h2>Substituindo um método</h2>
+<p>Um filho pode escrever um método com o mesmo nome e os mesmos parâmetros da base. Chamadas por uma variável do tipo da base continuam usando a versão do filho: é isso que permite uma lista guardar tipos diferentes de coisas.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Shape</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+    <span class="ty">number</span> <span class="call">Area</span>() {
+        <span class="kw">return</span> <span class="num">0</span>
+    }
+}
+<span class="decl">def</span> <span class="name">Square</span> <span class="oper">:</span> <span class="name">Shape</span> {
+    <span class="ty">number</span> <span class="name">Side</span>
+    <span class="ty">number</span> <span class="call">Area</span>() {
+        <span class="kw">return</span> <span class="this">@</span><span class="prop">Side</span> <span class="oper">*</span> <span class="this">@</span><span class="prop">Side</span>
+    }
+}
+<span class="decl">def</span> <span class="name">Rect</span> <span class="oper">:</span> <span class="name">Shape</span> {
+    <span class="ty">number</span> <span class="name">W</span>
+    <span class="ty">number</span> <span class="name">H</span>
+    <span class="ty">number</span> <span class="call">Area</span>() {
+        <span class="kw">return</span> <span class="this">@</span><span class="prop">W</span> <span class="oper">*</span> <span class="this">@</span><span class="prop">H</span>
+    }
+}
+
+<span class="ty">array</span><span class="oper">&lt;</span><span class="name">Shape</span><span class="oper">&gt;</span> <span class="var">shapes</span> <span class="oper">=</span> { <span class="name">Square</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;square&quot;</span><span class="punct">,</span> <span class="name">Side</span> <span class="oper">=</span> <span class="num">3</span> }<span class="punct">,</span> <span class="name">Rect</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;rect&quot;</span><span class="punct">,</span> <span class="name">W</span> <span class="oper">=</span> <span class="num">2</span><span class="punct">,</span> <span class="name">H</span> <span class="oper">=</span> <span class="num">5</span> } }
+<span class="kw">for</span> (<span class="name">Shape</span> <span class="var">s</span> <span class="kw">in</span> <span class="var">shapes</span>) {
+    <span class="fn">post</span>(<span class="var">s</span><span class="punct">.</span><span class="prop">Name</span> <span class="op">.:</span> <span class="str">&quot;: &quot;</span> <span class="op">.:</span> <span class="var">s</span><span class="punct">.</span><span class="call">Area</span>())
+}</code></pre></div><div class="output "><span>Saída</span><pre>square: 9
+rect: 10</pre></div></div>
+<h2>Conferindo o tipo real</h2>
+<p>Uma variável do tipo da base pode guardar qualquer filho. <code>:is&lt;T&gt;</code> diz qual é, e dentro do <code>if</code> a variável tem aquele tipo.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">def</span> <span class="name">Animal</span> {
+    <span class="ty">string</span> <span class="name">Name</span>
+}
+<span class="decl">def</span> <span class="name">Bird</span> <span class="oper">:</span> <span class="name">Animal</span> {
+    <span class="ty">number</span> <span class="name">Wings</span>
+}
+<span class="name">Animal</span> <span class="var">a</span> <span class="oper">=</span> <span class="name">Bird</span> { <span class="name">Name</span> <span class="oper">=</span> <span class="str">&quot;Kiwi&quot;</span><span class="punct">,</span> <span class="name">Wings</span> <span class="oper">=</span> <span class="num">2</span> }
+<span class="kw">if</span> (<span class="var">a</span><span class="oper">:</span><span class="var">is</span><span class="oper">&lt;</span><span class="name">Bird</span><span class="oper">&gt;</span>) {
+    <span class="fn">post</span>(<span class="var">a</span><span class="punct">.</span><span class="prop">Name</span> <span class="op">.:</span> <span class="str">&quot; has &quot;</span> <span class="op">.:</span> <span class="var">a</span><span class="punct">.</span><span class="prop">Wings</span> <span class="op">.:</span> <span class="str">&quot; wings&quot;</span>)
+}</code></pre></div><div class="output "><span>Saída</span><pre>Kiwi has 2 wings</pre></div></div>
+<h2>Cadeias</h2>
+<p>Um filho também pode ser base: <code>def Sword : Weapon</code> recebe tudo de <code>Weapon</code> e de <code>Item</code>. Mantenha as cadeias curtas; dois ou três níveis são fáceis de acompanhar.</p>
+<div class="tip"><strong>Dica:</strong> Veja Defs Abstratos e Finais para exigir que os filhos escrevam um método, ou para proibir filhos.</div>
 <hr><div class="pager"><a href="tasks.html">&#10094; Anterior</a><span></span><a href="abstract_and_final_defs.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

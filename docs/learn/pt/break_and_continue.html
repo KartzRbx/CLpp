@@ -227,6 +227,61 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 }</code></pre></div><div class="output "><span>Saída</span><pre>1
 3
 5</pre></div></div>
+<h2>break: parar o laço</h2>
+<p><code>break</code> sai do laço mais interno na hora; o programa continua depois do laço. Use quando a resposta já foi encontrada e o resto do laço seria trabalho desperdiçado.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span> <span class="var">names</span> <span class="oper">=</span> { <span class="str">&quot;Ada&quot;</span><span class="punct">,</span> <span class="str">&quot;Lin&quot;</span><span class="punct">,</span> <span class="str">&quot;Zoe&quot;</span><span class="punct">,</span> <span class="str">&quot;Bia&quot;</span> }
+<span class="ty">string</span> <span class="var">found</span> <span class="oper">=</span> <span class="str">&quot;&quot;</span>
+<span class="kw">for</span> (<span class="ty">string</span> <span class="var">name</span> <span class="kw">in</span> <span class="var">names</span>) {
+    <span class="kw">if</span> (<span class="var">name</span> <span class="oper">==</span> <span class="str">&quot;Zoe&quot;</span>) {
+        <span class="var">found</span> <span class="oper">=</span> <span class="var">name</span>
+        <span class="kw">break</span>
+    }
+    <span class="fn">post</span>(<span class="str">&quot;checked &quot;</span> <span class="op">.:</span> <span class="var">name</span>)
+}
+<span class="fn">post</span>(<span class="str">&quot;found &quot;</span> <span class="op">.:</span> <span class="var">found</span>)</code></pre></div><div class="output "><span>Saída</span><pre>checked Ada
+checked Lin
+found Zoe</pre></div></div>
+<h2>continue: pular esta volta</h2>
+<p><code>continue</code> pula para a próxima volta do laço, ignorando o resto do corpo. Ele mantém o caminho principal do laço livre de <code>if</code> aninhados.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">scores</span> <span class="oper">=</span> { <span class="num">10</span><span class="punct">,</span> <span class="oper">-</span><span class="num">1</span><span class="punct">,</span> <span class="num">25</span><span class="punct">,</span> <span class="oper">-</span><span class="num">1</span><span class="punct">,</span> <span class="num">40</span> }
+<span class="ty">number</span> <span class="var">total</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="kw">for</span> (<span class="ty">number</span> <span class="var">score</span> <span class="kw">in</span> <span class="var">scores</span>) {
+    <span class="kw">if</span> (<span class="var">score</span> <span class="oper">&lt;</span> <span class="num">0</span>) {
+        <span class="kw">continue</span>
+    }
+    <span class="var">total</span> <span class="oper">+=</span> <span class="var">score</span>
+}
+<span class="fn">post</span>(<span class="var">total</span>)</code></pre></div><div class="output "><span>Saída</span><pre>75</pre></div></div>
+<h2>Em laços while</h2>
+<p><code>break</code> e <code>continue</code> funcionam do mesmo jeito em <code>while</code> e <code>do ... while</code>. Com <code>continue</code> num <code>while</code>, mude o contador antes dele, senão o laço repete a mesma volta para sempre.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">i</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="kw">while</span> (<span class="const">true</span>) {
+    <span class="var">i</span> <span class="oper">+=</span> <span class="num">1</span>
+    <span class="kw">if</span> (<span class="var">i</span> <span class="oper">==</span> <span class="num">3</span>) {
+        <span class="kw">continue</span>
+    }
+    <span class="kw">if</span> (<span class="var">i</span> <span class="oper">&gt;</span> <span class="num">5</span>) {
+        <span class="kw">break</span>
+    }
+    <span class="fn">post</span>(<span class="var">i</span>)
+}</code></pre></div><div class="output "><span>Saída</span><pre>1
+2
+4
+5</pre></div></div>
+<h2>Laços aninhados</h2>
+<p><code>break</code> e <code>continue</code> agem só no laço onde estão escritos. Para sair de dois laços de uma vez, coloque-os numa função e use <code>return</code>.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">string</span> <span class="call">FindPair</span>(<span class="ty">array</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span> <span class="var">items</span><span class="punct">,</span> <span class="ty">number</span> <span class="var">target</span>) {
+    <span class="kw">for</span> (<span class="ty">number</span> <span class="var">a</span> <span class="kw">in</span> <span class="var">items</span>) {
+        <span class="kw">for</span> (<span class="ty">number</span> <span class="var">b</span> <span class="kw">in</span> <span class="var">items</span>) {
+            <span class="kw">if</span> (<span class="var">a</span> <span class="oper">+</span> <span class="var">b</span> <span class="oper">==</span> <span class="var">target</span>) {
+                <span class="kw">return</span> <span class="var">a</span> <span class="op">.:</span> <span class="str">&quot; + &quot;</span> <span class="op">.:</span> <span class="var">b</span>
+            }
+        }
+    }
+    <span class="kw">return</span> <span class="str">&quot;none&quot;</span>
+}
+<span class="fn">post</span>(<span class="call">FindPair</span>({ <span class="num">1</span><span class="punct">,</span> <span class="num">4</span><span class="punct">,</span> <span class="num">6</span><span class="punct">,</span> <span class="num">9</span> }<span class="punct">,</span> <span class="num">10</span>))</code></pre></div><div class="output "><span>Saída</span><pre>1 + 9</pre></div></div>
+<div class="note"><strong>Nota:</strong> Fora de um laço, <code>break</code> e <code>continue</code> são erros.</div>
 <hr><div class="pager"><a href="for_loop.html">&#10094; Anterior</a><span></span><a href="guard.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

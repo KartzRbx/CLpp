@@ -229,6 +229,38 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 2023-11-14 22:13:20
 2000-2-29
 true</pre></div></div>
+<h2>Measuring how long something takes</h2>
+<p><code>Time.clock()</code> counts seconds since the program started, with fractions. Read it before and after, and subtract.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">time</span> <span class="decl">as</span> <span class="name">Time</span>
+<span class="ty">float</span> <span class="var">start</span> <span class="oper">=</span> <span class="ns">Time</span><span class="punct">.</span><span class="call">clock</span>()
+<span class="ty">number</span> <span class="var">total</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="kw">for</span> (<span class="ty">number</span> <span class="var">i</span> <span class="kw">in</span> <span class="num">0</span> <span class="op">..</span> <span class="num">100000</span>) {
+    <span class="var">total</span> <span class="oper">+=</span> <span class="var">i</span>
+}
+<span class="ty">float</span> <span class="var">seconds</span> <span class="oper">=</span> <span class="ns">Time</span><span class="punct">.</span><span class="call">clock</span>() <span class="oper">-</span> <span class="var">start</span>
+<span class="fn">post</span>(<span class="var">total</span>)
+<span class="fn">post</span>(<span class="var">seconds</span> <span class="oper">&gt;=</span> <span class="num">0</span>)</code></pre></div><div class="output "><span>Output</span><pre>4999950000
+true</pre></div></div>
+<h2>Dates</h2>
+<p><code>Time.now()</code> is the current moment in seconds since 1970 (UTC). <code>Time.date</code> splits a moment into parts and <code>Time.format</code> writes it as text.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">time</span> <span class="decl">as</span> <span class="name">Time</span>
+<span class="ty">float</span> <span class="var">moment</span> <span class="oper">=</span> <span class="num">1700000000</span>
+<span class="fn">post</span>(<span class="ns">Time</span><span class="punct">.</span><span class="call">format</span>(<span class="var">moment</span>))
+<span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">d</span> <span class="oper">=</span> <span class="ns">Time</span><span class="punct">.</span><span class="call">date</span>(<span class="var">moment</span>)
+<span class="fn">post</span>(<span class="var">d</span>[<span class="str">&quot;year&quot;</span>] <span class="op">.:</span> <span class="str">&quot;/&quot;</span> <span class="op">.:</span> <span class="var">d</span>[<span class="str">&quot;month&quot;</span>] <span class="op">.:</span> <span class="str">&quot;/&quot;</span> <span class="op">.:</span> <span class="var">d</span>[<span class="str">&quot;day&quot;</span>])
+<span class="fn">post</span>(<span class="str">&quot;weekday &quot;</span> <span class="op">.:</span> <span class="var">d</span>[<span class="str">&quot;weekday&quot;</span>])</code></pre></div><div class="output "><span>Output</span><pre>2023-11-14 22:13:20
+2023/11/14
+weekday 2</pre></div></div>
+<h2>Waiting</h2>
+<p><code>Time.sleep(ms)</code> pauses the program, for example between frames of a simple terminal game.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">time</span> <span class="decl">as</span> <span class="name">Time</span>
+<span class="kw">for</span> (<span class="ty">number</span> <span class="var">i</span> <span class="kw">in</span> <span class="num">0</span> <span class="op">..</span> <span class="num">3</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;tick &quot;</span> <span class="op">.:</span> <span class="var">i</span>)
+    <span class="ns">Time</span><span class="punct">.</span><span class="call">sleep</span>(<span class="num">10</span>)
+}</code></pre></div><div class="output "><span>Output</span><pre>tick 0
+tick 1
+tick 2</pre></div></div>
+<div class="note"><strong>Note:</strong> All dates are in UTC. To show local time, add the player&#x27;s offset in seconds before formatting.</div>
 <hr><div class="pager"><a href="text.html">&#10094; Previous</a><span></span><a href="json.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
