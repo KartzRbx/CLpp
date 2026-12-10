@@ -37,8 +37,23 @@ enum Mode {
 }
 
 /// Files compare without case and with forward slashes.
+/// The real path of a file as a comparable key: the editor and the
+/// interpreter can name the same file differently (Windows short names like
+/// RUNNER~1, macOS /var being /private/var), so both sides are resolved.
+/// Resolved once per path; this runs on every line while debugging.
 fn norm(path: &str) -> String {
-    path.trim_start_matches(r"\\?\").replace('\\', "/").to_lowercase()
+    thread_local! {
+        static KEYS: RefCell<std::collections::HashMap<String, String>> = RefCell::new(std::collections::HashMap::new());
+    }
+    KEYS.with(|keys| {
+        if let Some(k) = keys.borrow().get(path) {
+            return k.clone();
+        }
+        let real = std::fs::canonicalize(path).map(|p| p.to_string_lossy().into_owned()).unwrap_or_else(|_| path.to_string());
+        let key = real.trim_start_matches(r"\\?\").replace('\\', "/").to_lowercase();
+        keys.borrow_mut().insert(path.to_string(), key.clone());
+        key
+    })
 }
 
 type Out = Rc<RefCell<Box<dyn Write>>>;
