@@ -301,6 +301,22 @@ def TypingChecker {
         if (written == "func") {
             return "func"
         }
+        << `func<number, string>`: parameters, then the result.
+        if (Text.startsWith(written, "func<") and Text.endsWith(written, ">")) {
+            array<string> parts = @FuncParts(written)
+            array<string> known = {}
+            for (string part in parts) {
+                string resolved = "void"
+                if (part != "void") {
+                    resolved = @TypeFromName(part)
+                }
+                if (resolved == UNKNOWN) {
+                    return UNKNOWN
+                }
+                push(known, resolved)
+            }
+            return "func<" .: Text.join(known, ", ") .: ">"
+        }
         if (Text.startsWith(written, "optional<") and Text.endsWith(written, ">")) {
             string inner = @TypeFromName(written[9 .. len(written) - 1])
             if (inner != UNKNOWN) {
@@ -330,6 +346,52 @@ def TypingChecker {
     }
 
     << The first comma not inside `< >`, or -1.
+    << `func<a, b, c>` -> { "a", "b", "c" }, split at the top-level commas.
+    array<string> FuncParts(string type) {
+        array<string> parts = {}
+        string rest = type[5 .. len(type) - 1]
+        while (true) {
+            number comma = @TopComma(rest)
+            if (comma < 0) {
+                push(parts, Text.trim(rest))
+                return parts
+            }
+            push(parts, Text.trim(rest[0 .. comma]))
+            rest = rest[comma + 1 .. len(rest)]
+        }
+        return parts
+    }
+
+    << The type of a function used as a value: `func<params..., result>`,
+    << or plain `func` when a part is not known.
+    string FunctionValue(array<string> params, string result) {
+        array<string> parts = {}
+        for (string param in params) {
+            string resolved = @TypeFromName(param)
+            if (resolved == UNKNOWN) {
+                return "func"
+            }
+            push(parts, resolved)
+        }
+        if (result == UNKNOWN or result == "") {
+            return "func"
+        }
+        push(parts, result)
+        return "func<" .: Text.join(parts, ", ") .: ">"
+    }
+
+    << Calling a value of type `func<params..., result>`: the arguments are
+    << checked and the result is the declared one. "" for any other type.
+    string FuncCall(Ast.Node node, string name, string type) {
+        if (not Text.startsWith(type, "func<")) {
+            return ""
+        }
+        array<string> parts = @FuncParts(type)
+        string result = pop(parts)
+        @Arguments(node, name, parts, true)
+        return result
+    }
+
     number TopComma(string text) {
         number depth = 0
         number i = 0
@@ -370,7 +432,7 @@ def TypingChecker {
 
     << Not usable as a condition: numbers, text, null, functions.
     bool NotCondition(string type) {
-        return (IsScalar(type) and type != "bool") or type == "null" or type == "func"
+        return (IsScalar(type) and type != "bool") or type == "null" or type == "func" or Text.startsWith(type, "func<")
     }
 
     bool IsEnum(string type) {
@@ -993,7 +1055,8 @@ def TypingChecker {
                 }
                 << A function of this file used as a value.
                 if (not @IsLocal(node.Name) and find(@GlobalNames, node.Name) < 0 and find(@Functions, node.Name) >= 0) {
-                    return "func"
+                    number f = find(@Functions, node.Name)
+                    return @FunctionValue(@Params[f], @Returns[f])
                 }
                 return @NameType(node.Name)
             }
@@ -1095,7 +1158,17 @@ def TypingChecker {
             }
             Ast.NodeKind::LambdaExpression => {
                 @Function(node, true)
-                return "func"
+                array<string> params = {}
+                for (Ast.Node child in node.Children) {
+                    if (child.Kind == Ast.NodeKind::Parameter) {
+                        push(params, child.TypeName)
+                    }
+                }
+                string result = "void"
+                if (node.TypeName != "void") {
+                    result = @TypeFromName(node.TypeName)
+                }
+                return @FunctionValue(params, result)
             }
             Ast.NodeKind::ComptimeExpression => {
                 << Its returns are not checked against a type (TypeName is "").
@@ -1282,6 +1355,10 @@ def TypingChecker {
                 }
                 << `player.Name()`: a field that does not hold a function.
                 string fieldType = @Resolve(owner.Written[found.Member], type, found.Model)
+                string fieldCall = @FuncCall(node, callee.Name, fieldType)
+                if (fieldCall != "") {
+                    return fieldCall
+                }
                 if (IsScalar(fieldType) or @IsCollection(fieldType) or @IsDef(fieldType)) {
                     @Error(node, "'" .: callee.Name .: "' is a field, not a method")
                 }
@@ -1310,6 +1387,10 @@ def TypingChecker {
             if (g >= 0) {
                 globalType = @GlobalTypes[g]
             }
+            string globalCall = @FuncCall(node, callee.Name, globalType)
+            if (globalCall != "") {
+                return globalCall
+            }
             if (IsScalar(globalType) or @IsCollection(globalType) or @IsDef(globalType)) {
                 @Error(node, "'" .: callee.Name .: "' has type " .: @GlobalTypes[g] .: ": it is not a function")
                 @Arguments(node, "", {}, false)
@@ -1325,7 +1406,15 @@ def TypingChecker {
         if (callee.Kind == Ast.NodeKind::ScopeExpression) {
             return @Variant(node)
         }
-        @TypeOf(callee)
+        string calleeType = @TypeOf(callee)
+        string label = "the function"
+        if (callee.Kind == Ast.NodeKind::IdentifierExpression) {
+            label = callee.Name
+        }
+        string valueCall = @FuncCall(node, label, calleeType)
+        if (valueCall != "") {
+            return valueCall
+        }
         @Arguments(node, "", {}, false)
         return UNKNOWN
     }

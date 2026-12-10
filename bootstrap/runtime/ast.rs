@@ -34,8 +34,7 @@ pub fn show_typeof(text: &str) -> String {
 
 impl TypeName {
     pub fn render(&self) -> String {
-        // `func<i32, i32>` (a C callback) is a func to the checkers.
-        if self.args.is_empty() || self.base == "func" {
+        if self.args.is_empty() {
             return self.base.clone();
         }
         let args: Vec<String> = self.args.iter().map(TypeName::render).collect();

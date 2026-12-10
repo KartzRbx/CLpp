@@ -69,7 +69,7 @@ Function      = [ "template" "<" TypeParams ">" ] ( Type | "auto" ) Name Params 
 Params        = "(" [ Type Name { "," Type Name } ] ")" ;
 TypeParams    = [ "typename" ] Name { "," [ "typename" ] Name } ;
 Extern        = "extern" String Type Name Params ;   (* C types only, no body *)
-CallbackType  = "func" "<" Type { "," Type } ">" ;  (* C callback: parameters, then the result *)
+FuncType      = "func" "<" Type { "," Type } ">" ;  (* function type: parameters, then the result; also a C callback *)
 TypeTest      = Postfix ":" ( "is" | "isnt" ) "<" Type { "|" Type } ">" ;  (* no spaces around ":" *)
 
 Def           = [ "abstract" | "final" | "value" | "extern" ] "def" Name [ "<" TypeParams ">" ]

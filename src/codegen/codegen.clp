@@ -156,7 +156,7 @@ export def Generator {
         if (len(typeName) > len("array<") and typeName[0 .. len("array<")] == "array<") {
             return "[" .: typeName[len("array<") .. len(typeName) - 1]
         }
-        if (typeName == "func" and callback != "") {
+        if (Text.startsWith(typeName, "func") and callback != "") {
             array<string> parts = Text.split(callback, ";")
             string text = "(" .: @CType(parts[len(parts) - 1], "") .: ":"
             number i = 0

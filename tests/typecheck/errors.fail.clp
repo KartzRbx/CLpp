@@ -430,3 +430,20 @@ def AttributeThing {
     void Check() {  << expect: !test on the method Check: only functions can be tests
     }
 }
+
+<< Typed functions: func<parameters..., result>.
+func<number, number> TypedAdder(number n) {
+    return func(number x) -> number {
+        return x + n
+    }
+}
+func<number, number> typedAdd = TypedAdder(5)
+string typedText = typedAdd(1)  << expect: 'typedText': expected string, got number
+number typedWrongArg = typedAdd("a")  << expect: argument 1 of typedAdd: expected number, got string
+number typedNoArg = typedAdd()  << expect: typedAdd expects 1 argument(s), got 0
+func<number, string> typedWrongType = TypedAdder(1)  << expect: 'typedWrongType': expected func<number, string>, got func<number, number>
+func<string> typedVoidLambda = func() -> void {  << expect: 'typedVoidLambda': expected func<string>, got func<void>
+}
+void TypedApply(func<bool, number> f) {
+    f(1)  << expect: argument 1 of f: expected bool, got number
+}

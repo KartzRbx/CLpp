@@ -484,8 +484,8 @@ export def Parser {
 
     string ParseTypeName() {
         @Callback = ""
-        << `func<i32, i32, i32>`: a C callback, its parameters then its
-        << result. The type is "func"; the C types go to @Callback.
+        << `func<number, string>`: a function type, its parameters then its
+        << result. For a C callback the parts also go to @Callback.
         if (
             @Text(@Current) == "func"
             and @Current + 1 < len(@Tokens)
@@ -498,7 +498,7 @@ export def Parser {
             }
             @ExpectText(">", "'>' after the callback's types")
             @Callback = parts
-            return "func"
+            return "func<" .: Text.join(Text.split(parts, ";"), ",") .: ">"
         }
         << `typeof(hero.Pos)` is written as the type "typeof:hero.Pos".
         if (

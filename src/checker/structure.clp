@@ -226,7 +226,7 @@ bool FitsRegister(Ast.Node definition) {
 void CheckCType(array<Ast.Node> declarations, string type, string callback, string what, array<string> wrong) {
     bool fine = false
     if (what == "parameter") {
-        if (type == "func" and callback != "") {
+        if (Text.startsWith(type, "func") and callback != "") {
             array<string> parts = Text.split(callback, ";")
             if (len(parts) - 1 > 6) {
                 push(wrong, "callback with " .: (len(parts) - 1) .: " parameters (at most 6) as a parameter")

@@ -226,7 +226,7 @@ pub fn assignable(target: &str, actual: &str) -> bool {
 }
 
 fn conversion_help(target: &str, actual: &str) -> Option<String> {
-    if target == "func" {
+    if split_type(target).0 == "func" {
         return Some("pass a function: a name like MyFunction, or a lambda: func (number x) -> number { return x }".into());
     }
     if optional_inner(actual).is_some() {
@@ -1037,6 +1037,27 @@ impl<'a> TypeChecker<'a> {
         }
     }
 
+    /// Calling a value of type `func<params..., result>`: the argument count
+    /// and types are checked and the result has the declared type. None for
+    /// any other type, including a plain `func`, which is not checked.
+    fn call_func_value(&mut self, line: usize, name: &str, ty: &str, args: &[Expr]) -> Option<String> {
+        let (base, parts) = split_type(ty);
+        if base != "func" || parts.is_empty() {
+            return None;
+        }
+        let (result, params) = parts.split_last().unwrap();
+        if params.len() != args.len() {
+            self.error(
+                line,
+                name,
+                format!("{} expects {} argument(s), got {}", name, params.len(), args.len()),
+                Some(format!("its type is {}", show(ty))),
+            );
+        }
+        self.check_args(line, name, params, args);
+        Some(if result == "void" { "void".into() } else { result.clone() })
+    }
+
     fn call_sym(&mut self, e: &Expr, sym: &Sym, ctx: &FileIndex, args: &[Expr]) -> String {
         // `!deprecated` and `!mustuse` (or the doc tag !deprecated).
         if let Some((_, why)) = sym.docs.iter().find(|(n, _)| n == "deprecated") {
@@ -1248,14 +1269,14 @@ impl<'a> TypeChecker<'a> {
             ExprKind::Ident(n) => self
                 .local(n)
                 .or_else(|| self.globals.get(n).cloned())
-                .or_else(|| self.index.find(n).filter(|s| s.kind == SymKind::Function).map(|_| "func".to_string()))
+                .or_else(|| self.index.find(n).filter(|s| s.kind == SymKind::Function).map(|s| func_type(s, self.index)))
                 .unwrap_or_else(|| UNKNOWN.into()),
             ExprKind::This => self.this_type.clone().unwrap_or_else(|| UNKNOWN.into()),
             ExprKind::Member(base, name) => {
                 if let Some(linked) = self.linked_alias(base) {
                     return match linked.find(name) {
                         Some(s) if s.kind == SymKind::Variable => s.ty.as_deref().map(|t| canon(t, linked)).unwrap_or_else(|| UNKNOWN.into()),
-                        Some(s) if s.kind == SymKind::Function => "func".into(),
+                        Some(s) if s.kind == SymKind::Function => func_type(s, linked),
                         _ => UNKNOWN.into(),
                     };
                 }
@@ -1545,7 +1566,9 @@ impl<'a> TypeChecker<'a> {
                 self.block(&decl.body);
                 self.scopes.pop();
                 self.return_type = saved;
-                "func".into()
+                let mut parts: Vec<String> = decl.param_types.iter().map(|t| canon(&t.render(), self.index)).collect();
+                parts.push(canon(&decl.ret.render(), self.index));
+                format!("func<{}>", parts.join(","))
             }
             ExprKind::Comptime(decl) => {
                 // Its type is what its returns give, when they all agree.
@@ -1783,6 +1806,9 @@ impl<'a> TypeChecker<'a> {
                 }
                 // `score(3)` where score is a global number.
                 if let Some(t) = self.globals.get(n).cloned() {
+                    if let Some(r) = self.call_func_value(e.line, n, &t, args) {
+                        return r;
+                    }
                     let base = split_type(&t).0;
                     if is_numeric(&base) || matches!(base.as_str(), "string" | "bool" | "array" | "dictionary") || self.def_sym(&t).is_some() {
                         self.error(e.line, n, format!("'{}' has type {}: it is not a function", n, show(&t)), None);
@@ -1841,6 +1867,13 @@ impl<'a> TypeChecker<'a> {
                 let bt = self.expr(base, None);
                 match self.member_of(&bt, name, e.line) {
                     Some((m, ctx)) if m.kind == SymKind::Method => self.call_sym(e, &m, ctx, args),
+                    // `button.OnClick(3)`: a field that holds a typed function.
+                    Some((m, ctx)) if m.kind == SymKind::Field && split_type(&canon(m.ty.as_deref().unwrap_or("?"), ctx)).1.len() > 0
+                        && split_type(&canon(m.ty.as_deref().unwrap_or("?"), ctx)).0 == "func" =>
+                    {
+                        let ft = canon(m.ty.as_deref().unwrap_or("?"), ctx);
+                        self.call_func_value(e.line, name, &ft, args).unwrap_or_else(|| UNKNOWN.into())
+                    }
                     // `player.Name()`: a field that does not hold a function.
                     Some((m, ctx)) if m.kind == SymKind::Field && {
                         let ft = canon(m.ty.as_deref().unwrap_or("?"), ctx);
@@ -1869,6 +1902,13 @@ impl<'a> TypeChecker<'a> {
             }
             _ => {
                 let ct = self.expr(callee, None);
+                let label = match &callee.kind {
+                    ExprKind::Ident(n) => n.clone(),
+                    _ => "the function".into(),
+                };
+                if let Some(r) = self.call_func_value(e.line, &label, &ct, args) {
+                    return r;
+                }
                 let base = split_type(&ct).0;
                 if is_numeric(&base) || matches!(base.as_str(), "string" | "bool" | "array" | "dictionary") || self.def_sym(&ct).is_some() {
                     let name = match &callee.kind {
@@ -1884,6 +1924,17 @@ impl<'a> TypeChecker<'a> {
             }
         }
     }
+}
+
+/// The type of a named function used as a value: `func<params..., result>`.
+/// Plain `func` when its parameters are not known.
+fn func_type(sym: &Sym, ctx: &FileIndex) -> String {
+    if sym.arity != Some(sym.params.len()) || sym.params.iter().any(|p| p.contains("...")) {
+        return "func".into();
+    }
+    let mut parts: Vec<String> = sym.params.iter().map(|p| canon(p, ctx)).collect();
+    parts.push(sym.ty.as_deref().map(|t| canon(t, ctx)).unwrap_or_else(|| UNKNOWN.into()));
+    format!("func<{}>", parts.join(","))
 }
 
 /// Does the block always leave (return, break, continue or report) at its end?

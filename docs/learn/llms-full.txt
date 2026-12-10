@@ -64,7 +64,8 @@ Template strings use backticks and `${expression}`.
 | `array<T>` | list | `{ 1, 2 }`, `array<string>()` |
 | `dictionary<K, V>` | map | `{ a = 1, b = 2 }`, `{ ["key"] = 1 }` |
 | `optional<T>` | a value or `null` | |
-| `func` | function value | `func (number x) -> number { return x * 2 }` |
+| `func` | any function value | `func (number x) -> number { return x * 2 }` |
+| `func<P..., R>` | function type: parameters, then the result (always last) | `func<number, string>`, `func<void>`, `func<bool, func<void>>` |
 | `auto` | the type of the value | |
 | `void` | no result (return type only) | |
 

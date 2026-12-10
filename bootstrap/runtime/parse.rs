@@ -605,6 +605,27 @@ impl<'a> Parser<'a> {
         if t.text == "func" && t.kind == Tk::Ident && self.at(i + 1).kind == Tk::Ident {
             return true;
         }
+        // `func<number, string> pick = ...`: a typed function value.
+        if t.text == "func" && t.kind == Tk::Ident && self.is_sym_at(i + 1, "<") {
+            let mut depth = 0i32;
+            let mut j = i + 1;
+            loop {
+                if !self.is_type_token(j) {
+                    return false;
+                }
+                if self.is_sym_at(j, "<") {
+                    depth += 1;
+                } else if self.is_sym_at(j, ">") {
+                    depth -= 1;
+                    if depth == 0 {
+                        break;
+                    }
+                }
+                j += 1;
+            }
+            let name = self.at(j + 1);
+            return name.kind == Tk::Ident && name.line == self.at(j).line;
+        }
         // `typeof(lives) more = 4`: the closing ')' is followed by a name.
         if t.text == "typeof" && t.kind == Tk::Ident && self.is_sym_at(i + 1, "(") {
             let mut depth = 0i32;
