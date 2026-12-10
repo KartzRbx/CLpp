@@ -25,6 +25,7 @@ link "../../src/ast/ast.clp" as Ast
     !params Aki insere os parametros
     !return Insere o return da função
     !example Aki insere exemplo
+    !deprecated Essa função está antiga, use GetUserValue
 }>>
 number GetValue(number value) {
     return value

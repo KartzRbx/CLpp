@@ -1,0 +1,273 @@
+.clpb 1
+.module Main
+.source tests/golden/comptime.clp
+.enum Level Low High
+.global SIZE
+.global FIB
+.global SQUARES
+.global GRID
+.global copy
+.func Fib 1 8
+.line 4
+.line 5
+  LOADI r2 2
+  LT r1 r0 r2
+  JF r1 L1
+.line 6
+  RET r0
+L1:
+.line 8
+  LOADI r4 1
+  SUB r3 r0 r4
+  CALL r2 Fib r3 1
+  LOADI r7 2
+  SUB r6 r0 r7
+  CALL r5 Fib r6 1
+  ADD r1 r2 r5
+  RET r1
+  RETN
+.end
+.func Repeat 2 14
+.line 11
+.line 12
+  LOADS r2 ""
+.line 13
+  LOADI r6 0
+  RANGE r4 r6 r1
+  MOVE r5 r4
+  CALLB r5 __isobject r5 1
+  JF r5 L3
+  CALLM r4 r4 Items r4 0
+L3:
+  ITERLIST r3 r4
+  LOADI r7 0
+  CALLB r8 len r3 1
+  LOADI r10 1
+L4:
+  LT r9 r7 r8
+  JF r9 L6
+  INDEX r11 r3 r7
+.line 14
+  CAT r13 r2 r0
+  MOVE r2 r13
+  MOVE r12 r13
+L5:
+  ADD r7 r7 r10
+  JMP L4
+L6:
+.line 16
+  RET r2
+  RETN
+.end
+.func comptime0 0 1
+  LOADI r0 385
+  RET r0
+.end
+.func Area 1 4
+.line 24
+.line 25
+  CALL r1 comptime0 r1 0
+  CONV r1 r1 number 0
+.line 32
+  MUL r3 r0 r0
+  ADD r2 r3 r1
+  RET r2
+  RETN
+.end
+.func comptime1 0 1
+  LOADI r0 524288
+  RET r0
+.end
+.func comptime2 0 1
+  LOADI r0 75025
+  RET r0
+.end
+.func comptime3 0 1
+  LOADS r0 "ababab!"
+  RET r0
+.end
+.func comptime4 0 1
+  LOADF r0 6.0
+  RET r0
+.end
+.func comptime5 0 1
+  LOADB r0 1
+  RET r0
+.end
+.func comptime6 0 1
+  LOADS r0 "line\ttab \"quoted\""
+  RET r0
+.end
+.func comptime7 0 1
+  LOADB r0 1
+  RET r0
+.end
+.func comptime8 0 1
+  LOADI r0 144
+  RET r0
+.end
+.func comptime9 0 2
+  NEWARR r0 r0 0
+  LOADI r1 1
+  CALLB r1 push r0 2
+  LOADI r1 4
+  CALLB r1 push r0 2
+  LOADI r1 9
+  CALLB r1 push r0 2
+  LOADI r1 16
+  CALLB r1 push r0 2
+  LOADI r1 25
+  CALLB r1 push r0 2
+  CALLB r1 freeze r0 1
+  RET r0
+.end
+.func comptime10 0 3
+  NEWARR r0 r0 0
+  NEWARR r1 r1 0
+  LOADS r2 "a"
+  CALLB r2 push r1 2
+  LOADS r2 "b"
+  CALLB r2 push r1 2
+  CALLB r2 freeze r1 1
+  CALLB r1 push r0 2
+  NEWARR r1 r1 0
+  CALLB r2 freeze r1 1
+  CALLB r1 push r0 2
+  NEWARR r1 r1 0
+  LOADS r2 "cc"
+  CALLB r2 push r1 2
+  CALLB r2 freeze r1 1
+  CALLB r1 push r0 2
+  CALLB r1 freeze r0 1
+  RET r0
+.end
+.func comptime11 0 2
+  NEWARR r0 r0 0
+  LOADF r1 0.5
+  CALLB r1 push r0 2
+  LOADF r1 1.5
+  CALLB r1 push r0 2
+  CALLB r1 freeze r0 1
+  RET r0
+.end
+.func __main 0 13
+.line 21
+  CALL r0 comptime1 r0 0
+  CONV r0 r0 number 0
+  SETG SIZE r0
+.line 22
+  CALL r0 comptime2 r0 0
+  CONV r0 r0 number 0
+  SETG FIB r0
+.line 35
+  GETG r1 SIZE
+  CALLB r0 post r1 1
+.line 36
+  GETG r1 FIB
+  CALLB r0 post r1 1
+.line 37
+  LOADI r2 3
+  CALL r1 Area r2 1
+  CALLB r0 post r1 1
+.line 38
+  CALL r1 comptime3 r1 0
+  CALLB r0 post r1 1
+.line 39
+  CALL r1 comptime4 r1 0
+  CALLB r0 post r1 1
+.line 40
+  CALL r1 comptime5 r1 0
+  CALLB r0 post r1 1
+.line 41
+  CALL r1 comptime6 r1 0
+  CALLB r0 post r1 1
+.line 42
+  CALL r1 comptime7 r1 0
+  CALLB r0 post r1 1
+.line 43
+  LOADI r3 0
+  LOADI r4 3
+  RANGE r1 r3 r4
+  MOVE r2 r1
+  CALLB r2 __isobject r2 1
+  JF r2 L11
+  CALLM r1 r1 Items r1 0
+L11:
+  ITERLIST r0 r1
+  LOADI r5 0
+  CALLB r6 len r0 1
+  LOADI r8 1
+L12:
+  LT r7 r5 r6
+  JF r7 L14
+  INDEX r9 r0 r5
+.line 44
+  CALL r12 comptime8 r12 0
+  ADD r11 r12 r9
+  CALLB r10 post r11 1
+L13:
+  ADD r5 r5 r8
+  JMP L12
+L14:
+.line 49
+  CALL r0 comptime9 r0 0
+  SETG SQUARES r0
+.line 56
+  GETG r1 SQUARES
+  CALLB r0 post r1 1
+.line 57
+  GETG r4 SQUARES
+  CALLB r3 len r4 1
+  LOADS r5 " "
+  CAT r2 r3 r5
+  GETG r7 SQUARES
+  LOADI r8 4
+  INDEX r6 r7 r8
+  CAT r1 r2 r6
+  CALLB r0 post r1 1
+.line 58
+  GETG r2 SQUARES
+  CALLB r1 isfreeze r2 1
+  CALLB r0 post r1 1
+.line 59
+  CALL r0 comptime10 r0 0
+  SETG GRID r0
+.line 62
+  GETG r1 GRID
+  CALLB r0 post r1 1
+.line 63
+  GETG r3 GRID
+  LOADI r4 0
+  INDEX r2 r3 r4
+  CALLB r1 isfreeze r2 1
+  CALLB r0 post r1 1
+.line 64
+  TRY r0 L19
+.line 65
+  GETG r3 SQUARES
+  LOADI r4 36
+  CALLB r2 push r3 2
+  ENDTRY
+  JMP L20
+L19:
+.line 66
+.line 67
+  LOADS r4 "frozen: "
+  CAT r3 r4 r0
+  CALLB r2 post r3 1
+  JMP L20
+L21:
+  MOVE r2 r1
+  JT r2 L22
+  MOVE r2 r0
+L22:
+  CALLB r2 report r2 1
+L20:
+.line 69
+  CALL r0 comptime11 r0 0
+  SETG copy r0
+.line 70
+  GETG r1 copy
+  CALLB r0 post r1 1
+  RETN
+.end

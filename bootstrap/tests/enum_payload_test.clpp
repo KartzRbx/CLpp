@@ -1,0 +1,11 @@
+enum class Shape { Circle(number radius), Rect(number w, number h), Point }
+
+let c = Shape::Circle(5)
+let r = Shape::Rect(3, 4)
+let p = Shape::Point
+
+post(c)
+post(r)
+post(p)
+post(c == Shape::Circle(5))
+post(c == Shape::Circle(6))

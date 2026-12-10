@@ -6,6 +6,29 @@
 !params Name: string / Level: number
 !return Title = func() -> string {}
 }>>
+
+enum class Log {
+    Ok(number arg),
+    Error(string message),
+    Peding,
+}
+
+
+Log Division(number a, number b) {
+    if (b == 0) {
+        return Log::Error("division by zero")
+    }
+    return Log::Ok(a / b)
+}
+
+match Division(10, 0) {
+    Log::Ok(result) => post("result: " .: result),
+    Log::Error(message) => post("error: " .: message),
+    Log::Peding => post("pending")
+}
+
+
+
 export def Hero {
     string Name
     number Level = 1

@@ -33,6 +33,7 @@ post(nums:is<array<u8>>)
 number big = 300
 post(big:is<u8>)
 post(big:is<i16>)
+
 Color c = Color::Red
 post(c:is<Color>)
 post(Make(1):isnt<Square>)

@@ -1,0 +1,224 @@
+.clpb 1
+.module Main
+.source tests/golden/lib/derives.clp
+.func derives$__init 0 1
+  RETN
+.end
+.source tests/golden/macros_derive.clp
+.def Hero Name Health:number
+.def Point X:float Y:float
+.value Point
+.global health
+.global ada
+.global copy
+.func Hero.__defaults 1 2
+  LOADS r1 ""
+  SETF r0 Name r1
+  LOADI r1 100
+  SETF r0 Health r1
+  RETN
+.end
+.func Hero.Hit 2 4
+.line 25
+.line 26
+  GETF r3 r0 Health
+  SUB r3 r3 r1
+  SETF r0 Health r3
+  MOVE r2 r3
+  RETN
+.end
+.func Hero.Describe 1 13
+.line 20
+  LOADS r2 "Hero"
+  LOADS r3 " {"
+  CAT r1 r2 r3
+  LOADS r9 " "
+  CAT r8 r1 r9
+  LOADS r10 "Name"
+  CAT r7 r8 r10
+  LOADS r11 " = "
+  CAT r6 r7 r11
+  GETF r12 r0 Name
+  CAT r5 r6 r12
+  MOVE r1 r5
+  MOVE r4 r5
+  LOADS r9 " "
+  CAT r8 r1 r9
+  LOADS r10 "Health"
+  CAT r7 r8 r10
+  LOADS r11 " = "
+  CAT r6 r7 r11
+  GETF r12 r0 Health
+  CAT r5 r6 r12
+  MOVE r1 r5
+  MOVE r4 r5
+  LOADS r5 " }"
+  CAT r4 r1 r5
+  RET r4
+  RETN
+.end
+.func Hero.Equals 2 5
+.line 20
+  GETF r3 r0 Name
+  GETF r4 r1 Name
+  NE r2 r3 r4
+  JF r2 L1
+  LOADB r2 0
+  RET r2
+L1:
+  GETF r3 r0 Health
+  GETF r4 r1 Health
+  NE r2 r3 r4
+  JF r2 L3
+  LOADB r2 0
+  RET r2
+L3:
+  LOADB r2 1
+  RET r2
+  RETN
+.end
+.func Hero.FieldCount 1 5
+.line 20
+  LOADI r1 0
+  CONV r1 r1 number 1
+  MOVE r3 r1
+  LOADI r4 1
+  ADD r3 r3 r4
+  CONV r3 r3 number 0
+  MOVE r1 r3
+  MOVE r2 r3
+  MOVE r3 r1
+  LOADI r4 1
+  ADD r3 r3 r4
+  CONV r3 r3 number 0
+  MOVE r1 r3
+  MOVE r2 r3
+  RET r1
+  RETN
+.end
+.func Point.__defaults 1 2
+  LOADF r1 0.0
+  SETF r0 X r1
+  LOADF r1 0.0
+  SETF r0 Y r1
+  RETN
+.end
+.func Point.Describe 1 13
+.line 40
+  LOADS r2 "Point"
+  LOADS r3 " {"
+  CAT r1 r2 r3
+  LOADS r9 " "
+  CAT r8 r1 r9
+  LOADS r10 "X"
+  CAT r7 r8 r10
+  LOADS r11 " = "
+  CAT r6 r7 r11
+  GETF r12 r0 X
+  CAT r5 r6 r12
+  MOVE r1 r5
+  MOVE r4 r5
+  LOADS r9 " "
+  CAT r8 r1 r9
+  LOADS r10 "Y"
+  CAT r7 r8 r10
+  LOADS r11 " = "
+  CAT r6 r7 r11
+  GETF r12 r0 Y
+  CAT r5 r6 r12
+  MOVE r1 r5
+  MOVE r4 r5
+  LOADS r5 " }"
+  CAT r4 r1 r5
+  RET r4
+  RETN
+.end
+.func __main 0 9
+  CALL r0 derives$__init r0 0
+.line 4
+  LOADI r1 140
+  CONV r1 r1 number 1
+  SETG health r1
+.line 5
+  GETG r2 health
+  LOADI r3 0
+  LT r1 r2 r3
+  JF r1 L5
+  LOADI r2 0
+  CONV r2 r2 number 0
+  SETG health r2
+  MOVE r1 r2
+L5:
+  GETG r2 health
+  LOADI r3 100
+  GT r1 r2 r3
+  JF r1 L7
+  LOADI r2 100
+  CONV r2 r2 number 0
+  SETG health r2
+  MOVE r1 r2
+L7:
+.line 6
+  GETG r2 health
+  CALLB r1 post r2 1
+.line 7
+  LOADS r5 "["
+  LOADS r6 "ready"
+  CAT r4 r5 r6
+  LOADS r7 "]"
+  CAT r3 r4 r7
+  LOADS r8 "!"
+  CAT r2 r3 r8
+  CALLB r1 post r2 1
+.line 30
+  NEW r2 Hero
+  CALLM r3 r2 __defaults r3 0
+  LOADS r4 "Ada"
+  SETF r2 Name r4
+  MOVE r1 r2
+  SETG ada r1
+.line 31
+  NEW r2 Hero
+  CALLM r3 r2 __defaults r3 0
+  LOADS r4 "Ada"
+  SETF r2 Name r4
+  MOVE r1 r2
+  SETG copy r1
+.line 32
+  GETG r3 ada
+  CALLM r2 r3 Describe r4 0
+  CALLB r1 post r2 1
+.line 33
+  GETG r3 ada
+  GETG r4 copy
+  CALLM r2 r3 Equals r4 1
+  CALLB r1 post r2 1
+.line 34
+  GETG r2 ada
+  LOADI r3 30
+  CALLM r1 r2 Hit r3 1
+.line 35
+  GETG r3 ada
+  CALLM r2 r3 Describe r4 0
+  CALLB r1 post r2 1
+.line 36
+  GETG r3 ada
+  GETG r4 copy
+  CALLM r2 r3 Equals r4 1
+  CALLB r1 post r2 1
+.line 37
+  GETG r3 ada
+  CALLM r2 r3 FieldCount r4 0
+  CALLB r1 post r2 1
+.line 45
+  NEW r4 Point
+  CALLM r5 r4 __defaults r5 0
+  LOADF r6 1.5
+  SETF r4 X r6
+  LOADF r7 2.0
+  SETF r4 Y r7
+  MOVE r3 r4
+  CALLM r2 r3 Describe r8 0
+  CALLB r1 post r2 1
+  RETN
+.end

@@ -7,6 +7,8 @@ def Champion = Heroes.Hero
 def Soldier = Champion
 def Score = number
 
+
+
 Champion teste = {
     Level = 10
 }
