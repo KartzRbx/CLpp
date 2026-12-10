@@ -4,7 +4,7 @@ Todas as mudanças importantes da CL++ ficam aqui. O formato segue o
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 
-## Não lançado
+## 0.1.2 - 2026-12-10
 
 ### Novidades
 - Espera por tempo em `@clpp.tasks`, como o `task.wait` do Luau: `game.Wait(segundos)` pausa só a tarefa que chamou, `game.Delay(nome, segundos, step)` começa uma tarefa mais tarde (`task.delay`) e `game.Loop(step)` roda tudo dormindo só enquanto todas as tarefas esperam, sem gastar CPU. Aula Tasks.
@@ -12,6 +12,8 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 - Aulas mais completas: Constants, Operators, Break and Continue, Guard, Command-Line Arguments, Enums, Type Conversion, Methods, Inheritance, Text, Time, JSON, Files, Table Functions e Collection Rules ganharam seções com exemplos (todos rodam no build do site), em inglês e português. Cada módulo da API (Crypto, Random, Encoding, Semver, Net, Regex, Https) tem um exemplo "Na prática".
 
 ### Correções
+- Autocomplete: dentro do corpo de um `def` a lista vinha vazia (`def Draw {` era confundido com criar um objeto). O auto-import agora procura no projeto inteiro (pasta do `clpp.toml` ou a pasta aberta no VS Code) e liga arquivos de pastas irmãs com o caminho relativo (`../Helps/Kinds.clp`).
+- VS Code: a extensão é o formatador padrão dos arquivos `.clp`, mesmo quando a pasta configura outro formatador para todas as linguagens (StyLua, Prettier).
 - Site: as páginas de API de Crypto, Random, Encoding, Semver, Net, Https e parte de Regex saíam sem a tabela de funções nem os exemplos (uma descrição com `];` cortava o catálogo).
 
 ## 0.1.1 - 2026-12-09

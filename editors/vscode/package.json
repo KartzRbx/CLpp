@@ -2,7 +2,7 @@
   "name": "clpp-dev",
   "displayName": "CL++",
   "description": "The CL++ language: highlighting, snippets, diagnostics, hover, go to definition, outline, completion, references, rename, signature help, quick fixes, inlay hints, formatting, a debugger, a REPL and color swatches via clpp-boot.",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "publisher": "kartzrbx",
   "license": "MIT",
   "engines": {
