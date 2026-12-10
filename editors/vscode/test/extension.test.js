@@ -175,7 +175,7 @@ const lineOf = (needle) => featuresText.split('\n').findIndex((l) => l.includes(
 (async () => {
   const ext = require(path.join(EXT, 'extension.js'));
   await ext.activate({ subscriptions: [] });
-  check(registered.commands.length === 4, 'commands registered: ' + registered.commands.join(', '));
+  check(registered.commands.length === 5, 'commands registered: ' + registered.commands.join(', '));
   check(registered.triggers.join('') === '.@:', 'completion trigger characters');
 
   await Promise.race([diagArrived, new Promise((r) => setTimeout(r, 5000))]);

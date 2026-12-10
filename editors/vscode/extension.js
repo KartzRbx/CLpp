@@ -392,6 +392,25 @@ function activate(context) {
       await stopServer();
       await startServer();
     }),
+    vscode.commands.registerCommand('clppDev.setUpDiscord', async () => {
+      const portal = 'Open Developer Portal';
+      const choice = await vscode.window.showInformationMessage(
+        'Discord Rich Presence needs the Application ID of a Discord app named "CL++". '
+          + 'Create it in the Discord Developer Portal (New Application), then paste its Application ID here.',
+        portal, 'Paste ID'
+      );
+      if (!choice) return;
+      if (choice === portal) await vscode.env.openExternal(vscode.Uri.parse('https://discord.com/developers/applications'));
+      const id = await vscode.window.showInputBox({
+        prompt: 'Application ID of the CL++ Discord app',
+        placeHolder: '123456789012345678',
+        ignoreFocusOut: true,
+        validateInput: (v) => (/^\d{17,20}$/.test(v.trim()) ? null : 'An Application ID is a number of 17 to 20 digits'),
+      });
+      if (!id) return;
+      await vscode.workspace.getConfiguration('clppDev.discord').update('clientId', id.trim(), vscode.ConfigurationTarget.Global);
+      vscode.window.showInformationMessage('CL++ Rich Presence is on. Open a .clp file and look at your Discord profile.');
+    }),
     vscode.workspace.onDidChangeConfiguration(async (e) => {
       if (e.affectsConfiguration('clppDev.serverPath')) {
         await stopServer();
@@ -425,7 +444,7 @@ function discordSettings() {
     clientId: c.get('clientId', ''),
     showFileName: c.get('showFileName', true),
     showWorkspace: c.get('showWorkspace', true),
-    largeImage: c.get('largeImage', 'clpp'),
+    largeImage: c.get('largeImage', 'https://raw.githubusercontent.com/KartzRbx/CLpp/main/docs/brand/clpp-icon-tile.png'),
     buttonUrl: c.get('showGitHubButton', true) ? 'https://github.com/KartzRbx/CLpp' : '',
     workspace: vscode.workspace.name || '',
   };

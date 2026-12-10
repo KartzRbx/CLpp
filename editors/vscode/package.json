@@ -62,6 +62,10 @@
       {
         "command": "clppDev.restartServer",
         "title": "CL++: Restart Language Server"
+      },
+      {
+        "command": "clppDev.setUpDiscord",
+        "title": "CL++: Set Up Discord Rich Presence"
       }
     ],
     "keybindings": [
@@ -96,8 +100,8 @@
         },
         "clppDev.discord.largeImage": {
           "type": "string",
-          "default": "clpp",
-          "description": "Name of the Rich Presence art asset uploaded to that Discord app."
+          "default": "https://raw.githubusercontent.com/KartzRbx/CLpp/main/docs/brand/clpp-icon-tile.png",
+          "description": "The large image on Discord: an https URL, or the name of an art asset uploaded to the Discord app."
         },
         "clppDev.discord.showFileName": {
           "type": "boolean",
@@ -192,6 +196,8 @@
     "url": "https://github.com/KartzRbx/CLpp.git"
   },
   "activationEvents": [
+    "onLanguage:clpp",
+    "onCommand:clppDev.setUpDiscord",
     "onDebugResolve:clpp",
     "onDebugDynamicConfigurations:clpp"
   ]

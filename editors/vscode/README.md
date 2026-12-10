@@ -47,15 +47,18 @@ computer (its local IPC socket). It needs a Discord application, made once:
 
 1. Open the [Discord Developer Portal](https://discord.com/developers/applications),
    click **New Application** and name it `CL++` (Discord shows this name after "Playing").
-2. In **Rich Presence → Art Assets**, upload `docs/brand/clpp-icon-tile.png` with the
-   name `clpp`.
-3. Copy the **Application ID** into the `clppDev.discord.clientId` setting.
+2. Run **CL++: Set Up Discord Rich Presence** and paste the app's **Application ID**
+   (or put it in the `clppDev.discord.clientId` setting).
+
+The icon comes from `docs/brand/clpp-icon-tile.png` on GitHub, so nothing has to be
+uploaded to Discord. If another Discord extension also shows VS Code, turn it off for
+CL++ workspaces so the CL++ card is the one shown.
 
 | Setting | Default | What it does |
 | --- | --- | --- |
 | `clppDev.discord.enabled` | `true` | turns Rich Presence on or off |
 | `clppDev.discord.clientId` | empty | the Application ID; empty means off |
-| `clppDev.discord.largeImage` | `clpp` | the name of the art asset |
+| `clppDev.discord.largeImage` | the CL++ icon on GitHub | an https URL or the name of an art asset |
 | `clppDev.discord.showFileName` | `true` | shows "Editing Main.clp" (else "Editing a CL++ file") |
 | `clppDev.discord.showWorkspace` | `true` | shows the folder name (else the line count) |
 | `clppDev.discord.showGitHubButton` | `true` | adds a "CL++ on GitHub" button |
