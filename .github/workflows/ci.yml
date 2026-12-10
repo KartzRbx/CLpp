@@ -17,8 +17,17 @@ jobs:
       - name: Build clpp-boot and clpp-vm
         run: cargo build --release --manifest-path bootstrap/Cargo.toml
 
+      # On failure, the failing tests and their messages also become an
+      # annotation, which anyone can read without opening the log.
       - name: Rust unit tests
-        run: cargo test --release --lib --bin clpp-boot --manifest-path bootstrap/Cargo.toml
+        shell: bash
+        run: |
+          set -o pipefail
+          if ! cargo test --release --lib --bin clpp-boot --manifest-path bootstrap/Cargo.toml 2>&1 | tee rust-tests.log; then
+            summary=$(grep -E "^---- |panicked at|^(thread|error)|assertion|left:|right:|FAILED|exit code" rust-tests.log | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+            echo "::error title=Rust unit tests failed::${summary}"
+            exit 1
+          fi
 
       - name: CL++ tests
         run: bootstrap/target/release/clpp-boot test tests

@@ -838,6 +838,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(target_arch = "x86_64"), ignore = "native calls exist only on x86-64 so far")]
     fn calls_the_c_library() {
         let abs = Extern::plain("c", "abs", CType::I32, vec![CType::I32]);
         assert_eq!(abs.call(vec![value(CValue::Int(-7))]).unwrap().0, CValue::Int(7));
@@ -850,6 +851,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(target_arch = "x86_64"), ignore = "native calls exist only on x86-64 so far")]
     fn mixes_many_arguments() {
         // snprintf(buffer, size, format, ...) with integers and floats past
         // the registers, through a variadic function.
@@ -895,6 +897,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(target_arch = "x86_64"), ignore = "native calls exist only on x86-64 so far")]
     fn structs_go_by_pointer_and_come_back() {
         // memcpy(to, from, size): C writes into the first struct, which is
         // copied back; a small struct result comes back in a register (div).
@@ -915,6 +918,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(target_arch = "x86_64"), ignore = "native calls exist only on x86-64 so far")]
     fn arrays_are_copied_back() {
         let memcpy = Extern::new("c", "memcpy", CParam::Plain(CType::U64), vec![CParam::Array(CType::F64), CParam::Array(CType::F64), CParam::Plain(CType::U64)]);
         let from = CValue::List(vec![CValue::Float(1.5), CValue::Float(-2.0)]);
@@ -923,6 +927,7 @@ mod tests {
     }
 
     #[test]
+    #[cfg_attr(not(target_arch = "x86_64"), ignore = "native calls exist only on x86-64 so far")]
     fn callbacks_run_during_the_call() {
         // qsort(items, count, size, compare): compare gets pointers to two
         // items, read as one-field structs.

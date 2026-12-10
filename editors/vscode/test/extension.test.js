@@ -45,7 +45,8 @@ check(regexCount > 30, `${regexCount} grammar regexes compile`);
 // A few tokenization spot checks with the line patterns.
 const lineComment = new RegExp(grammar.repository.comments.patterns[2].match);
 check(lineComment.test('<< note') && !/^<<\{/.test('<< note'), 'line comment pattern');
-const decl = new RegExp(grammar.repository.declarations.patterns[3].match);
+// The function declaration rule: found by its shape, not its position in the list.
+const decl = new RegExp(grammar.repository.declarations.patterns.find((p) => (p.match || '').startsWith('^\\s*(?:(export|public|private)')).match);
 const m = decl.exec('    array<Ast.DocTag> ParseDocComment() {');
 check(m && m[2] === 'array<Ast.DocTag>' && m[3] === 'ParseDocComment', 'function declaration pattern captures type and name');
 
