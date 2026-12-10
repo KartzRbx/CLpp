@@ -276,6 +276,45 @@ wave at tick 5
 wave at tick 9
 true
 0</pre></div></div>
+<h2>Waiting by time: Wait, Delay and Loop</h2>
+<p><code>Sleep</code> counts ticks. <code>Wait(seconds)</code> counts real time instead, like Luau&#x27;s <code>task.wait</code>: the task runs again only after that many seconds, while the other tasks keep running. <code>Delay(name, seconds, step)</code> starts a task after some seconds, like <code>task.delay</code>.</p>
+<p><code>Loop(step)</code> runs the scheduler until every task is done. Each tick takes at least <code>step</code> seconds (<code>0</code> runs them as fast as possible), and while every task is waiting the program sleeps until the first one wakes, so it does not use the CPU while nothing has to happen.</p>
+<div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">tasks</span> <span class="decl">as</span> <span class="name">Tasks</span>
+
+<span class="ns">Tasks</span><span class="punct">.</span><span class="prop">Scheduler</span> <span class="var">game</span> <span class="oper">=</span> {}
+
+<span class="ty">number</span> <span class="var">beeps</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="var">game</span><span class="punct">.</span><span class="call">Spawn</span>(<span class="str">&quot;beeper&quot;</span><span class="punct">,</span> <span class="decl">func</span>() <span class="op">-&gt;</span> <span class="ty">bool</span> {
+    <span class="var">beeps</span> <span class="oper">+=</span> <span class="num">1</span>
+    <span class="fn">post</span>(<span class="str">&quot;beep &quot;</span> <span class="op">.:</span> <span class="var">beeps</span>)
+    <span class="var">game</span><span class="punct">.</span><span class="call">Wait</span>(<span class="num">0.1</span>)
+    <span class="kw">return</span> <span class="var">beeps</span> <span class="oper">&lt;</span> <span class="num">3</span>
+})
+
+<span class="ty">number</span> <span class="var">blinks</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="var">game</span><span class="punct">.</span><span class="call">Spawn</span>(<span class="str">&quot;blinker&quot;</span><span class="punct">,</span> <span class="decl">func</span>() <span class="op">-&gt;</span> <span class="ty">bool</span> {
+    <span class="var">blinks</span> <span class="oper">+=</span> <span class="num">1</span>
+    <span class="fn">post</span>(<span class="str">&quot;blink &quot;</span> <span class="op">.:</span> <span class="var">blinks</span>)
+    <span class="var">game</span><span class="punct">.</span><span class="call">Wait</span>(<span class="num">0.25</span>)
+    <span class="kw">return</span> <span class="var">blinks</span> <span class="oper">&lt;</span> <span class="num">2</span>
+})
+
+<span class="var">game</span><span class="punct">.</span><span class="call">Delay</span>(<span class="str">&quot;late&quot;</span><span class="punct">,</span> <span class="num">0.4</span><span class="punct">,</span> <span class="decl">func</span>() <span class="op">-&gt;</span> <span class="ty">bool</span> {
+    <span class="fn">post</span>(<span class="str">&quot;late task&quot;</span>)
+    <span class="kw">return</span> <span class="const">false</span>
+})
+
+<span class="var">game</span><span class="punct">.</span><span class="call">Loop</span>(<span class="num">0</span>)
+<span class="fn">post</span>(<span class="str">&quot;all tasks done&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>beep 1
+blink 1
+beep 2
+beep 3
+blink 2
+late task
+all tasks done</pre></div></div>
+<table class="ref"><tr><th>Wait</th><th>Pauses</th><th>Use it for</th></tr><tr><td><code>Time.sleep(ms)</code></td><td>the whole program</td><td>scripts, and the pause between frames of your own loop</td></tr><tr><td><code>game.Sleep(ticks)</code></td><td>one task, for a number of ticks</td><td>game logic counted in frames</td></tr><tr><td><code>game.Wait(seconds)</code></td><td>one task, for real time</td><td>timers, cooldowns, anything measured in seconds</td></tr><tr><td><code>game.Delay(name, s, step)</code></td><td>a new task, before its first run</td><td>something that should happen later</td></tr></table>
+<div class="note"><strong>Note:</strong> A task is a function called once per tick, so <code>Wait</code> takes effect when the function returns: the code after <code>game.Wait(...)</code> in the same call still runs. Keep what changes between waits in variables or in an object, as in the examples.</div>
+<div class="tip"><strong>Tip:</strong> For a game, call <code>game.Loop(1.0 / 60)</code> to run at most 60 ticks per second. A task that never waits runs every tick.</div>
 <h2>Channels</h2>
 <p>A <code>Tasks.Channel&lt;T&gt;</code> carries values from one task to another, in the order they were sent. <code>Send</code> puts a value in; <code>HasValue()</code> tells whether one is waiting and <code>Receive()</code> takes the oldest. <code>ReceiveAll()</code> takes every waiting value. Receiving from an empty channel is an error, so check <code>HasValue()</code> first.</p>
 <div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">tasks</span>
@@ -308,7 +347,7 @@ enemy defeated</pre></div></div>
 <span class="var">scores</span><span class="punct">.</span><span class="call">Send</span>(<span class="str">&quot;ten&quot;</span>)</code></pre></div><div class="output bad"><span>Error</span><pre>error: argument 1 of Send: expected number, got string
 help: convert the text with Text.toNumber(...)</pre></div></div>
 <h2>Reference</h2>
-<ul><li><strong>Scheduler:</strong> <code>Spawn(string name, func step)</code>, <code>Tick() -&gt; bool</code>, <code>Run(number limit) -&gt; number</code>, <code>Sleep(number ticks)</code>, <code>Stop(string name) -&gt; bool</code>, <code>Has(string name) -&gt; bool</code>, <code>Count() -&gt; number</code>, fields <code>Now</code> (ticks run) and <code>Current</code> (running task).</li><li><strong>Channel&lt;T&gt;:</strong> <code>Send(T value)</code>, <code>HasValue() -&gt; bool</code>, <code>Receive() -&gt; T</code>, <code>ReceiveAll() -&gt; array&lt;T&gt;</code>, <code>Count() -&gt; number</code>, <code>IsEmpty() -&gt; bool</code>, <code>Items()</code> (the waiting values, without taking them).</li><li>Tasks are cooperative: a task that never returns blocks every other task. Do a small step and return.</li></ul>
+<ul><li><strong>Scheduler:</strong> <code>Spawn(string name, func step)</code>, <code>Delay(string name, float seconds, func step)</code>, <code>Tick() -&gt; bool</code>, <code>Run(number limit) -&gt; number</code>, <code>Loop(float step)</code>, <code>Sleep(number ticks)</code>, <code>Wait(float seconds)</code>, <code>NextWake() -&gt; float</code>, <code>Stop(string name) -&gt; bool</code>, <code>Has(string name) -&gt; bool</code>, <code>Count() -&gt; number</code>, fields <code>Now</code> (ticks run) and <code>Current</code> (running task).</li><li><strong>Channel&lt;T&gt;:</strong> <code>Send(T value)</code>, <code>HasValue() -&gt; bool</code>, <code>Receive() -&gt; T</code>, <code>ReceiveAll() -&gt; array&lt;T&gt;</code>, <code>Count() -&gt; number</code>, <code>IsEmpty() -&gt; bool</code>, <code>Items()</code> (the waiting values, without taking them).</li><li>Tasks are cooperative: a task that never returns blocks every other task. Do a small step and return.</li></ul>
 <hr><div class="pager"><a href="iterators.html">&#10094; Previous</a><span></span><a href="inheritance.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

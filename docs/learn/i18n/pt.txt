@@ -1730,3 +1730,19 @@
 @e8a05099e8 Pergunta ao GitHub qual é a versão mais nova da CL++ e lê o número dela.
 @91d19efa6e Baixa um arquivo para perto do programa.
 @daf30a24e6 Usa o `curl` do sistema (Windows 10+, macOS e Linux já têm), então os certificados HTTPS são conferidos pelo sistema. Cada chamada inicia um processo: para muitas requisições pequenas por segundo, reaproveite uma conexão com `Net`.
+@c3216961a2 Esperando por tempo: Wait, Delay e Loop
+@7c47271c3b `Sleep` conta ticks. `Wait(segundos)` conta tempo real, como o `task.wait` do Luau: a tarefa só roda de novo depois daqueles segundos, enquanto as outras tarefas continuam rodando. `Delay(nome, segundos, step)` começa uma tarefa depois de alguns segundos, como o `task.delay`.
+@503fb9b1f0 `Loop(step)` roda o scheduler até todas as tarefas terminarem. Cada tick leva pelo menos `step` segundos (`0` roda o mais rápido possível), e enquanto todas as tarefas estão esperando o programa dorme até a primeira acordar, então não gasta CPU quando nada precisa acontecer.
+@34dbd5c4c8 Espera
+@ef75c76b94 Pausa
+@477a73e46b o programa inteiro
+@0d74164dcf scripts, e a pausa entre os frames do seu próprio laço
+@9fb07af19a uma tarefa, por um número de ticks
+@03ecee2378 lógica de jogo contada em frames
+@55da4d06f6 uma tarefa, por tempo real
+@e3cb803e26 temporizadores, cooldowns, tudo o que é medido em segundos
+@c7f1ee4531 uma tarefa nova, antes da primeira execução
+@04f345878a algo que deve acontecer mais tarde
+@79a38416a5 Uma tarefa é uma função chamada uma vez por tick, então o `Wait` vale quando a função retorna: o código depois de `game.Wait(...)` na mesma chamada ainda roda. Guarde o que muda entre as esperas em variáveis ou num objeto, como nos exemplos.
+@b2c02dbe6d Num jogo, chame `game.Loop(1.0 / 60)` para rodar no máximo 60 ticks por segundo. Uma tarefa que nunca espera roda em todo tick.
+@a4560c49d1 **Scheduler:** `Spawn(string name, func step)`, `Delay(string name, float seconds, func step)`, `Tick() -> bool`, `Run(number limit) -> number`, `Loop(float step)`, `Sleep(number ticks)`, `Wait(float seconds)`, `NextWake() -> float`, `Stop(string name) -> bool`, `Has(string name) -> bool`, `Count() -> number`, campos `Now` (ticks rodados) e `Current` (tarefa rodando agora).

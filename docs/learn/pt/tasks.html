@@ -276,6 +276,45 @@ wave at tick 5
 wave at tick 9
 true
 0</pre></div></div>
+<h2>Esperando por tempo: Wait, Delay e Loop</h2>
+<p><code>Sleep</code> conta ticks. <code>Wait(segundos)</code> conta tempo real, como o <code>task.wait</code> do Luau: a tarefa só roda de novo depois daqueles segundos, enquanto as outras tarefas continuam rodando. <code>Delay(nome, segundos, step)</code> começa uma tarefa depois de alguns segundos, como o <code>task.delay</code>.</p>
+<p><code>Loop(step)</code> roda o scheduler até todas as tarefas terminarem. Cada tick leva pelo menos <code>step</code> segundos (<code>0</code> roda o mais rápido possível), e enquanto todas as tarefas estão esperando o programa dorme até a primeira acordar, então não gasta CPU quando nada precisa acontecer.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">tasks</span> <span class="decl">as</span> <span class="name">Tasks</span>
+
+<span class="ns">Tasks</span><span class="punct">.</span><span class="prop">Scheduler</span> <span class="var">game</span> <span class="oper">=</span> {}
+
+<span class="ty">number</span> <span class="var">beeps</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="var">game</span><span class="punct">.</span><span class="call">Spawn</span>(<span class="str">&quot;beeper&quot;</span><span class="punct">,</span> <span class="decl">func</span>() <span class="op">-&gt;</span> <span class="ty">bool</span> {
+    <span class="var">beeps</span> <span class="oper">+=</span> <span class="num">1</span>
+    <span class="fn">post</span>(<span class="str">&quot;beep &quot;</span> <span class="op">.:</span> <span class="var">beeps</span>)
+    <span class="var">game</span><span class="punct">.</span><span class="call">Wait</span>(<span class="num">0.1</span>)
+    <span class="kw">return</span> <span class="var">beeps</span> <span class="oper">&lt;</span> <span class="num">3</span>
+})
+
+<span class="ty">number</span> <span class="var">blinks</span> <span class="oper">=</span> <span class="num">0</span>
+<span class="var">game</span><span class="punct">.</span><span class="call">Spawn</span>(<span class="str">&quot;blinker&quot;</span><span class="punct">,</span> <span class="decl">func</span>() <span class="op">-&gt;</span> <span class="ty">bool</span> {
+    <span class="var">blinks</span> <span class="oper">+=</span> <span class="num">1</span>
+    <span class="fn">post</span>(<span class="str">&quot;blink &quot;</span> <span class="op">.:</span> <span class="var">blinks</span>)
+    <span class="var">game</span><span class="punct">.</span><span class="call">Wait</span>(<span class="num">0.25</span>)
+    <span class="kw">return</span> <span class="var">blinks</span> <span class="oper">&lt;</span> <span class="num">2</span>
+})
+
+<span class="var">game</span><span class="punct">.</span><span class="call">Delay</span>(<span class="str">&quot;late&quot;</span><span class="punct">,</span> <span class="num">0.4</span><span class="punct">,</span> <span class="decl">func</span>() <span class="op">-&gt;</span> <span class="ty">bool</span> {
+    <span class="fn">post</span>(<span class="str">&quot;late task&quot;</span>)
+    <span class="kw">return</span> <span class="const">false</span>
+})
+
+<span class="var">game</span><span class="punct">.</span><span class="call">Loop</span>(<span class="num">0</span>)
+<span class="fn">post</span>(<span class="str">&quot;all tasks done&quot;</span>)</code></pre></div><div class="output "><span>Saída</span><pre>beep 1
+blink 1
+beep 2
+beep 3
+blink 2
+late task
+all tasks done</pre></div></div>
+<table class="ref"><tr><th>Espera</th><th>Pausa</th><th>Use para</th></tr><tr><td><code>Time.sleep(ms)</code></td><td>o programa inteiro</td><td>scripts, e a pausa entre os frames do seu próprio laço</td></tr><tr><td><code>game.Sleep(ticks)</code></td><td>uma tarefa, por um número de ticks</td><td>lógica de jogo contada em frames</td></tr><tr><td><code>game.Wait(seconds)</code></td><td>uma tarefa, por tempo real</td><td>temporizadores, cooldowns, tudo o que é medido em segundos</td></tr><tr><td><code>game.Delay(name, s, step)</code></td><td>uma tarefa nova, antes da primeira execução</td><td>algo que deve acontecer mais tarde</td></tr></table>
+<div class="note"><strong>Nota:</strong> Uma tarefa é uma função chamada uma vez por tick, então o <code>Wait</code> vale quando a função retorna: o código depois de <code>game.Wait(...)</code> na mesma chamada ainda roda. Guarde o que muda entre as esperas em variáveis ou num objeto, como nos exemplos.</div>
+<div class="tip"><strong>Dica:</strong> Num jogo, chame <code>game.Loop(1.0 / 60)</code> para rodar no máximo 60 ticks por segundo. Uma tarefa que nunca espera roda em todo tick.</div>
 <h2>Canais</h2>
 <p>Um <code>Tasks.Channel&lt;T&gt;</code> leva valores de uma tarefa para outra, na ordem em que foram enviados. <code>Send</code> põe um valor; <code>HasValue()</code> diz se há algum esperando e <code>Receive()</code> pega o mais antigo. <code>ReceiveAll()</code> pega todos os que estão esperando. Receber de um canal vazio é um erro, então confira <code>HasValue()</code> antes.</p>
 <div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">tasks</span>
@@ -308,7 +347,7 @@ enemy defeated</pre></div></div>
 <span class="var">scores</span><span class="punct">.</span><span class="call">Send</span>(<span class="str">&quot;ten&quot;</span>)</code></pre></div><div class="output bad"><span>Erro</span><pre>error: argument 1 of Send: expected number, got string
 help: convert the text with Text.toNumber(...)</pre></div></div>
 <h2>Referência</h2>
-<ul><li><strong>Scheduler:</strong> <code>Spawn(string name, func step)</code>, <code>Tick() -&gt; bool</code>, <code>Run(number limit) -&gt; number</code>, <code>Sleep(number ticks)</code>, <code>Stop(string name) -&gt; bool</code>, <code>Has(string name) -&gt; bool</code>, <code>Count() -&gt; number</code>, campos <code>Now</code> (ticks rodados) e <code>Current</code> (tarefa rodando).</li><li><strong>Channel&lt;T&gt;:</strong> <code>Send(T value)</code>, <code>HasValue() -&gt; bool</code>, <code>Receive() -&gt; T</code>, <code>ReceiveAll() -&gt; array&lt;T&gt;</code>, <code>Count() -&gt; number</code>, <code>IsEmpty() -&gt; bool</code>, <code>Items()</code> (os valores esperando, sem tirá-los).</li><li>As tarefas são cooperativas: uma tarefa que nunca retorna trava todas as outras. Faça um passo pequeno e retorne.</li></ul>
+<ul><li><strong>Scheduler:</strong> <code>Spawn(string name, func step)</code>, <code>Delay(string name, float seconds, func step)</code>, <code>Tick() -&gt; bool</code>, <code>Run(number limit) -&gt; number</code>, <code>Loop(float step)</code>, <code>Sleep(number ticks)</code>, <code>Wait(float seconds)</code>, <code>NextWake() -&gt; float</code>, <code>Stop(string name) -&gt; bool</code>, <code>Has(string name) -&gt; bool</code>, <code>Count() -&gt; number</code>, campos <code>Now</code> (ticks rodados) e <code>Current</code> (tarefa rodando agora).</li><li><strong>Channel&lt;T&gt;:</strong> <code>Send(T value)</code>, <code>HasValue() -&gt; bool</code>, <code>Receive() -&gt; T</code>, <code>ReceiveAll() -&gt; array&lt;T&gt;</code>, <code>Count() -&gt; number</code>, <code>IsEmpty() -&gt; bool</code>, <code>Items()</code> (os valores esperando, sem tirá-los).</li><li>As tarefas são cooperativas: uma tarefa que nunca retorna trava todas as outras. Faça um passo pequeno e retorne.</li></ul>
 <hr><div class="pager"><a href="iterators.html">&#10094; Anterior</a><span></span><a href="inheritance.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

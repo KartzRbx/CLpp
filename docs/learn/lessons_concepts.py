@@ -1139,6 +1139,45 @@ game.Run(9)
 post(game.Has("spawner"))
 game.Stop("spawner")
 post(game.Count())'''),
+    ("h2", "Waiting by time: Wait, Delay and Loop"),
+    ("p", "`Sleep` counts ticks. `Wait(seconds)` counts real time instead, like Luau's `task.wait`: the task runs again only after that many seconds, while the other tasks keep running. `Delay(name, seconds, step)` starts a task after some seconds, like `task.delay`."),
+    ("p", "`Loop(step)` runs the scheduler until every task is done. Each tick takes at least `step` seconds (`0` runs them as fast as possible), and while every task is waiting the program sleeps until the first one wakes, so it does not use the CPU while nothing has to happen."),
+    ("example", '''link @clpp.tasks as Tasks
+
+Tasks.Scheduler game = {}
+
+number beeps = 0
+game.Spawn("beeper", func() -> bool {
+    beeps += 1
+    post("beep " .: beeps)
+    game.Wait(0.1)
+    return beeps < 3
+})
+
+number blinks = 0
+game.Spawn("blinker", func() -> bool {
+    blinks += 1
+    post("blink " .: blinks)
+    game.Wait(0.25)
+    return blinks < 2
+})
+
+game.Delay("late", 0.4, func() -> bool {
+    post("late task")
+    return false
+})
+
+game.Loop(0)
+post("all tasks done")'''),
+    ("table", [
+        ["Wait", "Pauses", "Use it for"],
+        ["`Time.sleep(ms)`", "the whole program", "scripts, and the pause between frames of your own loop"],
+        ["`game.Sleep(ticks)`", "one task, for a number of ticks", "game logic counted in frames"],
+        ["`game.Wait(seconds)`", "one task, for real time", "timers, cooldowns, anything measured in seconds"],
+        ["`game.Delay(name, s, step)`", "a new task, before its first run", "something that should happen later"],
+    ]),
+    ("note", "A task is a function called once per tick, so `Wait` takes effect when the function returns: the code after `game.Wait(...)` in the same call still runs. Keep what changes between waits in variables or in an object, as in the examples."),
+    ("tip", "For a game, call `game.Loop(1.0 / 60)` to run at most 60 ticks per second. A task that never waits runs every tick."),
     ("h2", "Channels"),
     ("p", "A `Tasks.Channel<T>` carries values from one task to another, in the order they were sent. `Send` puts a value in; `HasValue()` tells whether one is waiting and `Receive()` takes the oldest. `ReceiveAll()` takes every waiting value. Receiving from an empty channel is an error, so check `HasValue()` first."),
     ("example", '''link @clpp.tasks
@@ -1168,7 +1207,7 @@ Tasks.Channel<number> scores = {}
 scores.Send("ten")'''),
     ("h2", "Reference"),
     ("list", [
-        "**Scheduler:** `Spawn(string name, func step)`, `Tick() -> bool`, `Run(number limit) -> number`, `Sleep(number ticks)`, `Stop(string name) -> bool`, `Has(string name) -> bool`, `Count() -> number`, fields `Now` (ticks run) and `Current` (running task).",
+        "**Scheduler:** `Spawn(string name, func step)`, `Delay(string name, float seconds, func step)`, `Tick() -> bool`, `Run(number limit) -> number`, `Loop(float step)`, `Sleep(number ticks)`, `Wait(float seconds)`, `NextWake() -> float`, `Stop(string name) -> bool`, `Has(string name) -> bool`, `Count() -> number`, fields `Now` (ticks run) and `Current` (running task).",
         "**Channel<T>:** `Send(T value)`, `HasValue() -> bool`, `Receive() -> T`, `ReceiveAll() -> array<T>`, `Count() -> number`, `IsEmpty() -> bool`, `Items()` (the waiting values, without taking them).",
         "Tasks are cooperative: a task that never returns blocks every other task. Do a small step and return.",
     ]),

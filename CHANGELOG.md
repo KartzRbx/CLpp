@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- Espera por tempo em `@clpp.tasks`, como o `task.wait` do Luau: `game.Wait(segundos)` pausa só a tarefa que chamou, `game.Delay(nome, segundos, step)` começa uma tarefa mais tarde (`task.delay`) e `game.Loop(step)` roda tudo dormindo só enquanto todas as tarefas esperam, sem gastar CPU. Aula Tasks.
 - Tipos de função: `func<parâmetros..., resultado>` (o resultado sempre por último). `func<number, number> MakeAdder(number n)` devolve uma função; `func<void>` não recebe nem devolve nada; `def Cleanup = func<void>` dá nome ao tipo. Os dois checkers conferem chamadas por variável, parâmetro ou campo (quantidade e tipo dos argumentos, tipo do resultado) e se a lambda ou a função passada combina com o tipo. Uma lambda sem `-> tipo` é `func<..., void>`. O `func` simples continua aceitando qualquer função. Aula Lambdas.
 - Aulas mais completas: Constants, Operators, Break and Continue, Guard, Command-Line Arguments, Enums, Type Conversion, Methods, Inheritance, Text, Time, JSON, Files, Table Functions e Collection Rules ganharam seções com exemplos (todos rodam no build do site), em inglês e português. Cada módulo da API (Crypto, Random, Encoding, Semver, Net, Regex, Https) tem um exemplo "Na prática".
 

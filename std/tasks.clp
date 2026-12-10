@@ -3,6 +3,11 @@
 << A task is a function `func () -> bool` called once per tick: it does a
 << little work and returns true to keep running, false when it is done.
 << Nothing runs at the same time, so tasks never need locks.
+<< Waiting: Sleep(ticks) counts ticks; Wait(seconds) counts real time, like
+<< Luau's task.wait, and Loop(step) sleeps only while every task waits.
+
+link @clpp.time as Time
+link @clpp.math as Math
 
 << Values sent by one task and received by another, in the order they were sent.
 export def Channel<T> {
@@ -59,6 +64,8 @@ export def Scheduler {
     array<string> Names
     array<func> Steps
     array<number> WakeAt
+    << Time.clock() at which each task may run again (0 = no time wait).
+    array<float> WakeTime
     array<bool> Done
     << Ticks run so far.
     number Now
@@ -71,7 +78,15 @@ export def Scheduler {
         push(@Names, name)
         push(@Steps, step)
         push(@WakeAt, @Now + 1)
+        push(@WakeTime, 0.0)
         push(@Done, false)
+    }
+
+    << Adds a task that first runs after `seconds` of real time, like Luau's
+    << task.delay.
+    void Delay(string name, float seconds, func step) {
+        @Spawn(name, step)
+        @WakeTime[len(@WakeTime) - 1] = Time.clock() + seconds
     }
 
     << Called by a running task: it skips the next `ticks` ticks.
@@ -80,6 +95,60 @@ export def Scheduler {
             report("Scheduler.Sleep: only a running task can sleep")
         }
         @WakeAt[@CurrentIndex] = @Now + ticks + 1
+    }
+
+    << Called by a running task: it runs again only after `seconds` of real
+    << time (other tasks keep running), like Luau's task.wait.
+    void Wait(float seconds) {
+        if (@CurrentIndex < 0) {
+            report("Scheduler.Wait: only a running task can wait")
+        }
+        if (seconds < 0) {
+            report("Scheduler.Wait: seconds cannot be negative")
+        }
+        @WakeTime[@CurrentIndex] = Time.clock() + seconds
+    }
+
+    << Seconds until some task can run: 0 when one is ready now, -1 when
+    << every task is done.
+    float NextWake() {
+        float now = Time.clock()
+        float best = -1.0
+        number i = 0
+        while (i < len(@Done)) {
+            if (not @Done[i]) {
+                if (@WakeTime[i] <= now) {
+                    return 0.0
+                }
+                float left = @WakeTime[i] - now
+                if (best < 0 or left < best) {
+                    best = left
+                }
+            }
+            i += 1
+        }
+        return best
+    }
+
+    << Runs until every task is done. Each tick takes at least `step` seconds
+    << (0 runs ticks as fast as possible); while every task is waiting with
+    << Wait, the program sleeps until the first one wakes, without using the CPU.
+    void Loop(float step) {
+        while (@Count() > 0) {
+            float started = Time.clock()
+            @Tick()
+            float next = @NextWake()
+            if (next < 0) {
+                return
+            }
+            float rest = step - (Time.clock() - started)
+            if (next > rest) {
+                rest = next
+            }
+            if (rest > 0) {
+                Time.sleep(Math.ceil(rest * 1000))
+            }
+        }
     }
 
     << Ends the task with this name; true when it was running.
@@ -125,7 +194,7 @@ export def Scheduler {
         number total = len(@Steps)
         number i = 0
         while (i < total) {
-            if (not @Done[i] and @WakeAt[i] <= @Now) {
+            if (not @Done[i] and @WakeAt[i] <= @Now and @WakeTime[i] <= Time.clock()) {
                 @Current = @Names[i]
                 @CurrentIndex = i
                 func step = @Steps[i]
@@ -160,6 +229,7 @@ export def Scheduler {
         array<string> names = {}
         array<func> steps = {}
         array<number> wake = {}
+        array<float> wakeTime = {}
         array<bool> done = {}
         number i = 0
         while (i < len(@Done)) {
@@ -167,6 +237,7 @@ export def Scheduler {
                 push(names, @Names[i])
                 push(steps, @Steps[i])
                 push(wake, @WakeAt[i])
+                push(wakeTime, @WakeTime[i])
                 push(done, false)
             }
             i += 1
@@ -174,6 +245,7 @@ export def Scheduler {
         @Names = names
         @Steps = steps
         @WakeAt = wake
+        @WakeTime = wakeTime
         @Done = done
     }
 }
