@@ -30,19 +30,24 @@ jobs:
           fi
 
       - name: CL++ tests
-        run: bootstrap/target/release/clpp-boot test tests
+        shell: bash
+        run: bash .github/annotate.sh "CL++ tests" bootstrap/target/release/clpp-boot test tests
 
       - name: Golden tests (interpreter vs compiled bytecode)
-        run: bootstrap/target/release/clpp-boot golden
+        shell: bash
+        run: bash .github/annotate.sh "Golden tests" bootstrap/target/release/clpp-boot golden
 
       - name: Type checker
-        run: bootstrap/target/release/clpp-boot check --expect tests/typecheck/errors.fail.clp
+        shell: bash
+        run: bash .github/annotate.sh "Type checker" bootstrap/target/release/clpp-boot check --expect tests/typecheck/errors.fail.clp
 
       - name: Self-hosting (the compiler compiles itself)
-        run: bootstrap/target/release/clpp-boot bootstrap
+        shell: bash
+        run: bash .github/annotate.sh "Self-hosting" bootstrap/target/release/clpp-boot bootstrap
 
       - name: Tutorial site (every example must run and type check)
-        run: python docs/learn/build.py --check
+        shell: bash
+        run: bash .github/annotate.sh "Tutorial site" python docs/learn/build.py --check
 
       - uses: actions/setup-node@v4
         with:
