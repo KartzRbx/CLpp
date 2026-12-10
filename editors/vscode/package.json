@@ -188,7 +188,13 @@
           }
         ]
       }
-    ]
+    ],
+    "configurationDefaults": {
+      "[clpp]": {
+        "editor.defaultFormatter": "kartzrbx.clpp-dev",
+        "editor.formatOnSave": true
+      }
+    }
   },
   "icon": "images/icon-glasses.png",
   "repository": {
