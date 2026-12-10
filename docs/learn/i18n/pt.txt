@@ -1506,3 +1506,9 @@
 @f56e4d7584 Testes que não mudam
 @1d0825fba6 O checker sabe o tipo declarado do valor. Um teste que nunca pode ser verdadeiro é um erro, porque é sempre um engano:
 @5a1168aecc Um teste que é sempre verdadeiro (um `number` perguntado se é um `number`) é um aviso. Tipos que o checker não acompanha, como um parâmetro de tipo `T`, nunca são apontados.
+@235f6b9e19 Baixe a CL++ na [página de Releases](https://github.com/KartzRbx/CLpp/releases/latest). Há dois downloads para cada sistema (Windows, Linux, macOS):
+@a479c9c34e Download
+@f8c94a3b4b O que é
+@7c5f76ee54 A extensão do VS Code. Ela já traz o interpretador, o compilador e a VM: não precisa instalar mais nada.
+@e027b31dd3 As ferramentas para o terminal. Descompacte e coloque a pasta `bin/<system>` no PATH.
+@d1d2ce6a4c Para instalar a extensão, abra o VS Code, vá em **Extensions**, clique em **...** e depois em **Install from VSIX...**, ou rode `code --install-extension clpp-dev-<version>-<system>.vsix`. Depois crie um arquivo chamado `hello.clp` e aperte **Ctrl+F5** para rodar.

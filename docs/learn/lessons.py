@@ -44,8 +44,13 @@ Player hero = Player { Name = "Rui" }
 post(hero.Name .: " has " .: hero.Health .: " hp")'''),
     ]},
     {"title": "Get Started", "menu": "CL++ Get Started", "blocks": [
-        ("p", "Install the VS Code extension (it contains the interpreter, the compiler and the VM), create a file "
-              "named `hello.clp` and press **Ctrl+F5** to run it."),
+        ("p", "Download CL++ from the [Releases page](https://github.com/KartzRbx/CLpp/releases/latest). There are two downloads for each system (Windows, Linux, macOS):"),
+        ("table", [
+            ["Download", "What it is"],
+            ["`clpp-dev-<version>-<system>.vsix`", "The VS Code extension. It contains the interpreter, the compiler and the VM: nothing else to install."],
+            ["`clpp-<version>-<system>.zip`", "The tools for the terminal. Unzip it and put the `bin/<system>` folder on your PATH."],
+        ]),
+        ("p", "To install the extension, open VS Code, go to **Extensions**, click **...** and then **Install from VSIX...**, or run `code --install-extension clpp-dev-<version>-<system>.vsix`. Then create a file named `hello.clp` and press **Ctrl+F5** to run it."),
         ("example", '''post("Hello World!")'''),
         ("h2", "From the terminal"),
         ("table", [

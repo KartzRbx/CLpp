@@ -159,7 +159,7 @@
   "icon": "images/icon.png",
   "repository": {
     "type": "git",
-    "url": "https://github.com/KartzRbx/Clpp-selfhost.git"
+    "url": "https://github.com/KartzRbx/CLpp.git"
   },
   "activationEvents": [
     "onDebugResolve:clpp",

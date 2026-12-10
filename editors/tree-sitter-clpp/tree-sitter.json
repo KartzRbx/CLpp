@@ -14,7 +14,7 @@
     "license": "MIT",
     "description": "CL++ grammar for tree-sitter",
     "links": {
-      "repository": "https://github.com/KartzRbx/Clpp-selfhost"
+      "repository": "https://github.com/KartzRbx/CLpp"
     }
   }
 }

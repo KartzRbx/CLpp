@@ -1,0 +1,39 @@
+name: Release
+
+# Push a tag such as v0.1.0 to publish a release with the downloads:
+#   git tag v0.1.0
+#   git push origin v0.1.0
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build clpp-boot and clpp-vm
+        run: cargo build --release --manifest-path bootstrap/Cargo.toml
+
+      - name: Self-hosting check
+        run: bootstrap/target/release/clpp-boot bootstrap
+
+      - name: Package the zip and the VS Code extension
+        run: |
+          python bootstrap/release.py
+          python editors/vscode/package.py
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.zip
+            editors/vscode/*.vsix
+          generate_release_notes: true

@@ -1448,7 +1448,7 @@ fn module_page(link: &str, from: &Path) -> Option<String> {
         }
         dir = d.parent();
     }
-    Some(format!("https://kartzrbx.github.io/Clpp-selfhost/learn/{}", page))
+    Some(format!("https://kartzrbx.github.io/CLpp/learn/{}", page))
 }
 
 /// (line, column, length, target) for every working `link` in the text.
@@ -1518,5 +1518,5 @@ fn module_page_api(alias: &str, from: &Path) -> String {
         }
         dir = d.parent();
     }
-    format!("https://kartzrbx.github.io/Clpp-selfhost/learn/{}", page)
+    format!("https://kartzrbx.github.io/CLpp/learn/{}", page)
 }
