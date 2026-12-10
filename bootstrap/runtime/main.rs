@@ -81,6 +81,12 @@ fn declares_test(file: &Path, part: &str) -> bool {
 /// `clpp-boot test [folder or file] [name]`: runs each file; in a file with
 /// functions named Test... (no parameters), each one runs on its own and
 /// gets its own PASS/FAIL. With a name, only tests whose name contains it.
+/// Native C calls exist only on x86-64 so far: on other processors a test
+/// file that declares an extern function is skipped, and says so.
+fn needs_missing_native_calls(file: &Path) -> bool {
+    !cfg!(target_arch = "x86_64") && std::fs::read_to_string(file).map(|s| s.contains("extern \"")).unwrap_or(false)
+}
+
 fn run_tests(target: &Path, only: Option<&str>) -> bool {
     let mut files = Vec::new();
     if target.is_file() {
@@ -109,6 +115,12 @@ fn run_tests(target: &Path, only: Option<&str>) -> bool {
         // shows under it.
         if only.is_none() {
             println!("== {}", file.display());
+        }
+        if needs_missing_native_calls(file) {
+            if only.is_none() {
+                println!("   SKIP (native calls are not supported on this processor yet)");
+            }
+            continue;
         }
         let header = |shown: bool| {
             if !shown {
@@ -231,6 +243,10 @@ fn golden(dir: &Path) -> bool {
     };
     for file in &files {
         println!("== {}", file.display());
+        if needs_missing_native_calls(file) {
+            println!("   SKIP (native calls are not supported on this processor yet)");
+            continue;
+        }
         let bytecode = tmp.join(file.file_stem().unwrap()).with_extension("clpb");
         let (interp_ok, interp_out, interp_err) = run(Command::new(&exe).arg("--no-check").arg(file));
         let (compiled, _, compile_err) = run(Command::new(&exe).arg("--no-check").arg("src/clpp.clp").arg(file).arg(&bytecode));
