@@ -215,7 +215,7 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="how_cl_is_built.html">Como a CL++ É Feita</a>
 <a href="exercises.html">CL++ Exercícios</a></aside>
 <main><h1>Tipos de Dados</h1><div class="pager"><a href="scope.html">&#10094; Anterior</a><span></span><a href="numbers.html">Próxima &#10095;</a></div><hr>
-<table class="ref"><tr><th>Tipo</th><th>Guarda</th><th>Exemplo</th></tr><tr><td><code>number</code></td><td>números inteiros (64 bits)</td><td><code>42</code>, <code>-7</code>, <code>0xFF</code>, <code>1_000</code></td></tr><tr><td><code>float</code></td><td>números decimais (64 bits)</td><td><code>3.14</code>, <code>2.5e3</code></td></tr><tr><td><code>string</code></td><td>texto</td><td><code>&quot;hello&quot;</code></td></tr><tr><td><code>bool</code></td><td><code>true</code> ou <code>false</code></td><td><code>true</code></td></tr><tr><td><code>array&lt;T&gt;</code></td><td>uma lista de valores</td><td><code>{ 1, 2, 3 }</code></td></tr><tr><td><code>dictionary&lt;K, V&gt;</code></td><td>chaves com valores</td><td><code>{ Gold = 5 }</code></td></tr><tr><td><code>optional&lt;T&gt;</code></td><td>um valor ou <code>null</code></td><td><code>null</code></td></tr><tr><td><code>void</code></td><td>nenhum valor (funções)</td><td></td></tr></table>
+<table class="ref"><tr><th>Tipo</th><th>Guarda</th><th>Exemplo</th></tr><tr><td><code>number</code></td><td>números inteiros (64 bits)</td><td><code>42</code>, <code>-7</code>, <code>0xFF</code>, <code>1_000</code></td></tr><tr><td><code>float</code></td><td>números decimais (64 bits)</td><td><code>3.14</code>, <code>2.5e3</code></td></tr><tr><td><code>string</code></td><td>texto</td><td><code>&quot;hello&quot;</code></td></tr><tr><td><code>bool</code></td><td><code>true</code> ou <code>false</code></td><td><code>true</code></td></tr><tr><td><code>array&lt;T&gt;</code></td><td>uma lista de valores</td><td><code>{ 1, 2, 3 }</code></td></tr><tr><td><code>dictionary&lt;K, V&gt;</code></td><td>chaves com valores</td><td><code>{ Gold = 5 }</code></td></tr><tr><td><code>optional&lt;T&gt;</code></td><td>um valor ou <code>null</code></td><td><code>null</code></td></tr><tr><td><code>any</code></td><td>qualquer valor, conferido com o programa rodando</td><td><code>5</code>, <code>&quot;five&quot;</code></td></tr><tr><td><code>void</code></td><td>nenhum valor (funções)</td><td></td></tr></table>
 <div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">whole</span> <span class="oper">=</span> <span class="num">7</span>
 <span class="ty">float</span> <span class="var">half</span> <span class="oper">=</span> <span class="num">0.5</span>
 <span class="ty">string</span> <span class="var">word</span> <span class="oper">=</span> <span class="str">&quot;seven&quot;</span>
@@ -227,6 +227,41 @@ seven true</pre></div></div>
 <p>Pôr numa variável um valor do tipo errado é um erro, encontrado antes de o programa rodar.</p>
 <div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">number</span> <span class="var">count</span> <span class="oper">=</span> <span class="str">&quot;ten&quot;</span></code></pre></div><div class="output bad"><span>Erro</span><pre>error: &#x27;count&#x27;: expected number, got string
 help: convert the text with Text.toNumber(...)</pre></div></div>
+<h2>Qualquer valor: any</h2>
+<p>Uma variável, parâmetro ou campo do tipo <code>any</code> aceita qualquer valor, e pode guardar um número agora e um texto depois. O checker deixa tudo passar, então a conferência vai para o momento em que o programa roda: colocar um <code>any</code> numa variável com tipo confere o valor ali.</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="var">any</span> <span class="var">value</span> <span class="oper">=</span> <span class="num">5</span>
+<span class="fn">post</span>(<span class="var">value</span>)
+<span class="var">value</span> <span class="oper">=</span> <span class="str">&quot;five&quot;</span>
+<span class="fn">post</span>(<span class="var">value</span>)
+
+<span class="ty">void</span> <span class="call">Show</span>(<span class="var">any</span> <span class="var">thing</span>) {
+    <span class="fn">post</span>(<span class="str">&quot;got &quot;</span> <span class="op">.:</span> <span class="var">thing</span>)
+}
+<span class="call">Show</span>(<span class="const">true</span>)
+<span class="call">Show</span>({ <span class="num">1</span><span class="punct">,</span> <span class="num">2</span> })</code></pre></div><div class="output "><span>Saída</span><pre>5
+five
+got true
+got {1, 2}</pre></div></div>
+<p>Use <code>:is</code> para descobrir o que tem dentro antes de usar como um tipo (veja Testes de Tipo). Dentro do <code>if</code>, o valor tem aquele tipo:</p>
+<div class="example"><h3>Exemplo</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="ty">void</span> <span class="call">Describe</span>(<span class="var">any</span> <span class="var">value</span>) {
+    <span class="kw">if</span> (<span class="var">value</span><span class="oper">:</span><span class="var">is</span><span class="oper">&lt;</span><span class="ty">number</span><span class="oper">&gt;</span>) {
+        <span class="fn">post</span>(<span class="str">&quot;number, doubled: &quot;</span> <span class="op">.:</span> <span class="var">value</span> <span class="oper">*</span> <span class="num">2</span>)
+    } <span class="kw">else</span> <span class="kw">if</span> (<span class="var">value</span><span class="oper">:</span><span class="var">is</span><span class="oper">&lt;</span><span class="ty">string</span><span class="oper">&gt;</span>) {
+        <span class="fn">post</span>(<span class="str">&quot;text with &quot;</span> <span class="op">.:</span> <span class="fn">len</span>(<span class="var">value</span>) <span class="op">.:</span> <span class="str">&quot; letters&quot;</span>)
+    } <span class="kw">else</span> {
+        <span class="fn">post</span>(<span class="str">&quot;something else&quot;</span>)
+    }
+}
+
+<span class="call">Describe</span>(<span class="num">21</span>)
+<span class="call">Describe</span>(<span class="str">&quot;hello&quot;</span>)
+<span class="call">Describe</span>(<span class="const">false</span>)</code></pre></div><div class="output "><span>Saída</span><pre>number, doubled: 42
+text with 5 letters
+something else</pre></div></div>
+<p>Um valor errado só é encontrado quando aquela linha roda:</p>
+<div class="example"><h3>Exemplo com erro</h3><div class="code"><button class="try" title="Editar e rodar este exemplo no playground">&#9654; Testar</button><button class="copy" title="Copiar">Copiar</button><pre><code><span class="var">any</span> <span class="var">value</span> <span class="oper">=</span> <span class="str">&quot;ten&quot;</span>
+<span class="ty">number</span> <span class="var">count</span> <span class="oper">=</span> <span class="var">value</span></code></pre></div><div class="output bad"><span>Erro</span><pre>error: number needs a number, got string</pre></div></div>
+<div class="tip"><strong>Dica:</strong> Prefira um tipo de verdade sempre que souber qual é: com <code>any</code> você perde os erros que o checker acharia antes do programa rodar. Ele é útil para dados que vêm de fora, como JSON ou mensagens de rede.</div>
 <hr><div class="pager"><a href="scope.html">&#10094; Anterior</a><span></span><a href="numbers.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

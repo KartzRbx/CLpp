@@ -1512,3 +1512,9 @@
 @7c5f76ee54 A extensão do VS Code. Ela já traz o interpretador, o compilador e a VM: não precisa instalar mais nada.
 @e027b31dd3 As ferramentas para o terminal. Descompacte e coloque a pasta `bin/<system>` no PATH.
 @d1d2ce6a4c Para instalar a extensão, abra o VS Code, vá em **Extensions**, clique em **...** e depois em **Install from VSIX...**, ou rode `code --install-extension clpp-dev-<version>-<system>.vsix`. Depois crie um arquivo chamado `hello.clp` e aperte **Ctrl+F5** para rodar.
+@db003e4837 qualquer valor, conferido com o programa rodando
+@47ce96c221 Qualquer valor: any
+@3afec653cf Uma variável, parâmetro ou campo do tipo `any` aceita qualquer valor, e pode guardar um número agora e um texto depois. O checker deixa tudo passar, então a conferência vai para o momento em que o programa roda: colocar um `any` numa variável com tipo confere o valor ali.
+@25837855f3 Use `:is` para descobrir o que tem dentro antes de usar como um tipo (veja Testes de Tipo). Dentro do `if`, o valor tem aquele tipo:
+@dc419091c1 Um valor errado só é encontrado quando aquela linha roda:
+@903c9229ef Prefira um tipo de verdade sempre que souber qual é: com `any` você perde os erros que o checker acharia antes do programa rodar. Ele é útil para dados que vêm de fora, como JSON ou mensagens de rede.

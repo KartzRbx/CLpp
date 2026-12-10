@@ -178,6 +178,7 @@ post(MAX_PLAYERS .: " players, gravity " .: GRAVITY)'''),
             ["`array<T>`", "a list of values", "`{ 1, 2, 3 }`"],
             ["`dictionary<K, V>`", "keys with values", "`{ Gold = 5 }`"],
             ["`optional<T>`", "a value or `null`", "`null`"],
+            ["`any`", "any value, checked while the program runs", "`5`, `\"five\"`"],
             ["`void`", "no value (functions)", ""],
         ]),
         ("example", '''number whole = 7
@@ -189,6 +190,36 @@ post(word .: " " .: yes)'''),
         ("h2", "Types are checked"),
         ("p", "Putting a value of the wrong type in a variable is an error, found before the program runs."),
         ("error", '''number count = "ten"'''),
+        ("h2", "Any value: any"),
+        ("p", "A variable, parameter or field of type `any` takes any value, and can hold a number now and a text later. The checker lets everything through, so the check moves to the moment the program runs: putting an `any` in a typed variable checks the value there."),
+        ("example", '''any value = 5
+post(value)
+value = "five"
+post(value)
+
+void Show(any thing) {
+    post("got " .: thing)
+}
+Show(true)
+Show({ 1, 2 })'''),
+        ("p", "Use `:is` to find out what is inside before you use it as a type (see Type Tests). Inside the `if`, the value has that type:"),
+        ("example", '''void Describe(any value) {
+    if (value:is<number>) {
+        post("number, doubled: " .: value * 2)
+    } else if (value:is<string>) {
+        post("text with " .: len(value) .: " letters")
+    } else {
+        post("something else")
+    }
+}
+
+Describe(21)
+Describe("hello")
+Describe(false)'''),
+        ("p", "A wrong value is found only when that line runs:"),
+        ("error", '''any value = "ten"
+number count = value'''),
+        ("tip", "Prefer a real type whenever you know it: `any` gives up the errors the checker would find before the program runs. It is useful for data that comes from outside, such as JSON or network messages."),
     ]},
     {"title": "Numbers", "menu": "CL++ Numbers", "blocks": [
         ("p", "`number` holds whole numbers and `float` holds decimals. Dividing two `number` values gives a whole number."),
