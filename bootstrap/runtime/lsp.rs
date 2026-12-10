@@ -730,14 +730,6 @@ impl Server {
                     items.push(item(&l));
                 }
             }
-            // Names of the links already written: `k` offers Kinds.
-            for l in &index.links {
-                items.push(Json::obj(vec![
-                    ("label", Json::str(l.alias.clone())),
-                    ("kind", Json::num(9.0)),
-                    ("detail", Json::str(format!("link {}", if l.native { l.target.to_string_lossy().to_string() } else { format!("\"{}\"", l.target.to_string_lossy().replace('\\', "/")) }))),
-                ]));
-            }
             items.extend(auto_imports(&path, text, index, self.root.as_deref()));
         }
         Json::Arr(items)
