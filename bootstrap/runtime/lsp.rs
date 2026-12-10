@@ -78,6 +78,8 @@ pub struct Server {
     /// Last analysis of each document that parsed, used while the user types.
     good: std::cell::RefCell<HashMap<String, Analysis>>,
     shutting_down: bool,
+    /// The folder VS Code opened (rootUri), where auto-imports look for files.
+    root: Option<PathBuf>,
 }
 
 fn range(line: usize, col: usize, len: usize) -> Json {
@@ -350,6 +352,11 @@ pub fn initializer_at(prefix: &str) -> Option<(Vec<String>, Vec<String>)> {
         return None;
     }
     let head: String = chars[..at].iter().collect();
+    // `def Draw {`, `enum class Log {`: a declaration's body, not `Draw { Field = ... }`.
+    let header = head.trim_end().rsplit('\n').next().unwrap_or("");
+    if header.split(|c: char| !(c.is_alphanumeric() || c == '_')).any(|w| matches!(w, "def" | "enum" | "interface")) {
+        return None;
+    }
     let chain = initializer_chain(head.trim_end())?;
     let body: String = chars[at + 1..].iter().collect();
     let set = body
@@ -408,7 +415,7 @@ pub fn hover_markdown(sym: &Sym) -> String {
 
 impl Server {
     pub fn new() -> Server {
-        Server { docs: HashMap::new(), good: std::cell::RefCell::new(HashMap::new()), shutting_down: false }
+        Server { docs: HashMap::new(), good: std::cell::RefCell::new(HashMap::new()), shutting_down: false, root: None }
     }
 
     /// Analysis for navigation: the current text when it parses, else the
@@ -723,7 +730,15 @@ impl Server {
                     items.push(item(&l));
                 }
             }
-            items.extend(auto_imports(&path, text, index));
+            // Names of the links already written: `k` offers Kinds.
+            for l in &index.links {
+                items.push(Json::obj(vec![
+                    ("label", Json::str(l.alias.clone())),
+                    ("kind", Json::num(9.0)),
+                    ("detail", Json::str(format!("link {}", if l.native { l.target.to_string_lossy().to_string() } else { format!("\"{}\"", l.target.to_string_lossy().replace('\\', "/")) }))),
+                ]));
+            }
+            items.extend(auto_imports(&path, text, index, self.root.as_deref()));
         }
         Json::Arr(items)
     }
@@ -776,6 +791,10 @@ impl Server {
         let reply = |result: Json| {
             Json::obj(vec![("jsonrpc", Json::str("2.0")), ("id", id.clone()), ("result", result)])
         };
+        if method == "initialize" {
+            let uri = params.get("rootUri").as_str().map(String::from).or_else(|| params.get("workspaceFolders").at(0).get("uri").as_str().map(String::from));
+            self.root = uri.map(|u| uri_to_path(&u)).filter(|p| p.is_dir());
+        }
         match method {
             "initialize" => out.push(reply(Json::obj(vec![
                 (
@@ -1037,6 +1056,13 @@ def Wizard = Mage
     }
 
     #[test]
+    fn completion_offers_link_names() {
+        // Typing in a def body: the alias of a link is offered.
+        let labels = complete("link \"./lib/heroes.clp\" as Heroes\n\ndef Box {\n    H|\n}\n");
+        has(&labels, &["Heroes"], "link alias in a def body");
+    }
+
+    #[test]
     fn completion_in_object_construction() {
         // The screenshot case: inherited fields included.
         let l = complete(&format!("{}Mage mage = Mage {{\n    M|\n}}\n", MAGE));
@@ -1277,7 +1303,45 @@ fn workspace_files(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
 /// Completion items that also add the `link` they need, like Luau's
 /// auto-require: standard modules (`Math`), files of the project
 /// (`Heroes`) and what those files export (`Hero` -> `Heroes.Hero`).
-fn auto_imports(path: &Path, text: &str, index: &analysis::FileIndex) -> Vec<Json> {
+/// Where auto-imports look for files: the folder with clpp.toml, else the
+/// folder the editor opened (when it holds the file), else the file's folder.
+fn search_root(path: &Path, root: Option<&Path>) -> Option<PathBuf> {
+    let dir = path.parent()?;
+    if let Some(project) = crate::packages::project_root(dir) {
+        return Some(project);
+    }
+    if let Some(root) = root {
+        let root = analysis::clean_path(root);
+        if analysis::clean_path(dir).starts_with(&root) {
+            return Some(root);
+        }
+    }
+    Some(dir.to_path_buf())
+}
+
+/// `link "..."` text from the folder `from` to `file`: "./lib/a.clp", "../Helps/Kinds.clp".
+fn relative_link(from: &Path, file: &Path) -> String {
+    let from = analysis::clean_path(from);
+    let file = analysis::clean_path(file);
+    let a: Vec<_> = from.components().collect();
+    let b: Vec<_> = file.components().collect();
+    let common = a.iter().zip(&b).take_while(|(x, y)| x.as_os_str().to_string_lossy().to_lowercase() == y.as_os_str().to_string_lossy().to_lowercase()).count();
+    let mut parts: Vec<String> = Vec::new();
+    for _ in common..a.len() {
+        parts.push("..".into());
+    }
+    for c in &b[common..] {
+        parts.push(c.as_os_str().to_string_lossy().to_string());
+    }
+    let joined = parts.join("/");
+    if joined.starts_with("..") {
+        joined
+    } else {
+        format!("./{}", joined)
+    }
+}
+
+fn auto_imports(path: &Path, text: &str, index: &analysis::FileIndex, root: Option<&Path>) -> Vec<Json> {
     let mut items = Vec::new();
     let line = link_line(text);
     let taken = |alias: &str| index.links.iter().any(|l| l.alias == alias) || index.find(alias).is_some();
@@ -1301,8 +1365,9 @@ fn auto_imports(path: &Path, text: &str, index: &analysis::FileIndex) -> Vec<Jso
     }
 
     let Some(dir) = path.parent() else { return items };
+    let Some(search) = search_root(path, root) else { return items };
     let mut files = Vec::new();
-    workspace_files(dir, 0, &mut files);
+    workspace_files(&search, 0, &mut files);
     let me = analysis::clean_path(path);
     for (scanned, file) in files.iter().enumerate() {
         let target = analysis::clean_path(file);
@@ -1314,8 +1379,7 @@ fn auto_imports(path: &Path, text: &str, index: &analysis::FileIndex) -> Vec<Jso
         if taken(&alias) {
             continue;
         }
-        let relative = file.strip_prefix(dir).unwrap_or(file).to_string_lossy().replace('\\', "/");
-        let statement = format!("link \"./{}\" as {}", relative, alias);
+        let statement = format!("link \"{}\" as {}", relative_link(dir, file), alias);
         items.push(Json::obj(vec![
             ("label", Json::str(alias.clone())),
             ("kind", Json::num(9.0)),
@@ -1358,7 +1422,7 @@ mod auto_import_tests {
         let tokens = crate::lex::lex(text, "<source>").unwrap();
         let program = crate::parse::parse(tokens, "<source>", "lsp_probe").unwrap();
         let index = analysis::build_index(&path, &program, text);
-        auto_imports(&path, text, &index)
+        auto_imports(&path, text, &index, None)
     }
 
     fn find<'a>(items: &'a [Json], label: &str) -> Option<&'a Json> {
@@ -1411,6 +1475,29 @@ mod auto_import_tests {
         let items = items_for("link \"./lib/heroes.clp\" as Heroes\npost(1)\n");
         assert!(find(&items, "Heroes").is_none());
         assert!(find(&items, "Hero").is_none());
+    }
+
+    #[test]
+    fn links_to_sibling_folders_go_up() {
+        let base = Path::new("C:/game/Mains");
+        assert_eq!(relative_link(base, Path::new("C:/game/Helps/Kinds.clp")), "../Helps/Kinds.clp");
+        assert_eq!(relative_link(base, Path::new("C:/game/Mains/lib/a.clp")), "./lib/a.clp");
+        assert_eq!(relative_link(base, Path::new("C:/game/Mains/b.clp")), "./b.clp");
+    }
+
+    #[test]
+    fn files_of_the_opened_folder_are_offered() {
+        // From tests/golden/lib/geometry, the folder opened is tests/golden:
+        // heroes.clp is in a parent folder and needs "../".
+        let golden = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap().join("tests").join("golden");
+        let path = golden.join("lib").join("geometry").join("probe.clp");
+        let text = "post(1)\n";
+        let tokens = crate::lex::lex(text, "<source>").unwrap();
+        let program = crate::parse::parse(tokens, "<source>", "probe").unwrap();
+        let index = analysis::build_index(&path, &program, text);
+        let items = auto_imports(&path, text, &index, Some(&golden));
+        let heroes = find(&items, "Heroes").expect("heroes.clp offered from a sibling folder");
+        assert_eq!(edit_text(heroes).1, "link \"../heroes.clp\" as Heroes\n");
     }
 
     #[test]
