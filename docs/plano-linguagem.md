@@ -163,6 +163,32 @@ Mesma "definição de pronto" de antes. Em ordem:
 - FEITO: tipos de função `func<P..., R>` (resultado por último). Rust: `TypeName::render` mantém os argumentos de `func`; `looks_like_decl` aceita `func<...> nome`; no checker, lambda e função com nome têm tipo `func<...>` (`func_type`), e `call_func_value` confere chamadas por variável global/local, campo ou resultado de chamada. CL++: `ParseTypeName` devolve `func<a,b>` (e ainda guarda `@Callback` para C); `typing.clp` tem `FuncParts`, `FunctionValue` e `FuncCall`. `func` sem argumentos continua sem conferência. Testes: golden `typed_funcs`, `errors.fail.clp` (selfcheck 120 de 120), aula Lambdas (EN e PT).
 - FEITO: structs e callbacks na FFI. `ffi.rs`: `CParam` (`Plain`, `Array`, `Struct(Layout)`, `Callback(CallbackType)`), `CValue` (com `List`), `Layout::new` calcula os offsets como o C (`fits_register`: 1/2/4/8 bytes sem float). Assinatura em texto no bytecode: `[i32` array, `{Nome:i32,f64}` struct, `(i32:{Slot:i32},u8)` callback (resultado, depois parâmetros). Arrays e structs vão em buffers `u64` e voltam depois da chamada (array congelado não muda). Callbacks: 8 trampolins `extern "C" fn(u64 x6) -> u64` com slots thread-local; o erro do callback fica em `PENDING`, o C recebe 0 e a chamada falha depois. Interpretador: `call_extern`/`run_callback` (ponteiro cru para o `Interp`, o callback só roda durante a chamada). VM: `call_extern`, `run_callback` e `call_sync` (roda um closure até voltar usando `stop_depth` em `do_return`; um `try` dentro do callback ainda pega). Parsers: `extern def` (vira final) e o tipo `func<...>` (o tipo é `func`; no CL++ os tipos C vão para `Parameter.Extern` como `Slot;Slot;i32`). Checkers (iguais): parâmetro/resultado/parâmetro de callback/resultado de callback, campos de extern def só números, extern def sem base. Testes: `ffi::tests` (memcpy de struct e de f64, div, qsort com callback, erro no callback), golden `ffi_structs`, `errors.fail.clp`, Tree-sitter, snippet `externdef`, aula Native Functions (EN e PT).
 
+## Fase 3 (escrita em 10/12): a CL++ enxerga e controla a máquina
+
+Pedido do usuário para o projeto CPU_Manager. A linguagem dá as peças; o app
+monta o produto. Ordem: camada 1, depois 4, depois 3; as outras depois.
+
+### Camada 1. Ver a máquina — FEITO (10/12)
+- `@clpp.sys`: `cpuName`, `cpuFrequency`, `cpuUsage`, `coreUsage`, `memory`, `uptime`, `disks`, `network`, `processes`, `gpus`, `temperatures`. `bootstrap/runtime/machine.rs`, sem bibliotecas externas: Windows (GetSystemTimes, NtQuerySystemInformation, GlobalMemoryStatusEx, GetIfTable2, Toolhelp32, registro), Linux (/proc, /sys, statvfs). GPU: NVML (NVIDIA), ADL OverdriveN (AMD no Windows), amdgpu (Linux), DXGI + contadores PDH (nome, uso e VRAM de qualquer placa no Windows). Leituras de dois momentos guardam o anterior em `static Mutex`.
+- `@clpp.notify` (`runtime/notify.rs`): `send` (toast via PowerShell no Windows, notify-send, osascript), `alert`, `ask` (MessageBoxW, zenity, osascript), `beep`. Textos por variável de ambiente ou argumento, nunca dentro de script. `CLPP_NOTIFY=print` para testes, servidores e o site.
+- Teste golden `sys_machine` (só fatos sempre verdadeiros), erros em `errors.fail.clp`, teste de unidade `machine::tests`, páginas API: Sys e API: Notify em EN/PT.
+- Falta: macOS (as leituras novas vêm vazias), temperatura da CPU no Windows (precisa de driver), Overdrive 8 da AMD (placas RX 5000+).
+
+### Camada 4. Agir sobre a máquina
+- Processos: prioridade, afinidade de núcleos, suspender/continuar, encerrar (e a árvore), `Limit` de CPU e memória (Job Objects no Windows, cgroups no Linux). Plano de energia.
+
+### Camada 3. Tela de terminal (`@clpp.term`)
+- Modo cru, teclas sem travar (setas, letras), tela com buffer duplo (só redesenha o que mudou), cores, caixas, barras, gráficos `▁▂▃▅▇`.
+
+### Camadas seguintes
+- 2: leituras em segundo plano (`Sys.monitor(segundos)`), depende de threads.
+- 5: eventos (processo iniciou, USB, bateria, `Fs.watch`) e regras (`when (cpu > 90 for 10 seconds)` como macro).
+- 6: histórico em arquivo, CSV/JSON, comparar períodos.
+- 7: servidor HTTP e WebSocket na std; painel web, acesso pelo celular.
+- 8: benchmark (CPU, disco, memória) e `clpp-boot profile`.
+- 9: FPS de jogos pelo PresentMon.
+- Fora: capturar teclas de outros programas (keylogger) e controlar ventoinha.
+
 ## Documentação pendente (pedido do usuário, 02/12)
 - FEITO: aula File Headers (`!as` e `!style`); de quebra, link sem `as` passou a usar o `!as` em todo lugar.
 - Varrer a linguagem atrás de tudo que existe e não está no site: diretivas, palavras-chave, comandos do `clpp-boot` (`selfcheck`, `debug`, `bootstrap`, `fmt`...), opções e mensagens. Cada item vira aula ou entrada da referência. Fazer junto com a etapa 14.

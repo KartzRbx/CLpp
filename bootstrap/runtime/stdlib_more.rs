@@ -40,6 +40,14 @@ fn env_all() -> Vec<(String, String)> {
 pub fn call(module: &str, member: &str, args: &[SVal], name: &str) -> Result<SVal, String> {
     let a = |i: usize| &args[i];
     let s = |i: usize| string(&args[i], name);
+    if module == "notify" {
+        return super::notify::call(member, args, name);
+    }
+    if module == "sys" {
+        if let Some(v) = super::machine::call(member) {
+            return Ok(v);
+        }
+    }
     Ok(match (module, member) {
         // ------------------------------------------------------------ env
         ("env", "get") => SVal::Str(env_get(s(0)?).unwrap_or_default()),

@@ -210,11 +210,12 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="api_semver.html">Funções de semver</a>
 <a href="api_net.html">Funções de rede</a>
 <a class="on" href="api_https.html">Funções de HTTPS</a>
+<a href="api_notify.html">Funções de Notify</a>
 <h4>Referência</h4>
 <a href="reference.html">CL++ Referência</a>
 <a href="how_cl_is_built.html">Como a CL++ É Feita</a>
 <a href="exercises.html">CL++ Exercícios</a></aside>
-<main><h1>API: Https</h1><div class="pager"><a href="api_net.html">&#10094; Anterior</a><span></span><a href="reference.html">Próxima &#10095;</a></div><hr>
+<main><h1>API: Https</h1><div class="pager"><a href="api_net.html">&#10094; Anterior</a><span></span><a href="api_notify.html">Próxima &#10095;</a></div><hr>
 <p><code>link @clpp.https as Https</code> baixa e envia dados por HTTP e HTTPS usando o <code>curl</code> do sistema, então certificados e proxies seguem as configurações do sistema.</p>
 <ul><li><strong>Quando usar:</strong> APIs web, downloads, webhooks.</li><li><strong>Cuidado:</strong> cada chamada inicia o <code>curl</code> (dezenas de milissegundos); um status 400 ou maior é um erro com a resposta do servidor na mensagem.</li></ul>
 <table class="ref"><tr><th>Membro</th><th>O que faz</th></tr><tr><td><code>string Https.get(string url)</code></td><td>Baixa uma URL e devolve o corpo. Um status 400 ou maior é um erro. Usa o curl do sistema.</td></tr><tr><td><code>string Https.post(string url, string contentType, string body)</code></td><td>Envia body com POST e devolve o corpo da resposta.</td></tr><tr><td><code>number Https.status(string url)</code></td><td>O código de status HTTP de um GET (0 quando não houve resposta).</td></tr><tr><td><code>void Https.download(string url, string path)</code></td><td>Salva uma URL num arquivo.</td></tr></table>
@@ -268,7 +269,7 @@ request failed</pre></div></div>
 <span class="ty">string</span> <span class="var">url</span> <span class="oper">=</span> <span class="var">cwd</span>[<span class="num">0</span>] <span class="oper">==</span> <span class="str">&quot;/&quot;</span> <span class="oper">?</span> <span class="str">&quot;file://&quot;</span> <span class="op">.:</span> <span class="var">cwd</span> <span class="op">.:</span> <span class="str">&quot;/source.txt&quot;</span> <span class="oper">:</span> <span class="str">&quot;file:///&quot;</span> <span class="op">.:</span> <span class="var">cwd</span> <span class="op">.:</span> <span class="str">&quot;/source.txt&quot;</span>
 <span class="ns">Https</span><span class="punct">.</span><span class="call">download</span>(<span class="var">url</span><span class="punct">,</span> <span class="str">&quot;copy.txt&quot;</span>)
 <span class="fn">post</span>(<span class="ns">Fs</span><span class="punct">.</span><span class="call">read</span>(<span class="str">&quot;copy.txt&quot;</span>))</code></pre></div><div class="output "><span>Saída</span><pre>data</pre></div></div>
-<hr><div class="pager"><a href="api_net.html">&#10094; Anterior</a><span></span><a href="reference.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
+<hr><div class="pager"><a href="api_net.html">&#10094; Anterior</a><span></span><a href="api_notify.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

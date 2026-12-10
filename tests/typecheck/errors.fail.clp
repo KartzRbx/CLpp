@@ -6,6 +6,8 @@ link @clpp.text as Text
 link @clpp.vec as Vec
 link @clpp.collections as Collections
 link @clpp.tasks as Tasks
+link @clpp.sys as Sys
+link @clpp.notify as Notify
 
 def Player {
     string Name
@@ -447,3 +449,8 @@ func<string> typedVoidLambda = func() -> void {  << expect: 'typedVoidLambda': e
 void TypedApply(func<bool, number> f) {
     f(1)  << expect: argument 1 of f: expected bool, got number
 }
+
+<< Machine readings and notifications.
+string machineCpu = Sys.cpuUsage()  << expect: 'machineCpu': expected string, got float
+Notify.send("only a title")  << expect: send expects 2 argument(s), got 1
+number machineAnswer = Notify.ask("Title", "Question?")  << expect: 'machineAnswer': expected number, got bool

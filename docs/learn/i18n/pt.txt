@@ -1746,3 +1746,51 @@
 @79a38416a5 Uma tarefa é uma função chamada uma vez por tick, então o `Wait` vale quando a função retorna: o código depois de `game.Wait(...)` na mesma chamada ainda roda. Guarde o que muda entre as esperas em variáveis ou num objeto, como nos exemplos.
 @b2c02dbe6d Num jogo, chame `game.Loop(1.0 / 60)` para rodar no máximo 60 ticks por segundo. Uma tarefa que nunca espera roda em todo tick.
 @a4560c49d1 **Scheduler:** `Spawn(string name, func step)`, `Delay(string name, float seconds, func step)`, `Tick() -> bool`, `Run(number limit) -> number`, `Loop(float step)`, `Sleep(number ticks)`, `Wait(float seconds)`, `NextWake() -> float`, `Stop(string name) -> bool`, `Has(string name) -> bool`, `Count() -> number`, campos `Now` (ticks rodados) e `Current` (tarefa rodando agora).
+@fe247ef75b Funções de Notify
+@2bdc0ac129 `link @clpp.sys as Sys` descreve a máquina e lê como ela está agora: CPU, memória, discos, rede, processos, placas de vídeo e temperaturas. Ele conversa direto com o sistema, sem programas extras, e cada leitura custa bem menos de um milissegundo (`processes`, alguns).
+@53c562939c **Quando usar:** monitores e painéis, escolher o comportamento por sistema, dimensionar trabalho por `cpuCount`, avisar quando a memória ou o disco estão acabando, logs.
+@39a17731e4 **Registros:** `memory` é um `dictionary<string, number>`; `disks`, `network`, `processes`, `gpus` e `temperatures` dão um `dictionary<string, any>` por item. Leia um campo para uma variável tipada: `number free = d["available"]`.
+@cb410d79c1 **Dois momentos:** `cpuUsage`, `coreUsage`, as velocidades de `network` e o `cpu` de `processes` comparam com a chamada anterior. Chame num ritmo constante.
+@fb2925ad77 **Sistemas:** todas as leituras funcionam no Windows e no Linux. Nos outros sistemas, as leituras novas ainda vêm vazias ou com -1.
+@85406d4298 O nome do modelo do processador ("" quando desconhecido).
+@25f17437fd A velocidade do processador em MHz (-1 quando desconhecida).
+@f3a3d311cf Quanto a CPU inteira trabalhou desde a chamada anterior, de 0 a 100. A primeira chamada mede ao longo de cerca de 0,1 s.
+@c5ab3c3cc5 O mesmo, para cada núcleo (thread) da CPU.
+@2bb245165d Memória em bytes: total, used, available, swapTotal, swapUsed.
+@5b31d4de3c Segundos desde que a máquina ligou.
+@26ba8ffa84 Um registro por disco: name, mount, kind ("fixed", "removable", "network", ...), fileSystem, total, used, available (bytes).
+@9b4f4a94f0 Um registro por adaptador de rede ligado: name, description, received e sent (bytes por segundo desde a chamada anterior), totalReceived, totalSent, speed (bits por segundo, -1 quando desconhecida).
+@87fb101d40 Um registro por processo rodando: pid, parent, name, cpu (porcentagem da máquina inteira desde a chamada anterior), memory (bytes), threads.
+@8e0e252d98 Um registro por placa de vídeo: name, temperature (°C), usage (%), memoryUsed, memoryTotal (bytes), power (watts), fan (%). -1 quando a placa não informa o valor.
+@c93227a86b Sensores com temperatura: label, celsius. Placas de vídeo em todo sistema; sensores da CPU e da placa-mãe no Linux.
+@ee97845f88 Um pequeno monitor da máquina: CPU, memória e temperatura da GPU uma vez por segundo, uma notificação quando a CPU está ocupada e, no fim, os cinco processos que mais usam memória. (As leituras mudam em cada máquina, por isso o site mostra o código sem rodar.)
+@c13780d1ca Bytes em megabytes, arredondados.
+@b8168f1025 Uma linha por segundo durante 5 segundos, e uma notificação quando a CPU está ocupada.
+@67f34a877d Os cinco processos que mais usam memória.
+@d5e8df94f7 Numa máquina com uma AMD Radeon RX 580, ele imprime linhas como `CPU 12.5%  memory 11922/16375 MB  GPU 51 C`.
+@1c54132b8e Registro
+@e8b6852712 Campos
+@559899c3f8 total, used, available, swapTotal, swapUsed (bytes)
+@d6bbc74a43 name, mount, kind, fileSystem, total, used, available
+@599a733351 name, description, received, sent, totalReceived, totalSent, speed
+@857d505537 pid, parent, name, cpu, memory, threads
+@f5b026d3b2 name, temperature, usage, memoryUsed, memoryTotal, power, fan
+@838b111f43 label, celsius
+@ca01e9deaf Ela compara com a chamada anterior, então chame num ritmo constante (a cada frame ou a cada segundo). Duas chamadas com menos de 0,1 s de diferença dão o mesmo valor.
+@e374234bd8 `received` e `sent` são bytes por segundo desde a chamada anterior (0 na primeira); `totalReceived` e `totalSent` contam desde que a máquina ligou.
+@6344d048b6 a primeira chamada só marca o ponto de partida
+@fed7b230d8 Abre cada processo uma vez: alguns milissegundos. Tudo bem a cada segundo, demais a cada frame. `cpu` é 0 na primeira chamada.
+@a316fdbc80 Placas NVIDIA são lidas pelo driver delas (NVML) e placas AMD pelo ADL no Windows e pelo amdgpu no Linux. No Windows, toda placa também recebe nome, uso e memória pelo próprio sistema. -1 quer dizer que a placa não informa aquele valor.
+@c314584466 O Windows só expõe a temperatura da CPU por drivers de hardware (como o que o LibreHardwareMonitor instala), então no Windows a lista traz as placas de vídeo. No Linux ela traz também os sensores da CPU e da placa-mãe.
+@15346fdac3 API: Notify
+@042d9e49a1 `link @clpp.notify as Notify` fala com a pessoa na máquina fora do terminal: um card de notificação no canto da tela, uma janela com OK, uma pergunta de Sim/Não e o som do sistema.
+@d414673296 **Quando usar:** tarefas longas que terminam enquanto a pessoa faz outra coisa, alertas de um monitor ("CPU acima de 90%"), confirmações antes de algo que não dá para desfazer.
+@63edca9294 **Espera:** `send` e `beep` voltam na hora; `alert` e `ask` esperam o clique.
+@342c99ab73 **Textos seguros:** o título e a mensagem nunca vão dentro de um script, então aspas ou símbolos neles não conseguem executar nada.
+@8970502522 **Testes e servidores:** com `CLPP_NOTIFY=print`, cada chamada escreve uma linha no terminal em vez de mostrar algo.
+@7cc46fe8c2 Mostra um card de notificação no canto da tela (toast do Windows, notify-send no Linux, Central de Notificações no macOS) e volta na hora.
+@0b72b1ae5d Abre uma janelinha com um botão OK e espera o clique.
+@e699c8211f Abre uma janela com Sim e Não; true quando Sim foi clicado.
+@1ec3d73f38 Toca o som de notificação do sistema.
+@85721832c2 No Windows o card aparece como vindo do Windows PowerShell, que é como um programa mostra uma notificação sem instalar nada. Com a variável de ambiente `CLPP_NOTIFY=print`, cada chamada de `Notify` imprime uma linha em vez disso (útil para testes e servidores): é isso que estes exemplos mostram.
+@57330d18b7 Ela espera o clique. Sem tela (um servidor, um teste com `CLPP_NOTIFY=print`) a resposta é false.

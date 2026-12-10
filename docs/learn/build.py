@@ -264,7 +264,7 @@ def _run_example(code: str, lesson: str, expect_error: bool, files: dict) -> str
             (tmp_path / name).write_text(text, encoding="utf-8")
         source = tmp_path / "example.clp"
         source.write_text(code, encoding="utf-8")
-        env = {**dict(__import__("os").environ), "NO_COLOR": "1"}
+        env = {**dict(__import__("os").environ), "NO_COLOR": "1", "CLPP_NOTIFY": "print"}
         if expect_error:
             # Static errors (types, missing cases) come from the checker.
             checked = subprocess.run([str(EXE), "check", "example.clp"], cwd=tmp, capture_output=True, text=True, encoding="utf-8", env=env)

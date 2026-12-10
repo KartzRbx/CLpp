@@ -210,18 +210,19 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <a href="api_semver.html">Semver functions</a>
 <a href="api_net.html">Net functions</a>
 <a href="api_https.html">Https functions</a>
+<a href="api_notify.html">Notify functions</a>
 <h4>Reference</h4>
 <a class="on" href="reference.html">CL++ Reference</a>
 <a href="how_cl_is_built.html">How CL++ Is Built</a>
 <a href="exercises.html">CL++ Exercises</a></aside>
-<main><h1>Reference</h1><div class="pager"><a href="api_https.html">&#10094; Previous</a><span></span><a href="how_cl_is_built.html">Next &#10095;</a></div><hr>
+<main><h1>Reference</h1><div class="pager"><a href="api_notify.html">&#10094; Previous</a><span></span><a href="how_cl_is_built.html">Next &#10095;</a></div><hr>
 <h2>Keywords</h2>
 <table class="ref"><tr><th>Keyword</th><th>Use</th></tr><tr><td><code>if</code>, <code>else</code>, <code>while</code>, <code>do</code>, <code>for</code>, <code>in</code>, <code>break</code>, <code>continue</code>, <code>return</code></td><td>control flow</td></tr><tr><td><code>match</code>, <code>guard</code>, <code>try</code>, <code>catch</code></td><td>matching and errors</td></tr><tr><td><code>def</code>, <code>enum class</code>, <code>func</code>, <code>template</code>, <code>typename</code></td><td>declarations</td></tr><tr><td><code>link</code>, <code>as</code>, <code>export</code>, <code>const</code>, <code>auto</code></td><td>modules and variables</td></tr><tr><td><code>and</code>, <code>or</code>, <code>not</code>, <code>shl</code>, <code>shr</code></td><td>operators</td></tr><tr><td><code>true</code>, <code>false</code>, <code>null</code></td><td>values</td></tr></table>
 <h2>Built-in functions</h2>
 <table class="ref"><tr><th>Function</th><th>Description</th></tr><tr><td><code>post(value)</code></td><td>print a value</td></tr><tr><td><code>warn(value)</code></td><td>print a warning</td></tr><tr><td><code>report(message)</code></td><td>raise an error</td></tr><tr><td><code>len(value)</code></td><td>length of a string, array or dictionary</td></tr><tr><td><code>push</code>, <code>pop</code>, <code>insert</code>, <code>remove</code>, <code>find</code>, <code>sort</code></td><td>array helpers</td></tr><tr><td><code>args()</code></td><td>command-line arguments</td></tr></table>
 <h2>Standard modules</h2>
 <table class="ref"><tr><th>Link</th><th>Lesson</th></tr><tr><td><code>link @clpp.math as Math</code></td><td>Math</td></tr><tr><td><code>link @clpp.text as Text</code></td><td>Text</td></tr><tr><td><code>link @clpp.table as Table</code></td><td>Table Functions</td></tr><tr><td><code>link @clpp.time as Time</code></td><td>Time</td></tr><tr><td><code>link @clpp.json as Json</code></td><td>JSON</td></tr><tr><td><code>link @clpp.fs as Fs</code></td><td>Files</td></tr></table>
-<hr><div class="pager"><a href="api_https.html">&#10094; Previous</a><span></span><a href="how_cl_is_built.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
+<hr><div class="pager"><a href="api_notify.html">&#10094; Previous</a><span></span><a href="how_cl_is_built.html">Next &#10095;</a></div><footer>CL++ tutorial. Every example on this page was run by clpp-boot when the site was built.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copied';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;
 const was=b.textContent;navigator.clipboard.writeText(t).then(()=>{b.textContent=b.dataset.done;setTimeout(()=>b.textContent=was,1200)})}}

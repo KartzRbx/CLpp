@@ -1,0 +1,9 @@
+cpu use is a percentage: true
+one reading per core: true
+cpu has a name: true
+memory adds up: true
+the machine is on: true
+disks have sizes: true
+this program is a process: true
+network speeds are not negative: true
+gpu readings are in range: true

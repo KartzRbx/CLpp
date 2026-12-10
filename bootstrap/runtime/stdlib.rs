@@ -7,6 +7,10 @@
 
 #[path = "stdlib_more.rs"]
 mod more;
+#[path = "machine.rs"]
+mod machine;
+#[path = "notify.rs"]
+mod notify;
 
 use std::cell::Cell;
 
@@ -208,6 +212,22 @@ pub const CATALOG: &[(&str, &str, &str, &str)] = &[
     ("sys", "tempDir", "string Sys.tempDir()", "A folder for temporary files."),
     ("sys", "comptime", "string Sys.comptime(string program)", "Used by the compiler for `comptime`: runs bytecode whose __main stores a value in the global __comptime and gives the instructions that load it (LOADI r0 42; an array is built and frozen, one instruction per line), or an error."),
     ("sys", "newline", "string Sys.newline", "The line ending of this system: \"\\r\\n\" on Windows, \"\\n\" elsewhere."),
+    ("sys", "cpuName", "string Sys.cpuName()", "The processor's model name (\"\" when unknown)."),
+    ("sys", "cpuFrequency", "number Sys.cpuFrequency()", "The processor's speed in MHz (-1 when unknown)."),
+    ("sys", "cpuUsage", "float Sys.cpuUsage()", "How busy the whole CPU was since the previous call, 0 to 100. The first call measures over about 0.1 s."),
+    ("sys", "coreUsage", "array<float> Sys.coreUsage()", "The same, for each core (thread) of the CPU."),
+    ("sys", "memory", "dictionary<string, number> Sys.memory()", "Memory in bytes: total, used, available, swapTotal, swapUsed."),
+    ("sys", "uptime", "number Sys.uptime()", "Seconds since the machine started."),
+    ("sys", "disks", "array<dictionary<string, any>> Sys.disks()", "One record per disk: name, mount, kind (\"fixed\", \"removable\", \"network\", ...), fileSystem, total, used, available (bytes)."),
+    ("sys", "network", "array<dictionary<string, any>> Sys.network()", "One record per network adapter that is up: name, description, received and sent (bytes per second since the previous call), totalReceived, totalSent, speed (bits per second, -1 when unknown)."),
+    ("sys", "processes", "array<dictionary<string, any>> Sys.processes()", "One record per running process: pid, parent, name, cpu (percent of the whole machine since the previous call), memory (bytes), threads."),
+    ("sys", "gpus", "array<dictionary<string, any>> Sys.gpus()", "One record per graphics card: name, temperature (°C), usage (%), memoryUsed, memoryTotal (bytes), power (watts), fan (%). -1 when the card does not report a value."),
+    ("sys", "temperatures", "array<dictionary<string, any>> Sys.temperatures()", "Sensors with a temperature: label, celsius. Graphics cards everywhere; CPU and board sensors on Linux."),
+    // ---------------------------------------------------------------- notify
+    ("notify", "send", "void Notify.send(string title, string message)", "Shows a notification card in the corner of the screen (Windows toast, Linux notify-send, macOS Notification Center) and returns at once."),
+    ("notify", "alert", "void Notify.alert(string title, string message)", "Opens a small window with an OK button and waits for it."),
+    ("notify", "ask", "bool Notify.ask(string title, string question)", "Opens a window with Yes and No; true when Yes was clicked."),
+    ("notify", "beep", "void Notify.beep()", "Plays the system notification sound."),
     // ---------------------------------------------------------------- io
     ("io", "write", "void Io.write(string text)", "Writes text to the output without a line break."),
     ("io", "writeError", "void Io.writeError(string text)", "Writes text to the error output without a line break."),
@@ -349,7 +369,7 @@ pub fn assert_equal_message(expected: &str, actual: &str) -> String {
 pub const MODULES: &[&str] = &[
     "@clpp.math", "@clpp.text", "@clpp.table", "@clpp.fs", "@clpp.time", "@clpp.json", "@clpp.env", "@clpp.path", "@clpp.process",
     "@clpp.sys", "@clpp.io", "@clpp.url", "@clpp.regex", "@clpp.crypto", "@clpp.random", "@clpp.encoding", "@clpp.semver", "@clpp.net",
-    "@clpp.https",
+    "@clpp.https", "@clpp.notify",
 ];
 
 /// Standard modules written in CL++ (files in the `std/` folder), with the
@@ -522,6 +542,7 @@ pub fn module_alias(link: &str) -> Option<(&'static str, &'static str)> {
         "@clpp.semver" => Some(("semver", "Semver")),
         "@clpp.net" => Some(("net", "Net")),
         "@clpp.https" => Some(("https", "Https")),
+        "@clpp.notify" => Some(("notify", "Notify")),
         _ => None,
     }
 }

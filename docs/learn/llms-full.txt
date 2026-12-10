@@ -271,7 +271,9 @@ post(Text.split("a,b,c", ","))
 ```
 
 - Your own files: `link "./enemies.clp" as Enemies`, then `Enemies.Spawn()`. Only `export` declarations are visible.
-- Native modules (`@clpp.name`): `math`, `text`, `table`, `fs`, `path`, `json`, `time`, `random`, `io`, `env`, `process`, `sys`, `regex`, `crypto`, `encoding`, `url`, `semver`, `net`, `https`.
+- Native modules (`@clpp.name`): `math`, `text`, `table`, `fs`, `path`, `json`, `time`, `random`, `io`, `env`, `process`, `sys`, `regex`, `crypto`, `encoding`, `url`, `semver`, `net`, `https`, `notify`.
+- Machine readings: `Sys.cpuUsage()` (float, %), `Sys.coreUsage()`, `Sys.memory()` (dictionary<string, number> in bytes), `Sys.uptime()`, and records as `array<dictionary<string, any>>`: `Sys.disks()`, `Sys.network()`, `Sys.processes()`, `Sys.gpus()`, `Sys.temperatures()`. Read a field into a typed variable: `number free = d["available"]`. -1 means not reported.
+- `Notify.send(title, message)` shows a notification card; `Notify.alert`, `Notify.ask` (bool) and `Notify.beep()`. `CLPP_NOTIFY=print` prints instead.
 - Written in CL++ (`std/`): `@clpp.vec` (`Vec2`, `Vec3`), `@clpp.collections`, `@clpp.tasks` (cooperative tasks for game logic).
 - Built-in functions (no link): `post`, `warn`, `report`, `len`, `push`, `pop`, `insert`, `remove`, `find`, `sort`, `args`, `freeze`, `unfreeze`, `isfreeze`, `assert`, `assertEqual`.
 

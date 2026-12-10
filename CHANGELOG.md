@@ -4,6 +4,12 @@ Todas as mudanças importantes da CL++ ficam aqui. O formato segue o
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/) e as versões seguem
 a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 
+## Não lançado
+
+### Novidades
+- A máquina por dentro em `@clpp.sys`: `cpuName`, `cpuFrequency`, `cpuUsage` e `coreUsage` (em %), `memory`, `uptime`, `disks`, `network` (velocidade em bytes por segundo), `processes` (com CPU e memória de cada um), `gpus` (temperatura, uso, VRAM, consumo e ventoinha; NVIDIA, AMD e, no Windows, qualquer placa) e `temperatures`. Lê direto do sistema, sem programas nem bibliotecas extras, em Windows e Linux. Aula API: Sys com um monitor de exemplo.
+- `@clpp.notify`: `Notify.send(título, mensagem)` mostra o card de notificação no canto da tela; `alert` e `ask` abrem uma janela e esperam o clique; `beep` toca o som do sistema. `CLPP_NOTIFY=print` escreve no terminal em vez de mostrar (testes e servidores). Aula API: Notify.
+
 ## 0.1.2 - 2026-12-10
 
 ### Novidades
