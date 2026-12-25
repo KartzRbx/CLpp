@@ -32,6 +32,7 @@ MORE_EXAMPLES = {
     "sys.home": 'link @clpp.sys as Sys\npost(len(Sys.home()) >= 0)',
     "sys.tempDir": 'link @clpp.sys as Sys\nlink @clpp.path as Path\npost(Path.isAbsolute(Sys.tempDir()))',
     "sys.comptime": 'link @clpp.sys as Sys\nstring program = ".clpb 1\\n.module probe\\n.global __comptime\\n.func __main 0 1\\n  LOADI r0 42\\n  SETG __comptime r0\\n  RETN\\n.end\\n"\npost(Sys.comptime(program))',
+    "sys.emptyLiterals": 'link @clpp.fs as Fs\nlink @clpp.sys as Sys\nstring file = Sys.tempDir() .: "/kinds.clp"\nFs.write(file, "dictionary<string, bool> seen = {}\\nseen = {}\\narray<string> names = {}")\npost(Sys.emptyLiterals(file))',
     "sys.newline": 'link @clpp.sys as Sys\npost(len(Sys.newline) >= 1)',
     'sys.cpuName': 'link @clpp.sys as Sys\npost(len(Sys.cpuName()) >= 0)',
     'sys.cpuFrequency': 'link @clpp.sys as Sys\nnumber mhz = Sys.cpuFrequency()\npost(mhz > 0 or mhz == -1)',
