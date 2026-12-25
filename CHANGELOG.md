@@ -7,6 +7,9 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- Em projetos Cluaupp, criar uma instância aceita `Children = { ... }` e eventos (`Activated = func() { ... }`).
+- Em projetos Cluaupp, `link` aceita módulos Luau (`.luau`, `.lua` ou uma pasta com `init.luau`): o editor trata o módulo como `any`.
+- `catch (any e)` pega qualquer erro com o valor como foi lançado: o objeto do `report`, ou o texto.
 - A máquina por dentro em `@clpp.sys`: `cpuName`, `cpuFrequency`, `cpuUsage` e `coreUsage` (em %), `memory`, `uptime`, `disks`, `network` (velocidade em bytes por segundo), `processes` (com CPU e memória de cada um), `gpus` (temperatura, uso, VRAM, consumo e ventoinha; NVIDIA, AMD e, no Windows, qualquer placa) e `temperatures`. Lê direto do sistema, sem programas nem bibliotecas extras, em Windows e Linux. Aula API: Sys com um monitor de exemplo.
 - `@clpp.notify`: `Notify.send(título, mensagem)` mostra o card de notificação no canto da tela; `alert` e `ask` abrem uma janela e esperam o clique; `beep` toca o som do sistema. `CLPP_NOTIFY=print` escreve no terminal em vez de mostrar (testes e servidores). Aula API: Notify.
 - Editor em projetos Cluaupp (pasta com `cluaupp.toml`): autocomplete, hover e erros da API da Roblox. Classes, membros, eventos, `Enum.X::Y`, tipos de dados com operadores e serviços, que entram já com o `link @roblox.X`. Fora desses projetos nada muda.

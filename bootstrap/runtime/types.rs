@@ -1361,6 +1361,11 @@ impl<'a> TypeChecker<'a> {
                     );
                 }
             }
+            // `Children = { ... }` and `Activated = func() { ... }` of an instance.
+            if self.is_instance(ty) && (name == "Children" && field.is_none() || field.as_ref().is_some_and(|(f, _)| roblox::is_event(f)) && !matches!(value.kind, ExprKind::Int(_) | ExprKind::Float(_) | ExprKind::Str(_) | ExprKind::Bool(_))) {
+                self.expr(value, None);
+                continue;
+            }
             if let Some((f, _)) = field.as_ref().filter(|(f, _)| roblox::is_read_only(f)) {
                 let help = if roblox::is_event(f) { format!("listen to it after creating the object: .{}.Connect(...)", name) } else { f.signature.clone() };
                 self.error(line, name, format!("{}.{} cannot be changed", show(ty), name), Some(help));

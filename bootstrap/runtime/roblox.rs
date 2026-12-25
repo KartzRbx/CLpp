@@ -538,6 +538,17 @@ post(Shine(door))
     }
 
     #[test]
+    fn an_instance_takes_children_and_events() {
+        clean("tree", "Part door = Part { Name = \"Door\", Parent = Workspace, Children = {
+    Model { Name = \"Handle\", Children = Part { } },
+    Part { Touched = func(BasePart hit) { post(hit.Name) } }
+} }
+post(door.Name)
+");
+        assert_eq!(problems("tree2", "Part p = Part { Children = { Part { Nome = \"x\" } } }\n"), ["1: def Part has no field 'Nome'"]);
+    }
+
+    #[test]
     fn mistakes_are_reported_where_they_are() {
         let found = problems("bad", "link @roblox.Playerz as P
 Part a = Part { Nome = \"x\", Touched = 3 }

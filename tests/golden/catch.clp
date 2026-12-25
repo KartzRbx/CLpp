@@ -93,3 +93,19 @@ try {
 } catch {
     post("caught without a name")
 }
+
+<< `any` takes everything, as it was reported: the object, or the text.
+void Anything(number n) {
+    try {
+        if (n == 0) {
+            report("plain text")
+        }
+        report(NotFound { Key = "raw" })
+    } catch (NoMoney e) {
+        post("not this one")
+    } catch (any e) {
+        post(e:is<NotFound>)
+    }
+}
+Anything(0)
+Anything(1)

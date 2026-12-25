@@ -1438,6 +1438,8 @@ impl Interp {
                         for c in catches {
                             let bound = match &c.ty {
                                 None => Some(Value::str(e.message.clone())),
+                                // `catch (any e)`: everything, as it was reported.
+                                Some(t) if t.base == "any" => Some(e.value.clone().unwrap_or_else(|| Value::str(e.message.clone()))),
                                 Some(t) => {
                                     let path = type_path_expr(t, stmt.line);
                                     match (&e.value, self.eval(frame, &path)?) {

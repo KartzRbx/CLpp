@@ -8,3 +8,5 @@ outer got NoMoney, missing 30
 runtime: index 3 is out of range (length 1)
 alias caught sword
 caught without a name
+false
+true

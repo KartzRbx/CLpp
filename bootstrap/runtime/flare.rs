@@ -861,6 +861,28 @@ Remotes.Price.On(func(Player player, Remotes.Price ask) -> optional<Remotes.Item
 ";
 
     #[test]
+    fn a_luau_module_is_linked_without_being_read() {
+        let game = Game::new("luau");
+        std::fs::write(game.0.join("Fusion.luau"), "local M = {}\nfunction M.scoped() end\nreturn M\n").unwrap();
+        std::fs::create_dir_all(game.0.join("React")).unwrap();
+        std::fs::write(game.0.join("React/init.lua"), "return {}\n").unwrap();
+        let text = "link \"./Fusion.luau\" as Fusion
+link \"./React\" as React
+auto scope = Fusion.scoped(1)
+scope.New(\"Frame\")
+React.createElement(\"Frame\")
+try {
+    scope.New(1)
+} catch (any e) {
+    post(e)
+}
+";
+        assert_eq!(game.problems("Client.clp", text), Vec::<String>::new());
+        assert_eq!(game.problems("Client.clp", "link \"./No.luau\" as No\n").len(), 1);
+        assert_eq!(game.problems("Client.clp", "link \"./Nothing\" as No\n").len(), 1);
+    }
+
+    #[test]
     fn both_sides_of_a_contract_have_no_errors() {
         let game = Game::new("good");
         assert_eq!(game.problems("Remotes.flare", CONTRACT), Vec::<String>::new());

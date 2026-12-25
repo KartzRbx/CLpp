@@ -385,6 +385,10 @@ fn analyze_in(path: &Path, text: &str, loader: Loader, side: Option<&'static str
             analysis.linked.insert(link.alias.clone(), native_index(&link.target));
             continue;
         }
+        // A Luau module (Fusion, React...) is not read: its value is `any`.
+        if in_project && luau_module(&link.target, loader) {
+            continue;
+        }
         match loader(&link.target) {
             None => analysis.diags.push(Diag {
                 line: link.line,
@@ -917,6 +921,15 @@ pub fn annotations(text: &str) -> Vec<Diag> {
         }
     }
     out
+}
+
+/// `link "./Fusion.luau"`, or a folder with an init.luau.
+fn luau_module(target: &Path, loader: &dyn Fn(&Path) -> Option<String>) -> bool {
+    match target.extension().and_then(|e| e.to_str()) {
+        Some("luau" | "lua") => loader(target).is_some(),
+        Some("clp" | "flare") => false,
+        _ => ["init.luau", "init.lua"].iter().any(|init| loader(&target.join(init)).is_some()),
+    }
 }
 
 fn native_index(name: &Path) -> FileIndex {
@@ -2298,8 +2311,11 @@ impl<'a> Checker<'a> {
         }
     }
 
-    /// `catch (NotFound e)`: the type must be a def.
+    /// `catch (NotFound e)`: the type must be a def, or `any` for everything.
     fn check_catch_type(&mut self, t: &TypeName, line: usize) {
+        if t.base == "any" {
+            return;
+        }
         let name = t.base.rsplit('.').next().unwrap_or(&t.base).to_string();
         let found = match t.base.split_once('.') {
             Some((alias, n)) => self.a.linked.get(alias).and_then(|l| l.find(n)).map(|s| s.kind),
@@ -2594,6 +2610,10 @@ impl<'a> Checker<'a> {
                             _ => self.index,
                         };
                         for (name, _) in fields {
+                            // The children of an instance, in Cluaupp.
+                            if name == "Children" && def.path == Path::new(roblox::FILE) {
+                                continue;
+                            }
                             let members = all_members(def, ctx, &self.a.linked);
                             if !members.iter().any(|c| c.kind == SymKind::Field && &c.name == name) {
                                 let msg = format!("def {} has no field '{}'", def.name, name);
