@@ -18,6 +18,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 - Um def genérico de outro arquivo pode ser criado com o tipo: `Boxes.Box<number> { Value = 7 }`.
 
 ### Correções
+- Editor e `check`: um def acha os membros herdados mesmo quando a base está a muitos arquivos de distância. Antes, a partir do quinto, davam "has no member".
 - Comparar um objeto com outro de um def que herda dele (`animal == gato`) não dá mais o erro "is always false".
 - Dentro de `while (item != null)`, `item = item.Next` não é mais erro quando `Next` é `optional`.
 
