@@ -144,7 +144,7 @@ post(find(make({}), "x"))
 post(`${Take({})} ${TakeList({})}`)
 
 post("nested and chosen")
-bool yes = len(args()) == 0
+bool yes = len({ 1 }) == 1
 d = yes ? {} : { x = true }
 post(find(d, "x"))
 post(Take(not yes ? d : {}))
