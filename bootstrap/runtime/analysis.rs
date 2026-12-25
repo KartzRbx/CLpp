@@ -793,10 +793,25 @@ fn ends(stmts: &[Stmt], program: &Program, jumps: bool, depth: usize) -> bool {
         Some(StmtKind::If(_, a, Some(b))) => ends(a, program, jumps, depth) && ends(b, program, jumps, depth),
         Some(StmtKind::Try { body, catches }) => ends(body, program, jumps, depth) && catches.iter().all(|c| ends(&c.body, program, jumps, depth)),
         Some(StmtKind::Match(_, arms)) => {
-            arms.iter().any(|a| a.patterns.iter().any(|p| p.is_none())) && arms.iter().all(|a| ends(&a.body, program, jumps, depth))
+            always_matches(arms) && arms.iter().all(|a| ends(&a.body, program, jumps, depth))
         }
         _ => false,
     }
+}
+
+/// Does one of the cases always run? With `_`, or when every case is a variant
+/// of an enum: a variant left out is already an error ("match does not cover").
+/// The enums of Roblox are not checked for that, so they need the `_`.
+fn always_matches(arms: &[MatchArm]) -> bool {
+    let is_variant = |p: &Expr| {
+        let scope = match &p.kind {
+            ExprKind::Call(callee, _) => callee,
+            _ => p,
+        };
+        let ExprKind::Scope(base, _) = &scope.kind else { return false };
+        !matches!(&base.kind, ExprKind::Member(root, _) if matches!(&root.kind, ExprKind::Ident(n) if n == "Enum"))
+    };
+    arms.iter().any(|a| a.patterns.iter().any(Option::is_none)) || (!arms.is_empty() && arms.iter().all(|a| a.patterns.iter().flatten().all(is_variant)))
 }
 
 /// Does every path through `stmts` end in `return` (or an error)? Loops
@@ -815,7 +830,7 @@ fn returns(stmt: &Stmt, program: &Program) -> bool {
         Some(StmtKind::If(_, a, Some(b))) => always_returns(a, program) && always_returns(b, program),
         Some(StmtKind::Try { body, catches }) => always_returns(body, program) && catches.iter().all(|c| always_returns(&c.body, program)),
         Some(StmtKind::Match(_, arms)) => {
-            arms.iter().any(|a| a.patterns.iter().any(|p| p.is_none())) && arms.iter().all(|a| always_returns(&a.body, program))
+            always_matches(arms) && arms.iter().all(|a| always_returns(&a.body, program))
         }
         Some(StmtKind::While(Expr { kind: ExprKind::Bool(true), .. }, body)) => !breaks(body),
         Some(StmtKind::Guard(..)) | None => false,

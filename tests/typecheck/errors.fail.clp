@@ -127,6 +127,24 @@ if (total) {  << expect: if needs a bool, got number
 << Mistakes found by the programmer test battery.
 number lifeCount = 3
 lifeCount(2)  << expect: 'lifeCount' has type number: it is not a function
+enum class Gear {
+    Park,
+    Drive(number speed)
+}
+<< Every variant returns: nothing is missing at the end.
+number SpeedOf(Gear gear) {
+    match (gear) {
+        Gear::Park => return 0
+        Gear::Drive(speed) => return speed
+    }
+}
+number TextLength(string word) {  << expect: TextLength can reach its end without returning a number
+    match (word) {
+        "a" => return 1
+        "b" => return 2
+    }
+}
+post(SpeedOf(Gear::Drive(3)) + TextLength("a"))
 number HalfOf(number x) {  << expect: HalfOf can reach its end without returning a number
     if (x > 0) {
         return x / 2

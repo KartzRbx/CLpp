@@ -47,3 +47,18 @@ post("total: " .: total)
 post(Weakness(Element::Fire) .: " " .: Weakness(Element::Earth))
 
 link @clpp.text as Text
+
+<< Every variant returns, so the function needs nothing after the match.
+enum class Gear {
+    Park,
+    Drive(number speed)
+}
+
+number SpeedOf(Gear gear) {
+    match (gear) {
+        Gear::Park => return 0
+        Gear::Drive(speed) => return speed
+    }
+}
+post(SpeedOf(Gear::Park))
+post(SpeedOf(Gear::Drive(80)))
