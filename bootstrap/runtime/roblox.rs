@@ -113,7 +113,7 @@ pub fn link_type(name: &str) -> String {
     format!("{}{}", name, MARK)
 }
 
-/// `Players` for `@roblox.Players`, `Task` for `@roblox.task`.
+/// `Players` for `@roblox.Players`, `Task` for the library `task`.
 pub fn default_alias(name: &str) -> String {
     let mut chars = name.chars();
     chars.next().map(|c| c.to_uppercase().collect::<String>() + chars.as_str()).unwrap_or_default()
@@ -220,6 +220,7 @@ impl Api {
         let mut event_defs: Vec<Sym> = Vec::new();
         let mut statics: HashMap<String, Vec<Sym>> = HashMap::new();
         let mut links: Vec<(String, String)> = Vec::new();
+        let mut libraries: Vec<String> = Vec::new();
         let mut in_library = false;
         for w in &lines {
             if w.len() == 1 {
@@ -253,7 +254,7 @@ impl Api {
                 "lib" => {
                     in_library = true;
                     symbols.push(sym(name, SymKind::Def, format!("final def {}", name), None));
-                    links.push((name.to_string(), link_type(name)));
+                    libraries.push(name.to_string());
                     continue;
                 }
                 "enum" => {
@@ -318,6 +319,17 @@ impl Api {
             if known.contains(class) {
                 values.insert(name.into(), sym(name, SymKind::Variable, format!("const {} {}", class, name), Some(link_type(class))));
             }
+        }
+        // `task` and `coroutine` are globals of Luau: `Task`, with no link.
+        for name in libraries {
+            // The everyday ones are functions of the language, like push and pop.
+            for f in symbols.iter().filter(|s| s.name == name && name == "task").flat_map(|s| &s.children) {
+                if matches!(f.name.as_str(), "wait" | "spawn" | "delay" | "cancel") {
+                    values.insert(f.name.clone(), Sym { kind: SymKind::Function, ..f.clone() });
+                }
+            }
+            let alias = default_alias(&name);
+            values.insert(alias.clone(), sym(&alias, SymKind::Variable, format!("the {} library of Luau", name), Some(link_type(&name))));
         }
         // `Vector3` as a value: its static members, in a def of their own.
         let data: Vec<(String, bool)> = symbols.iter().filter(|s| s.signature.starts_with("final def ")).map(|s| (s.name.clone(), has_constructor(s))).collect();
@@ -437,9 +449,12 @@ o * float Vector3
 o neg - Vector3
 type RBXScriptConnection
 m Disconnect void
+type thread
 lib task
 f wait float optional<float>
-f spawn any func any
+f spawn thread any any
+f delay thread float any any
+f cancel void thread
 ";
 
     /// A folder with a Cluaupp project; each test uses its own.
@@ -468,7 +483,6 @@ f spawn any func any
     fn a_script_that_uses_the_api_has_no_errors() {
         clean("good", "!server
 link @roblox.Players as Players
-link @roblox.task
 
 Part door = Part { Name = \"Door\", Parent = Workspace, Anchored = true, Material = Enum.Material::Neon }
 Vector3 up = Vector3(0, 1, 0) * 3 + Vector3.zero
@@ -664,8 +678,24 @@ Prt c = null
         has("c7", "Part p = Part { A| }\n", &["Anchored"], &["Mass", "Touched"]);
         has("c8", "hu|\n", &["Humanoid"], &["Part"]);
         has("c9", "wo|\n", &["Workspace"], &[]);
+        has("c12", "tas|\n", &["Task"], &[]);
+        has("c14", "spa|\n", &["spawn"], &[]);
+        has("c13", "Task.|\n", &["wait", "spawn"], &[]);
         has("c10", "Workspace.|\n", &["Gravity"], &[]);
         has("c11", "Part p = Part { }\npost(p.Position.|)\n", &["X"], &["zero"]);
+    }
+
+    #[test]
+    fn wait_and_spawn_are_functions_of_the_language() {
+        clean("bare", "thread late = spawn(func() {\n    wait(1.5)\n    float slept = wait()\n    post(slept)\n})\ncancel(late)\n");
+        clean("mine", "void spawn(string name) {\n    post(name)\n}\nspawn(\"Ana\")\n");
+        assert_eq!(problems("wrong", "wait(\"a\")\n").len(), 1);
+    }
+
+    #[test]
+    fn a_library_needs_no_link_and_yields_to_the_file() {
+        assert_eq!(problems("lib", "link @roblox.task as Task\nTask.wait(1.0)\n"), ["1: Task is already there without a link"]);
+        clean("own", "def Task {\n    string Name\n}\nTask t = Task { Name = \"a\" }\npost(t.Name)\n");
     }
 
     #[test]

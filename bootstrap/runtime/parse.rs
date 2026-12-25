@@ -1331,11 +1331,15 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// `Box<number> {` or, from a linked file, `Boxes.Box<number> {`.
     fn looks_like_generic_new(&self) -> bool {
-        if self.tok().kind != Tk::Ident || !self.is_sym_at(self.pos + 1, "<") {
+        let mut j = self.pos + 1;
+        while self.is_sym_at(j, ".") && self.at(j + 1).kind == Tk::Ident {
+            j += 2;
+        }
+        if self.tok().kind != Tk::Ident || !self.is_sym_at(j, "<") {
             return false;
         }
-        let mut j = self.pos + 1;
         let mut depth = 0i32;
         loop {
             if !self.is_type_token(j) {
@@ -1521,8 +1525,14 @@ impl<'a> Parser<'a> {
             }
             if self.looks_like_generic_new() {
                 // `Box<number> { Value = 1 }`: the type arguments are for the checker.
+                let mut path = mk(ExprKind::Ident(t.text.clone()))?;
+                let mut j = self.pos + 1;
+                while self.is_sym_at(j, ".") {
+                    path = Expr { kind: ExprKind::Member(Box::new(path), self.at(j + 1).text.clone()), line };
+                    j += 2;
+                }
                 self.type_name()?;
-                return mk(ExprKind::Ident(t.text.clone()));
+                return Ok(path);
             }
             if self.looks_like_typed_collection() {
                 let ty = self.type_name()?;

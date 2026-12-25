@@ -290,6 +290,9 @@ impl Server {
             if let Some(s) = index.find(&last).filter(|s| matches!(s.kind, SymKind::Function)) {
                 return Some(s.clone());
             }
+            if let Some(s) = index.roblox_value(&last).filter(|s| s.kind == SymKind::Function) {
+                return Some(s.clone());
+            }
             return analysis::BUILTINS.iter().find(|(b, _, _)| *b == last).map(|(b, sig, doc)| Sym {
                 name: b.to_string(),
                 kind: SymKind::Builtin,

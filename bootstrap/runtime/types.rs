@@ -406,7 +406,7 @@ impl<'a> TypeChecker<'a> {
 
     /// The type of a Roblox value, or of an alias of `link @roblox.X`.
     fn roblox_value(&self, name: &str) -> Option<String> {
-        self.index.roblox_value(name).and_then(|s| s.ty.clone())
+        self.index.roblox_value(name).filter(|s| s.kind == SymKind::Variable).and_then(|s| s.ty.clone())
     }
 
     /// Is this canonical type a class of Roblox (and not a data type)?
@@ -596,6 +596,13 @@ impl<'a> TypeChecker<'a> {
         let name = canonical.split_once('@')?.0;
         let index = self.index_for(canonical)?;
         index.find(name).filter(|s| s.kind == SymKind::Def).map(|s| (s, index))
+    }
+
+    /// The type a variable was declared with, below what a check proved.
+    fn unproven(&self, name: &str) -> Option<String> {
+        let proven = self.local(name)?;
+        let below = self.scopes.iter().rev().filter_map(|s| s.get(name)).find(|t| **t != proven);
+        below.or_else(|| self.globals.get(name)).cloned()
     }
 
     fn local(&self, name: &str) -> Option<String> {
@@ -1616,6 +1623,18 @@ impl<'a> TypeChecker<'a> {
                         ExprKind::Ident(n) | ExprKind::Member(_, n) => n.clone(),
                         _ => String::new(),
                     };
+                    // `while (item != null) { item = item.Next }`: the check
+                    // holds until the variable gets another value.
+                    if let ExprKind::Ident(n) = &target.kind {
+                        let wide = self.unproven(n).filter(|d| optional_inner(d).is_some_and(|inner| inner == tt));
+                        if let Some(wide) = wide {
+                            self.mismatch(e.line, &anchor, "assignment", &wide, &vt);
+                            if vt != tt {
+                                self.declare(n, wide.clone());
+                            }
+                            return wide;
+                        }
+                    }
                     self.mismatch(e.line, &anchor, "assignment", &tt, &vt);
                     tt
                 } else {
@@ -1953,6 +1972,13 @@ impl<'a> TypeChecker<'a> {
                     let s = s.clone();
                     let ctx = self.index;
                     return self.call_sym(e, &s, ctx, args);
+                }
+                // `wait(1)` in a Cluaupp project.
+                if !self.globals.contains_key(n) {
+                    if let Some(s) = self.index.roblox_value(n).filter(|s| s.kind == SymKind::Function).cloned() {
+                        let ctx = self.index;
+                        return self.call_sym(e, &s, ctx, args);
+                    }
                 }
                 // `score(3)` where score is a global number.
                 if let Some(t) = self.globals.get(n).cloned() {

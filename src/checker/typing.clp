@@ -983,6 +983,27 @@ def TypingChecker {
         return UNKNOWN
     }
 
+    << The type a variable was declared with, below what a check proved.
+    string Unproven(string name) {
+        string proven = @LocalType(name)
+        number depth = len(@ScopeNames) - 1
+        while (depth >= 0) {
+            number i = len(@ScopeNames[depth]) - 1
+            while (i >= 0) {
+                if (@ScopeNames[depth][i] == name and @ScopeTypes[depth][i] != proven) {
+                    return @ScopeTypes[depth][i]
+                }
+                i -= 1
+            }
+            depth -= 1
+        }
+        number g = find(@GlobalNames, name)
+        if (g >= 0) {
+            return @GlobalTypes[g]
+        }
+        return UNKNOWN
+    }
+
     bool IsLocal(string name) {
         for (array<string> scope in @ScopeNames) {
             if (find(scope, name) >= 0) {
@@ -1112,6 +1133,17 @@ def TypingChecker {
                 @ValueWrite(node, target)
                 string targetType = @TypeOf(target)
                 string valueType = @TypeOf(node.Children[1])
+                << `while (item != null) { item = item.Next }`: the check holds until
+                << the variable gets another value.
+                if (node.Name == "=" and target.Kind == Ast.NodeKind::IdentifierExpression and @IsLocal(target.Name)) {
+                    string wide = @Unproven(target.Name)
+                    if (targetType != UNKNOWN and @Inner(wide) == targetType) {
+                        targetType = wide
+                        if (valueType != @Inner(wide)) {
+                            @Declare(target.Name, wide)
+                        }
+                    }
+                }
                 bool named = target.Kind == Ast.NodeKind::IdentifierExpression or target.Kind == Ast.NodeKind::MemberExpression
                 if (node.Name == "=" and named and not @Fits(targetType, valueType)) {
                     @Error(node, "assignment: expected " .: targetType .: ", got " .: valueType)
@@ -1245,11 +1277,11 @@ def TypingChecker {
             Ast.NodeKind::ObjectConstruction => {
                 Ast.Node path = node.Children[0]
                 string type = UNKNOWN
-                if (path.Kind == Ast.NodeKind::IdentifierExpression and path.TypeName == "") {
-                    type = @TypeFromName(path.Name)
-                } else if (path.Kind == Ast.NodeKind::IdentifierExpression) {
-                    << `Box<number> { ... }`
+                if (path.TypeName != "") {
+                    << `Box<number> { ... }`, `Boxes.Box<number> { ... }`
                     type = @TypeFromName(path.TypeName)
+                } else if (path.Kind == Ast.NodeKind::IdentifierExpression) {
+                    type = @TypeFromName(path.Name)
                 } else if (path.Kind == Ast.NodeKind::MemberExpression and path.Children[0].Kind == Ast.NodeKind::IdentifierExpression) {
                     type = @TypeFromName(path.Children[0].Name .: "." .: path.Name)
                 }

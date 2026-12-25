@@ -769,16 +769,20 @@ export def Parser {
         return joined
     }
 
-    << Box<number> { ... }: a generic type followed by an object body.
+    << Box<number> { ... } or Boxes.Box<number> { ... }: a generic type
+    << followed by an object body.
     bool LooksLikeGenericConstruction() {
-        if (
-            not @IsTypeWord(@Current)
-            or @Current + 1 >= len(@Tokens)
-            or @Text(@Current + 1) != "<"
+        number cursor = @Current + 1
+        while (
+            cursor + 1 < len(@Tokens)
+            and @Tokens[cursor].Kind == TokenModule.TokenKind::MemberAccessOperator
+            and @IsTypeWord(cursor + 1)
         ) {
+            cursor += 2
+        }
+        if (not @IsTypeWord(@Current) or cursor >= len(@Tokens) or @Text(cursor) != "<") {
             return false
         }
-        number cursor = @Current + 1
         number depth = 0
         while (cursor < len(@Tokens)) {
             string text = @Text(cursor)
@@ -2298,7 +2302,15 @@ export def Parser {
         if (@LooksLikeGenericConstruction()) {
             string genericType = @ParseTypeName()
             string baseName = genericType[0 .. Text.indexOf(genericType, "<")]
-            return @NewNode(Ast.NodeKind::IdentifierExpression, baseName, genericType, "", startToken, @Current)
+            array<string> names = Text.split(baseName, ".")
+            Ast.Node path = @NewNode(Ast.NodeKind::IdentifierExpression, names[0], "", "", startToken, @Current)
+            for (number i in 1 .. len(names)) {
+                Ast.Node access = @NewNode(Ast.NodeKind::MemberExpression, names[i], "", "", startToken, @Current)
+                push(access.Children, path)
+                path = access
+            }
+            path.TypeName = genericType
+            return path
         }
 
         if (@LooksLikeTypedCollection()) {

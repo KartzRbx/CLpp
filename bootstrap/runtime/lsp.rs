@@ -240,7 +240,7 @@ fn roblox_segment(index: &analysis::FileIndex, name: &str, segment: &str) -> Opt
         let (_, def) = index.visible(name).filter(|(_, d)| roblox::has_constructor(d))?;
         return Some((roblox::link_type(&def.name), def.path.clone()));
     }
-    index.roblox_value(name).and_then(|v| Some((v.ty.clone()?, v.path.clone())))
+    index.roblox_value(name).filter(|v| v.kind == SymKind::Variable).and_then(|v| Some((v.ty.clone()?, v.path.clone())))
 }
 
 /// The type written at the end of `head`: `Player`, `Geo.Vec2`,
@@ -1336,9 +1336,9 @@ fn roblox_names(api: &roblox::Api, text: &str, index: &analysis::FileIndex, part
             ("sortText", Json::str(format!("~{}", name))),
         ]));
     };
-    for s in api.values().filter(|s| s.kind == SymKind::Variable && api.find(&s.name).map(|d| !d.signature.starts_with("final ")).unwrap_or(true)) {
+    for s in api.values().filter(|s| api.find(&s.name).map(|d| !d.signature.starts_with("final ")).unwrap_or(true)) {
         if fits(&s.name) && index.find(&s.name).is_none() {
-            add(&s.name, SymKind::Variable, &s.signature);
+            add(&s.name, s.kind, &s.signature);
         }
     }
     if fits("Enum") && index.find("Enum").is_none() {

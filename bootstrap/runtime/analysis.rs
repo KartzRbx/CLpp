@@ -348,6 +348,18 @@ fn analyze_in(path: &Path, text: &str, loader: Loader, side: Option<&'static str
         // build_index already wrote.
         if let (true, Some(name)) = (in_project, roblox::link_name(&link.target.to_string_lossy())) {
             if let Some(api) = api.as_deref().filter(|r| !r.links().any(|l| l == name)) {
+                let alias = roblox::default_alias(name);
+                if api.value(&alias).is_some() {
+                    analysis.diags.push(Diag {
+                        line: link.line,
+                        col: 1,
+                        len: 4,
+                        severity: Severity::Error,
+                        help: Some("remove this link".into()),
+                        message: format!("{} is already there without a link", alias),
+                    });
+                    continue;
+                }
                 analysis.diags.push(Diag {
                     line: link.line,
                     col: 1,
