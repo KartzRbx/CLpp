@@ -1713,6 +1713,10 @@ impl<'a> TypeChecker<'a> {
                     _ => String::new(),
                 };
                 let ty = canon(&written, self.index);
+                // `Box<Hero> b = Box<Hero> { Value = {} }`: the parser keeps only
+                // `Box`, so the arguments come from the declared type.
+                let declared = expected.map(|t| optional_inner(t).unwrap_or_else(|| t.to_string()));
+                let ty = declared.filter(|t| split_type(&ty).1.is_empty() && split_type(t).0 == ty).unwrap_or(ty);
                 self.construct(&ty, fields, e.line)
             }
             ExprKind::Empty(_) => {
