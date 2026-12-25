@@ -425,18 +425,26 @@ fn analyze_in(path: &Path, text: &str, loader: Loader, side: Option<&'static str
 
     // Files linked by linked files (a base def two links away, say): kept
     // under keys that are never an alias, so only path lookups find them.
-    let mut queue: Vec<(PathBuf, usize)> = analysis
-        .linked
-        .values()
-        .flat_map(|l| l.links.iter().filter(|k| !k.native).map(|k| (k.target.clone(), 1)))
-        .collect();
-    while let Some((target, depth)) = queue.pop() {
+    // Nearest first. A file with the base of a def is no farther than the def:
+    // every ancestor is found, however long the chain.
+    let onward = |file: &FileIndex, depth: usize| -> Vec<(PathBuf, usize)> {
+        let holds_base = |alias: &str| {
+            let base = |s: &Sym| s.kind == SymKind::Def && s.ty.as_deref().and_then(|t| t.split_once('.')).is_some_and(|(a, _)| a == alias);
+            file.symbols.iter().any(base)
+        };
+        let links = file.links.iter().filter(|k| !k.native);
+        links.map(|k| (k.target.clone(), if holds_base(&k.alias) { depth } else { depth + 1 })).collect()
+    };
+    let mut direct: Vec<&FileIndex> = analysis.linked.values().collect();
+    direct.sort_by(|a, b| a.path.cmp(&b.path));
+    let mut queue: std::collections::VecDeque<(PathBuf, usize)> = direct.into_iter().flat_map(|l| onward(l, 0)).collect();
+    while let Some((target, depth)) = queue.pop_front() {
         if depth > 4 || analysis.linked.values().any(|l| l.path == target) || target == analysis.path {
             continue;
         }
         let Some(linked_text) = loader(&target) else { continue };
         if let Some(idx) = linked_index(&target, &linked_text, in_project, &api).0 {
-            queue.extend(idx.links.iter().filter(|k| !k.native).map(|k| (k.target.clone(), depth + 1)));
+            queue.extend(onward(&idx, depth));
             analysis.linked.insert(format!("\0{}", target.display()), idx);
         }
     }
@@ -785,10 +793,25 @@ fn ends(stmts: &[Stmt], program: &Program, jumps: bool, depth: usize) -> bool {
         Some(StmtKind::If(_, a, Some(b))) => ends(a, program, jumps, depth) && ends(b, program, jumps, depth),
         Some(StmtKind::Try { body, catches }) => ends(body, program, jumps, depth) && catches.iter().all(|c| ends(&c.body, program, jumps, depth)),
         Some(StmtKind::Match(_, arms)) => {
-            arms.iter().any(|a| a.patterns.iter().any(|p| p.is_none())) && arms.iter().all(|a| ends(&a.body, program, jumps, depth))
+            always_matches(arms) && arms.iter().all(|a| ends(&a.body, program, jumps, depth))
         }
         _ => false,
     }
+}
+
+/// Does one of the cases always run? With `_`, or when every case is a variant
+/// of an enum: a variant left out is already an error ("match does not cover").
+/// The enums of Roblox are not checked for that, so they need the `_`.
+fn always_matches(arms: &[MatchArm]) -> bool {
+    let is_variant = |p: &Expr| {
+        let scope = match &p.kind {
+            ExprKind::Call(callee, _) => callee,
+            _ => p,
+        };
+        let ExprKind::Scope(base, _) = &scope.kind else { return false };
+        !matches!(&base.kind, ExprKind::Member(root, _) if matches!(&root.kind, ExprKind::Ident(n) if n == "Enum"))
+    };
+    arms.iter().any(|a| a.patterns.iter().any(Option::is_none)) || (!arms.is_empty() && arms.iter().all(|a| a.patterns.iter().flatten().all(is_variant)))
 }
 
 /// Does every path through `stmts` end in `return` (or an error)? Loops
@@ -807,7 +830,7 @@ fn returns(stmt: &Stmt, program: &Program) -> bool {
         Some(StmtKind::If(_, a, Some(b))) => always_returns(a, program) && always_returns(b, program),
         Some(StmtKind::Try { body, catches }) => always_returns(body, program) && catches.iter().all(|c| always_returns(&c.body, program)),
         Some(StmtKind::Match(_, arms)) => {
-            arms.iter().any(|a| a.patterns.iter().any(|p| p.is_none())) && arms.iter().all(|a| always_returns(&a.body, program))
+            always_matches(arms) && arms.iter().all(|a| always_returns(&a.body, program))
         }
         Some(StmtKind::While(Expr { kind: ExprKind::Bool(true), .. }, body)) => !breaks(body),
         Some(StmtKind::Guard(..)) | None => false,
@@ -3628,6 +3651,23 @@ post(player.Get(1))
     fn token(a: &Analysis, line_needle: &str, text: &str) -> usize {
         let line = SOURCE.lines().position(|l| l.contains(line_needle)).unwrap() + 1;
         a.tokens.iter().position(|t| t.line == line && t.text == text).expect(text)
+    }
+
+    /// `L0` in l0.clp, `L1:L0` in l1.clp and so on: a base is found however
+    /// many files away.
+    #[test]
+    fn members_come_from_bases_many_files_away() {
+        let load = |p: &Path| -> Option<String> {
+            let n: usize = p.file_stem()?.to_str()?.strip_prefix('l')?.parse().ok()?;
+            Some(match n {
+                0 => "!as L0\nexport abstract def L0 {\n    number First = 1\n}\n".to_string(),
+                _ => format!("!as L{n}\nlink \"./l{m}.clp\" as L{m}\nexport abstract def L{n}:L{m}.L{m} {{\n    number N{n} = 1\n}}\n", m = n - 1),
+            })
+        };
+        let src = "link \"./l12.clp\" as L12\ndef Last:L12.L12 {\n    number Sum() {\n        return @First + @N1 + @N12\n    }\n}\npost(Last {}.Sum())\n";
+        let a = analyze(Path::new("C:/x/last.clp"), src, &load);
+        let messages: Vec<&String> = a.diags.iter().map(|d| &d.message).collect();
+        assert!(messages.is_empty(), "{messages:?}");
     }
 
     #[test]

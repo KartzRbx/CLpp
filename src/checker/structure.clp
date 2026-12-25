@@ -95,6 +95,14 @@ bool Breaks(Ast.Node node) {
     return false
 }
 
+<< `Shape::Dot` or `Shape::Circle(r)`.
+bool IsVariant(Ast.Node pattern) {
+    if (pattern.Kind == Ast.NodeKind::CallExpression) {
+        return pattern.Children[0].Kind == Ast.NodeKind::ScopeExpression
+    }
+    return pattern.Kind == Ast.NodeKind::ScopeExpression
+}
+
 << Every way through the statement ends in return or report (the Rust
 << checker's `returns`).
 bool Returns(Ast.Node statement) {
@@ -119,6 +127,8 @@ bool Returns(Ast.Node statement) {
         }
         Ast.NodeKind::MatchStatement => {
             bool wildcard = false
+            << Only variants of an enum: one left out is another error.
+            bool variants = len(statement.Children) > 1
             number i = 1
             while (i < len(statement.Children)) {
                 Ast.Node arm = statement.Children[i]
@@ -126,6 +136,8 @@ bool Returns(Ast.Node statement) {
                 while (p < len(arm.Children) - 1) {
                     if (arm.Children[p].Kind == Ast.NodeKind::IdentifierExpression and arm.Children[p].Value == "wildcard") {
                         wildcard = true
+                    } else if (not IsVariant(arm.Children[p])) {
+                        variants = false
                     }
                     p += 1
                 }
@@ -134,7 +146,7 @@ bool Returns(Ast.Node statement) {
                 }
                 i += 1
             }
-            return wildcard
+            return wildcard or variants
         }
         Ast.NodeKind::WhileStatement => {
             Ast.Node condition = statement.Children[0]

@@ -18,6 +18,8 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 - Um def genérico de outro arquivo pode ser criado com o tipo: `Boxes.Box<number> { Value = 7 }`.
 
 ### Correções
+- Uma função cujo `match` cobre todos os casos de um enum, com `return` em cada um, não precisa mais de um `return` depois dele.
+- Editor e `check`: um def acha os membros herdados mesmo quando a base está a muitos arquivos de distância. Antes, a partir do quinto, davam "has no member".
 - Comparar um objeto com outro de um def que herda dele (`animal == gato`) não dá mais o erro "is always false".
 - Dentro de `while (item != null)`, `item = item.Next` não é mais erro quando `Next` é `optional`.
 - `{}` vira um dicionário vazio em todo lugar que espera um dicionário (`seen = {}`, `mapa["a"] = {}`, `Take({})`, `return {}`, `push(lista, {})`, campos `optional`), e não só na declaração. Antes virava um array vazio, tanto no interpretador quanto no programa compilado.

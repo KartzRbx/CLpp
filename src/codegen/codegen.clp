@@ -1666,7 +1666,18 @@ export def Generator {
             string next = @NewLabel()
             number clauseMark = @Next
             @PushScope()
-            if (clause.TypeName != "") {
+            if (clause.TypeName == "any") {
+                << Everything, as it was reported: the object, or the text.
+                number value = @Alloc()
+                string found = @NewLabel()
+                @Emit("MOVE r" .: value .: " r" .: thrown)
+                @Emit("JT r" .: value .: " " .: found)
+                @Emit("MOVE r" .: value .: " r" .: error)
+                @Mark(found)
+                if (clause.Name != "") {
+                    @Declare(clause.Name, value)
+                }
+            } else if (clause.TypeName != "") {
                 number check = @Alloc()
                 number defName = @Alloc()
                 @Emit("MOVE r" .: check .: " r" .: thrown)
