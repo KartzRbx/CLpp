@@ -131,13 +131,15 @@ function onNotification(method, params) {
 
 // ---------------------------------------------------------------- documents
 
-const isClpp = (doc) => doc.languageId === 'clpp';
+// `.flare`: the contracts of a Cluaupp game, read by the same server.
+const LANGUAGES = ['clpp', 'flare'];
+const isClpp = (doc) => LANGUAGES.includes(doc.languageId);
 
 function open(doc) {
   if (!client || !isClpp(doc)) return;
   versions.set(doc.uri.toString(), doc.version);
   client.notify('textDocument/didOpen', {
-    textDocument: { uri: doc.uri.toString(), languageId: 'clpp', version: doc.version, text: doc.getText() },
+    textDocument: { uri: doc.uri.toString(), languageId: doc.languageId, version: doc.version, text: doc.getText() },
   });
 }
 
@@ -226,6 +228,7 @@ function activate(context) {
   output = vscode.window.createOutputChannel('CL++');
   diagnostics = vscode.languages.createDiagnosticCollection('clpp');
   const selector = { language: 'clpp' };
+  const everyLanguage = LANGUAGES.map((language) => ({ language }));
 
   context.subscriptions.push(
     output,
@@ -247,7 +250,7 @@ function activate(context) {
         return new vscode.Location(vscode.Uri.parse(result.uri), toRange(result.range));
       },
     }),
-    vscode.languages.registerDocumentSymbolProvider(selector, {
+    vscode.languages.registerDocumentSymbolProvider(everyLanguage, {
       async provideDocumentSymbols(doc) {
         const result = await request('textDocument/documentSymbol', doc, null);
         return (result || []).map(toDocumentSymbol);
@@ -262,7 +265,7 @@ function activate(context) {
       },
     }),
     vscode.languages.registerCompletionItemProvider(
-      selector,
+      everyLanguage,
       {
         async provideCompletionItems(doc, position) {
           const result = await request('textDocument/completion', doc, position);

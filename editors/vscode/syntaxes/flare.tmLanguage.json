@@ -1,0 +1,81 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "Flare",
+  "scopeName": "source.flare",
+  "fileTypes": [
+    "flare"
+  ],
+  "patterns": [
+    {
+      "name": "comment.line.flare",
+      "match": "<<.*$"
+    },
+    {
+      "match": "^\\s*(event|query|struct|enum)\\s+([A-Za-z_][A-Za-z0-9_]*)",
+      "captures": {
+        "1": {
+          "name": "keyword.control.flare"
+        },
+        "2": {
+          "name": "entity.name.type.flare"
+        }
+      }
+    },
+    {
+      "match": "\\b(from)\\s*(:)\\s*(Client|Server)\\b",
+      "captures": {
+        "1": {
+          "name": "keyword.other.flare"
+        },
+        "2": {
+          "name": "punctuation.separator.flare"
+        },
+        "3": {
+          "name": "constant.language.flare"
+        }
+      }
+    },
+    {
+      "match": "\\b(data|rate|reliable|returns)\\s*(:)",
+      "captures": {
+        "1": {
+          "name": "keyword.other.flare"
+        },
+        "2": {
+          "name": "punctuation.separator.flare"
+        }
+      }
+    },
+    {
+      "name": "constant.language.flare",
+      "match": "\\b(true|false)\\b"
+    },
+    {
+      "match": "\\b([A-Za-z_][A-Za-z0-9_]*)\\s*(:)",
+      "captures": {
+        "1": {
+          "name": "variable.other.property.flare"
+        },
+        "2": {
+          "name": "punctuation.separator.flare"
+        }
+      }
+    },
+    {
+      "name": "storage.type.flare",
+      "match": "\\b(u8|u16|u32|i8|i16|i32|f32|f64|number|float|bool|string|array|optional|dictionary)\\b"
+    },
+    {
+      "name": "constant.numeric.flare",
+      "match": "-?\\b[0-9]+(\\.[0-9]+)?"
+    },
+    {
+      "name": "keyword.operator.range.flare",
+      "match": "\\.\\."
+    },
+    {
+      "name": "entity.name.type.flare",
+      "match": "\\b[A-Z][A-Za-z0-9_]*(\\.[A-Z][A-Za-z0-9_]*)?\\b"
+    }
+  ]
+}

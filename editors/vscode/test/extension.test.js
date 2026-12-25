@@ -316,6 +316,16 @@ const lineOf = (needle) => featuresText.split('\n').findIndex((l) => l.includes(
     'post(Clamp(1, 2, 3))',
     '',
   ].join('\n');
+  // A contract of a Cluaupp game goes to the same server.
+  const flareText = 'event Buy {\n    from: Clent\n    r';
+  const flareDoc = { uri: uriOf(path.join(EXT, 'test/fixtures/Remotes.flare')), languageId: 'flare', version: 1, getText: () => flareText };
+  registered.open(flareDoc);
+  const flareItems = await registered.completion.provideCompletionItems(flareDoc, new vscode.Position(2, 5));
+  check(flareItems.map((i) => i.label).join(' ') === 'data rate reliable', `flare completion: ${flareItems.map((i) => i.label).join(' ')}`);
+  const { contributes } = JSON.parse(fs.readFileSync(path.join(EXT, 'package.json'), 'utf8'));
+  const flareLanguage = contributes.languages.find((l) => l.id === 'flare');
+  check(flareLanguage && fs.existsSync(path.join(EXT, flareLanguage.configuration)) && contributes.grammars.every((g) => fs.existsSync(path.join(EXT, g.path))), 'package.json contributes .flare files');
+
   const toolsDoc = { uri: uriOf(path.join(EXT, 'test/fixtures/tools.clp')), languageId: 'clpp', version: 1, getText: () => toolsText };
   registered.open(toolsDoc);
   for (let waited = 0; waited < 5000 && !diagnosticsByUri.has(toolsDoc.uri.toString()); waited += 20) {

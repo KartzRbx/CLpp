@@ -443,18 +443,27 @@ impl<'a> TypeChecker<'a> {
     /// A function given to an event: it may take fewer values than the event
     /// sends, but not more, and each must be able to hold what is sent.
     fn check_handler(&mut self, line: usize, event: &str, handler: &str) {
+        if let Some(sent) = self.def_sym(event).map(|(d, _)| d.params.clone()) {
+            self.check_sent(line, "this event", &sent, handler);
+        }
+    }
+
+    /// The values that arrive against the parameters of the function.
+    fn check_sent(&mut self, line: usize, what: &str, sent: &[String], handler: &str) {
         let (base, parts) = split_type(handler);
-        let Some(sent) = self.def_sym(event).map(|(d, _)| d.params.clone()).filter(|_| base == "func" && !parts.is_empty()) else { return };
+        if base != "func" || parts.is_empty() {
+            return;
+        }
         let takes = &parts[..parts.len() - 1];
         let open = sent.last().map(|t| t == "any").unwrap_or(false);
         if takes.len() > sent.len() && !open {
-            self.error(line, "", format!("this event sends {} value(s), but the function takes {}", sent.len(), takes.len()), Some(format!("it sends: {}", sent.iter().map(|t| show(t)).collect::<Vec<_>>().join(", "))));
+            self.error(line, "", format!("{} sends {} value(s), but the function takes {}", what, sent.len(), takes.len()), Some(format!("it sends: {}", sent.iter().map(|t| show(t)).collect::<Vec<_>>().join(", "))));
             return;
         }
-        for (i, (take, send)) in takes.iter().zip(&sent).enumerate() {
+        for (i, (take, send)) in takes.iter().zip(sent).enumerate() {
             let send = canon(send, self.index);
             if !assignable(take, &send) && !self.is_subclass(&send, take) && !self.is_subclass(take, &send) {
-                self.error(line, "", format!("value {} of this event is {}, but the function takes {}", i + 1, show(&send), show(take)), None);
+                self.error(line, "", format!("value {} of {} is {}, but the function takes {}", i + 1, what, show(&send), show(take)), None);
             }
         }
     }
@@ -1414,6 +1423,7 @@ impl<'a> TypeChecker<'a> {
                     return match linked.find(name) {
                         Some(s) if s.kind == SymKind::Variable => s.ty.as_deref().map(|t| canon(t, linked)).unwrap_or_else(|| UNKNOWN.into()),
                         Some(s) if s.kind == SymKind::Function => func_type(s, linked),
+                        Some(s) if s.kind == SymKind::Def => crate::flare::value_type(linked, name).unwrap_or_else(|| UNKNOWN.into()),
                         _ => UNKNOWN.into(),
                     };
                 }
@@ -2012,7 +2022,22 @@ impl<'a> TypeChecker<'a> {
                 }
                 let bt = self.expr(base, None);
                 match self.member_of(&bt, name, e.line) {
-                    Some((m, ctx)) if m.kind == SymKind::Method => {
+                    Some((mut m, ctx)) if m.kind == SymKind::Method => {
+                        if let Some(side) = crate::flare::side_of(&m).map(String::from) {
+                            let message = show(&bt).trim_start_matches("static ").to_string();
+                            if !self.index.side.is_empty() && self.index.side != side {
+                                self.error(e.line, name, format!("{}.{} only works on the {}", message, name, side), Some(format!("this file is !{}", self.index.side)));
+                            }
+                            // The function may take fewer values than are sent.
+                            if m.params.first().map(|p| p.starts_with("func<")).unwrap_or(false) {
+                                let sent = split_type(&canon(&m.params[0], ctx)).1;
+                                if let Some(handler) = args.first() {
+                                    let given = self.quiet_handler(handler);
+                                    self.check_sent(e.line, "this message", &sent[..sent.len() - 1], &given);
+                                }
+                                m.params = vec!["func".into()];
+                            }
+                        }
                         let ty = self.call_sym(e, &m, ctx, args);
                         if ctx.path != std::path::Path::new(roblox::FILE) {
                             return ty;

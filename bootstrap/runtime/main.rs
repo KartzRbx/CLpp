@@ -27,6 +27,7 @@ mod dict;
 mod ast;
 mod diag;
 mod ffi;
+mod flare;
 mod fmt;
 mod frozen;
 mod interp;

@@ -595,13 +595,16 @@ impl Server {
                 ("children", Json::Arr(s.children.iter().map(convert).collect())),
             ])
         }
-        Json::Arr(index.symbols.iter().filter(|s| s.pos.line > 0).map(convert).collect())
+        Json::Arr(index.symbols.iter().filter(|s| s.pos.line > 0 && !s.name.contains(' ')).map(convert).collect())
     }
 
     fn completion(&self, params: &Json) -> Json {
         let (uri, line, col) = Self::position(params);
         let path = uri_to_path(&uri);
         let Some((_, text)) = self.docs.get(&key(&path)) else { return Json::Arr(Vec::new()) };
+        if crate::flare::is_contract(&path) {
+            return contract_completion(&path, text, line, col);
+        }
         let Some(a) = self.for_completion(&uri, line) else { return Json::Arr(Vec::new()) };
         let line_text: String = text.lines().nth(line - 1).unwrap_or("").chars().take(col - 1).collect();
         // Drop the partial word being typed.
@@ -685,6 +688,14 @@ impl Server {
                 }
                 if let Some(linked) = a.linked.get(only.as_str()) {
                     items.extend(linked.symbols.iter().filter(|s| s.exported).map(item));
+                    return Json::Arr(items);
+                }
+            }
+            // `Remotes.BuyItem.`: what this side can do with the message.
+            if let [alias, message] = segments.as_slice() {
+                if let Some(d) = a.linked.get(alias.as_str()).and_then(|l| crate::flare::message_methods(l, message)) {
+                    let side = index.map(|i| i.side).unwrap_or("");
+                    items.extend(d.children.iter().filter(|m| side.is_empty() || crate::flare::side_of(m) == Some(side)).map(item));
                     return Json::Arr(items);
                 }
             }
@@ -776,6 +787,9 @@ impl Server {
     fn formatting(&self, params: &Json) -> Json {
         let uri = params.get("textDocument").get("uri").as_str().unwrap_or("").to_string();
         let Some((_, text)) = self.docs.get(&key(&uri_to_path(&uri))) else { return Json::Arr(Vec::new()) };
+        if crate::flare::is_contract(&uri_to_path(&uri)) {
+            return Json::Arr(Vec::new());
+        }
         let tab = params.get("options").get("tabSize").as_usize().unwrap_or(4).max(1);
         let spaces = !matches!(params.get("options").get("insertSpaces"), Json::Bool(false));
         let options = crate::fmt::Options { indent: if spaces { " ".repeat(tab) } else { "\t".into() } };
@@ -1359,7 +1373,29 @@ fn alias_for(stem: &str) -> String {
     }
 }
 
-/// `.clp` files under `dir` (a few levels deep, skipping build and hidden
+fn contract_completion(path: &Path, text: &str, line: usize, col: usize) -> Json {
+    let mut before: String = text.split('\n').take(line - 1).map(|l| format!("{}\n", l)).collect();
+    before.extend(text.split('\n').nth(line - 1).unwrap_or("").chars().take(col - 1));
+    let api = match roblox::project_of(path) {
+        roblox::Project::Loaded(api) => Some(api),
+        _ => None,
+    };
+    let offers = crate::flare::offers(&before, text, api.as_deref());
+    Json::Arr(
+        offers
+            .into_iter()
+            .map(|(label, kind, detail, insert)| {
+                let mut pairs = vec![("label", Json::str(label)), ("kind", Json::num(kind)), ("detail", Json::str(detail))];
+                if let Some(insert) = insert {
+                    pairs.push(("insertText", Json::str(insert)));
+                }
+                Json::obj(pairs)
+            })
+            .collect(),
+    )
+}
+
+/// `.clp` and `.flare` files under `dir` (a few levels deep, skipping build and hidden
 /// folders), for the editor to offer as links.
 fn workspace_files(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
     if depth > 3 || out.len() >= 200 {
@@ -1374,7 +1410,7 @@ fn workspace_files(dir: &Path, depth: usize, out: &mut Vec<PathBuf>) {
             if !name.starts_with('.') && name != "target" && name != "node_modules" {
                 workspace_files(&p, depth + 1, out);
             }
-        } else if name.ends_with(".clp") {
+        } else if name.ends_with(".clp") || name.ends_with(".flare") {
             out.push(p);
         }
     }
@@ -1472,9 +1508,13 @@ fn auto_imports(path: &Path, text: &str, index: &analysis::FileIndex, root: Opti
             continue;
         }
         let Ok(source) = std::fs::read_to_string(file) else { continue };
-        let Ok(tokens) = crate::lex::lex(&source, "<source>") else { continue };
-        let Ok(program) = crate::macros::in_dir(file.parent(), || crate::parse::parse(tokens, "<source>", stem)) else { continue };
-        let exported = analysis::build_index(file, &program, &source);
+        let exported = if crate::flare::is_contract(file) {
+            crate::flare::read(file, &source, None).0
+        } else {
+            let Ok(tokens) = crate::lex::lex(&source, "<source>") else { continue };
+            let Ok(program) = crate::macros::in_dir(file.parent(), || crate::parse::parse(tokens, "<source>", stem)) else { continue };
+            analysis::build_index(file, &program, &source)
+        };
         for sym in exported.symbols.iter().filter(|s| s.exported) {
             if !matches!(sym.kind, SymKind::Def | SymKind::Function | SymKind::Enum | SymKind::TypeAlias | SymKind::Interface) || index.find(&sym.name).is_some() {
                 continue;

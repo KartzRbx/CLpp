@@ -30,6 +30,21 @@
           "light": "./images/clp-file-glasses.png",
           "dark": "./images/clp-file-glasses.png"
         }
+      },
+      {
+        "id": "flare",
+        "aliases": [
+          "Flare",
+          "flare"
+        ],
+        "extensions": [
+          ".flare"
+        ],
+        "configuration": "./flare-configuration.json",
+        "icon": {
+          "light": "./images/clp-file-glasses.png",
+          "dark": "./images/clp-file-glasses.png"
+        }
       }
     ],
     "grammars": [
@@ -37,6 +52,11 @@
         "language": "clpp",
         "scopeName": "source.clpp",
         "path": "./syntaxes/clpp.tmLanguage.json"
+      },
+      {
+        "language": "flare",
+        "scopeName": "source.flare",
+        "path": "./syntaxes/flare.tmLanguage.json"
       }
     ],
     "snippets": [

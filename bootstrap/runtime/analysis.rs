@@ -83,6 +83,8 @@ pub struct FileIndex {
     /// The Roblox API, when the file belongs to a Cluaupp project. The file's
     /// own names come first.
     pub roblox: Option<std::sync::Arc<Api>>,
+    /// "server" or "client" in a Cluaupp script that says so.
+    pub side: &'static str,
 }
 
 #[derive(Clone)]
@@ -254,12 +256,16 @@ pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
 fn analyze_here(path: &Path, text: &str, loader: Loader) -> Analysis {
     let project = roblox::project_of(path);
     let api = match &project {
-        roblox::Project::None => return analyze_in(path, text, loader, false, None),
+        roblox::Project::None if crate::flare::is_contract(path) => return contract(path, text, None),
+        roblox::Project::None => return analyze_in(path, text, loader, None, None),
         roblox::Project::Missing => None,
         roblox::Project::Loaded(api) => Some(api.clone()),
     };
+    if crate::flare::is_contract(path) {
+        return contract(path, text, api.as_ref());
+    }
     let missing = api.is_none();
-    let mut a = analyze_in(path, &roblox::without_directives(text), loader, true, api);
+    let mut a = analyze_in(path, &roblox::without_directives(text), loader, Some(crate::flare::side_of_file(text)), api);
     if missing && a.program.is_some() {
         // Without the list every class would look like a mistake.
         a.diags = vec![Diag {
@@ -274,7 +280,32 @@ fn analyze_here(path: &Path, text: &str, loader: Loader) -> Analysis {
     a
 }
 
-fn analyze_in(path: &Path, text: &str, loader: Loader, in_project: bool, api: Option<std::sync::Arc<Api>>) -> Analysis {
+/// A `.flare` file: it has no CL++ tokens, only names and problems.
+fn contract(path: &Path, text: &str, api: Option<&std::sync::Arc<Api>>) -> Analysis {
+    let (index, diags) = crate::flare::read(path, text, api);
+    Analysis { path: path.to_path_buf(), tokens: Vec::new(), program: None, index: Some(index), diags, linked: HashMap::new(), inferred: HashMap::new() }
+}
+
+/// The index of a file that another one links, and its first error.
+fn linked_index(target: &Path, text: &str, in_project: bool, api: &Option<std::sync::Arc<Api>>) -> (Option<FileIndex>, Option<Diag>) {
+    if crate::flare::is_contract(target) {
+        let (index, diags) = crate::flare::read(target, text, api.as_ref());
+        return (Some(index), diags.into_iter().next());
+    }
+    let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string();
+    let text = if in_project { roblox::without_directives(text) } else { text.into() };
+    let (_, program, error) = parse_text(&text, &stem);
+    let index = program.map(|p| {
+        let mut index = build_index(target, &p, &text);
+        index.roblox = api.clone();
+        index
+    });
+    (index, error)
+}
+
+/// `side` is None outside a Cluaupp project.
+fn analyze_in(path: &Path, text: &str, loader: Loader, side: Option<&'static str>, api: Option<std::sync::Arc<Api>>) -> Analysis {
+    let in_project = side.is_some();
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Main").to_string();
     let (tokens, program, error) = parse_text(text, &stem);
     let mut analysis = Analysis {
@@ -308,6 +339,7 @@ fn analyze_in(path: &Path, text: &str, loader: Loader, in_project: bool, api: Op
     };
     let mut index = build_index(path, &program, text);
     index.roblox = api.clone();
+    index.side = side.unwrap_or("");
     analysis.diags.extend(annotations(text));
     analysis.diags.extend(style_warnings(&program));
 
@@ -351,9 +383,7 @@ fn analyze_in(path: &Path, text: &str, loader: Loader, in_project: bool, api: Op
                 message: format!("linked file not found: {}", link.target.display()),
             }),
             Some(linked_text) => {
-                let linked_stem = link.target.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string();
-                let linked_text = if in_project { roblox::without_directives(&linked_text).into_owned() } else { linked_text };
-                let (_, linked_program, linked_error) = parse_text(&linked_text, &linked_stem);
+                let (linked, linked_error) = linked_index(&link.target, &linked_text, in_project, &api);
                 if let Some(e) = linked_error {
                     analysis.diags.push(Diag {
                         line: link.line,
@@ -370,9 +400,7 @@ fn analyze_in(path: &Path, text: &str, loader: Loader, in_project: bool, api: Op
                         ),
                     });
                 }
-                if let Some(p) = linked_program {
-                    let mut linked = build_index(&link.target, &p, &linked_text);
-                    linked.roblox = api.clone();
+                if let Some(linked) = linked {
                     analysis.linked.insert(link.alias.clone(), linked);
                 }
             }
@@ -391,12 +419,7 @@ fn analyze_in(path: &Path, text: &str, loader: Loader, in_project: bool, api: Op
             continue;
         }
         let Some(linked_text) = loader(&target) else { continue };
-        let linked_text = if in_project { roblox::without_directives(&linked_text).into_owned() } else { linked_text };
-        let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string();
-        let (_, linked_program, _) = parse_text(&linked_text, &stem);
-        if let Some(p) = linked_program {
-            let mut idx = build_index(&target, &p, &linked_text);
-            idx.roblox = api.clone();
+        if let Some(idx) = linked_index(&target, &linked_text, in_project, &api).0 {
             queue.extend(idx.links.iter().filter(|k| !k.native).map(|k| (k.target.clone(), depth + 1)));
             analysis.linked.insert(format!("\0{}", target.display()), idx);
         }
@@ -905,7 +928,7 @@ fn native_index(name: &Path) -> FileIndex {
             }
         })
         .collect();
-    FileIndex { path: name.to_path_buf(), symbols, links: Vec::new(), roblox: None }
+    FileIndex { path: name.to_path_buf(), symbols, links: Vec::new(), roblox: None, side: "" }
 }
 
 // ==================================================================== index
@@ -1431,7 +1454,7 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
             Item::Stmt(_) => {}
         }
     }
-    FileIndex { path: path.to_path_buf(), symbols, links, roblox: None }
+    FileIndex { path: path.to_path_buf(), symbols, links, roblox: None, side: "" }
 }
 
 impl FileIndex {
@@ -3279,6 +3302,13 @@ fn resolve_at(analysis: &Analysis, token_index: usize, depth: usize) -> Option<S
         }
         if let Some(owner_sym) = resolve_at(analysis, token_index - 2, depth + 1).filter(|s| s.kind == SymKind::Module) {
             return analysis.linked.get(&owner_sym.name)?.find(name).cloned();
+        }
+        // `Remotes.BuyItem.Fire`: a method of a message of a contract.
+        if token_index >= 4 && sym_at(token_index - 3, ".") {
+            let methods = word_at(token_index - 4).and_then(|alias| analysis.linked.get(alias)).zip(word_at(token_index - 2)).and_then(|(l, m)| crate::flare::message_methods(l, m));
+            if let Some(d) = methods {
+                return d.children.iter().find(|m| m.name == name).cloned();
+            }
         }
         let (ty, from) = value_type(analysis, token_index - 2, depth + 1)?;
         let ty = strip_optional(&ty);

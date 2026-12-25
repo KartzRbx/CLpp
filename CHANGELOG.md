@@ -10,6 +10,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 - A máquina por dentro em `@clpp.sys`: `cpuName`, `cpuFrequency`, `cpuUsage` e `coreUsage` (em %), `memory`, `uptime`, `disks`, `network` (velocidade em bytes por segundo), `processes` (com CPU e memória de cada um), `gpus` (temperatura, uso, VRAM, consumo e ventoinha; NVIDIA, AMD e, no Windows, qualquer placa) e `temperatures`. Lê direto do sistema, sem programas nem bibliotecas extras, em Windows e Linux. Aula API: Sys com um monitor de exemplo.
 - `@clpp.notify`: `Notify.send(título, mensagem)` mostra o card de notificação no canto da tela; `alert` e `ask` abrem uma janela e esperam o clique; `beep` toca o som do sistema. `CLPP_NOTIFY=print` escreve no terminal em vez de mostrar (testes e servidores). Aula API: Notify.
 - Editor em projetos Cluaupp (pasta com `cluaupp.toml`): autocomplete, hover e erros da API da Roblox. Classes, membros, eventos, `Enum.X::Y`, tipos de dados com operadores e serviços, que entram já com o `link @roblox.X`. Fora desses projetos nada muda.
+- Editor: contratos `.flare` do Cluaupp (remotes com tipo). O arquivo tem cores, autocomplete e erros na linha certa, e `Remotes.BuyItem.` oferece só o que aquele lado pode usar (`Fire` no cliente, `Connect` no servidor). Usar do lado errado, enviar outro tipo ou receber valores demais é erro.
 
 ### Correções
 - Comparar um objeto com outro de um def que herda dele (`animal == gato`) não dá mais o erro "is always false".

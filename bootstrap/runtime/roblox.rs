@@ -334,7 +334,7 @@ impl Api {
         }
         let names = symbols.iter().enumerate().rev().map(|(i, s)| (s.name.clone(), i)).collect();
         links.sort();
-        Api { index: FileIndex { path: PathBuf::from(FILE), symbols, links: Vec::new(), roblox: None }, values, names, links }
+        Api { index: FileIndex { path: PathBuf::from(FILE), symbols, links: Vec::new(), roblox: None, side: "" }, values, names, links }
     }
 
     /// `event(Player; any)`: Connect, Once, ConnectParallel and Wait.
