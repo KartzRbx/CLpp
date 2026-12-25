@@ -4,6 +4,7 @@
 use crate::ast::*;
 use crate::lex::{self, Tk, Token};
 use crate::parse;
+use crate::roblox::{self, Api};
 use std::collections::HashMap;
 use std::rc::Rc;
 use std::path::{Path, PathBuf};
@@ -79,6 +80,9 @@ pub struct FileIndex {
     pub path: PathBuf,
     pub symbols: Vec<Sym>,
     pub links: Vec<Link>,
+    /// The Roblox API, when the file belongs to a Cluaupp project. The file's
+    /// own names come first.
+    pub roblox: Option<std::sync::Arc<Api>>,
 }
 
 #[derive(Clone)]
@@ -248,6 +252,29 @@ pub fn analyze(path: &Path, text: &str, loader: Loader) -> Analysis {
 }
 
 fn analyze_here(path: &Path, text: &str, loader: Loader) -> Analysis {
+    let project = roblox::project_of(path);
+    let api = match &project {
+        roblox::Project::None => return analyze_in(path, text, loader, false, None),
+        roblox::Project::Missing => None,
+        roblox::Project::Loaded(api) => Some(api.clone()),
+    };
+    let missing = api.is_none();
+    let mut a = analyze_in(path, &roblox::without_directives(text), loader, true, api);
+    if missing && a.program.is_some() {
+        // Without the list every class would look like a mistake.
+        a.diags = vec![Diag {
+            line: 1,
+            col: 1,
+            len: 1,
+            severity: Severity::Warning,
+            message: "the list of Roblox classes was not found, so names and types are not checked".into(),
+            help: Some("run 'cluaupp build' once in this project: it writes .cluaupp/roblox.api".into()),
+        }];
+    }
+    a
+}
+
+fn analyze_in(path: &Path, text: &str, loader: Loader, in_project: bool, api: Option<std::sync::Arc<Api>>) -> Analysis {
     let stem = path.file_stem().and_then(|s| s.to_str()).unwrap_or("Main").to_string();
     let (tokens, program, error) = parse_text(text, &stem);
     let mut analysis = Analysis {
@@ -280,10 +307,26 @@ fn analyze_here(path: &Path, text: &str, loader: Loader) -> Analysis {
         None => return analysis,
     };
     let mut index = build_index(path, &program, text);
+    index.roblox = api.clone();
     analysis.diags.extend(annotations(text));
     analysis.diags.extend(style_warnings(&program));
 
     for link in &index.links {
+        // `link @roblox.Players as Players`: the alias is a value, whose type
+        // build_index already wrote.
+        if let (true, Some(name)) = (in_project, roblox::link_name(&link.target.to_string_lossy())) {
+            if let Some(api) = api.as_deref().filter(|r| !r.links().any(|l| l == name)) {
+                analysis.diags.push(Diag {
+                    line: link.line,
+                    col: 1,
+                    len: 4,
+                    severity: Severity::Error,
+                    help: crate::diag::closest(name, api.links()).map(|c| format!("did you mean '@roblox.{}'?", c)),
+                    message: format!("Roblox has no service called '{}'", name),
+                });
+            }
+            continue;
+        }
         if link.native {
             if crate::stdlib::module_alias(&link.target.to_string_lossy()).is_none() {
                 analysis.diags.push(Diag {
@@ -309,6 +352,7 @@ fn analyze_here(path: &Path, text: &str, loader: Loader) -> Analysis {
             }),
             Some(linked_text) => {
                 let linked_stem = link.target.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string();
+                let linked_text = if in_project { roblox::without_directives(&linked_text).into_owned() } else { linked_text };
                 let (_, linked_program, linked_error) = parse_text(&linked_text, &linked_stem);
                 if let Some(e) = linked_error {
                     analysis.diags.push(Diag {
@@ -327,7 +371,9 @@ fn analyze_here(path: &Path, text: &str, loader: Loader) -> Analysis {
                     });
                 }
                 if let Some(p) = linked_program {
-                    analysis.linked.insert(link.alias.clone(), build_index(&link.target, &p, &linked_text));
+                    let mut linked = build_index(&link.target, &p, &linked_text);
+                    linked.roblox = api.clone();
+                    analysis.linked.insert(link.alias.clone(), linked);
                 }
             }
         }
@@ -345,10 +391,12 @@ fn analyze_here(path: &Path, text: &str, loader: Loader) -> Analysis {
             continue;
         }
         let Some(linked_text) = loader(&target) else { continue };
+        let linked_text = if in_project { roblox::without_directives(&linked_text).into_owned() } else { linked_text };
         let stem = target.file_stem().and_then(|s| s.to_str()).unwrap_or("Module").to_string();
         let (_, linked_program, _) = parse_text(&linked_text, &stem);
         if let Some(p) = linked_program {
-            let idx = build_index(&target, &p, &linked_text);
+            let mut idx = build_index(&target, &p, &linked_text);
+            idx.roblox = api.clone();
             queue.extend(idx.links.iter().filter(|k| !k.native).map(|k| (k.target.clone(), depth + 1)));
             analysis.linked.insert(format!("\0{}", target.display()), idx);
         }
@@ -414,7 +462,7 @@ pub fn base_of<'a>(def: &Sym, ctx: &'a FileIndex, linked: &'a HashMap<String, Fi
         }
         None => (ctx, base),
     };
-    next.find(name).filter(|s| s.kind == SymKind::Def).map(|s| (next, s))
+    next.visible(name).filter(|(_, s)| s.kind == SymKind::Def)
 }
 
 /// Every member of a def including inherited ones, own members first, with
@@ -645,6 +693,10 @@ fn def_through_aliases<'a>(analysis: &'a Analysis, ty: &str, from: &Path, depth:
     let ty = strip_optional(ty);
     let base = ty.split('<').next().unwrap_or(&ty).trim().to_string();
     let base = base.as_str();
+    if let Some(name) = roblox::type_name(base) {
+        let api = main.roblox.as_deref()?;
+        return api.find(name).filter(|s| s.kind == SymKind::Def).map(|s| (&api.index, s));
+    }
     let lookup = |ctx: &'a FileIndex| -> Option<(&'a FileIndex, &'a Sym)> {
         match base.split_once('.') {
             Some((alias, name)) => {
@@ -652,7 +704,7 @@ fn def_through_aliases<'a>(analysis: &'a Analysis, ty: &str, from: &Path, depth:
                 let target = analysis.linked.values().find(|l| l.path == link.target)?;
                 target.find(name).filter(|s| matches!(s.kind, SymKind::Def | SymKind::Interface)).map(|s| (target, s))
             }
-            None => ctx.find(base).filter(|s| matches!(s.kind, SymKind::Def | SymKind::Interface)).map(|s| (ctx, s)),
+            None => ctx.visible(base).filter(|(_, s)| matches!(s.kind, SymKind::Def | SymKind::Interface)),
         }
     };
     let alias = |ctx: &'a FileIndex| -> Option<(&'a FileIndex, &'a Sym)> {
@@ -853,7 +905,7 @@ fn native_index(name: &Path) -> FileIndex {
             }
         })
         .collect();
-    FileIndex { path: name.to_path_buf(), symbols, links: Vec::new() }
+    FileIndex { path: name.to_path_buf(), symbols, links: Vec::new(), roblox: None }
 }
 
 // ==================================================================== index
@@ -1201,6 +1253,8 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                 let alias_name = alias.clone().unwrap_or_else(|| {
                     if let Some(a) = crate::stdlib::std_alias(target).filter(|_| std_file.is_some()) {
                         a.to_string()
+                    } else if let Some(name) = roblox::link_name(target) {
+                        roblox::default_alias(name)
                     } else if native {
                         crate::stdlib::module_alias(target).map(|(_, a)| a.to_string()).unwrap_or_else(|| "Std".to_string())
                     } else {
@@ -1214,6 +1268,11 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
                 });
                 let mut sym = leaf(*pos, &alias_name, SymKind::Module, format!("link \"{}\" as {}", target, alias_name), false, None);
                 sym.path = target_path.clone();
+                if let Some(name) = roblox::link_name(target) {
+                    sym.kind = SymKind::Variable;
+                    sym.signature = format!("link {} as {}", target, sym.name);
+                    sym.ty = Some(roblox::link_type(name));
+                }
                 symbols.push(sym);
                 links.push(Link { alias: alias_name, target: target_path, native, line: *line, pos: *pos });
             }
@@ -1372,12 +1431,39 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
             Item::Stmt(_) => {}
         }
     }
-    FileIndex { path: path.to_path_buf(), symbols, links }
+    FileIndex { path: path.to_path_buf(), symbols, links, roblox: None }
 }
 
 impl FileIndex {
     pub fn find(&self, name: &str) -> Option<&Sym> {
         self.symbols.iter().find(|s| s.name == name)
+    }
+
+    /// A name written without a module: one of this file, else a class, data
+    /// type or enum of Roblox. With the index that declares it.
+    pub fn visible(&self, name: &str) -> Option<(&FileIndex, &Sym)> {
+        match self.find(name) {
+            Some(s) => Some((self, s)),
+            None => self.roblox.as_deref().and_then(|r| r.find(name).map(|s| (&r.index, s))),
+        }
+    }
+
+    /// The type of a Roblox value: `Workspace`, `Vector3` (its static
+    /// members) or the alias of `link @roblox.Players as Players`.
+    pub fn roblox_value(&self, name: &str) -> Option<&Sym> {
+        let api = self.roblox.as_deref()?;
+        match self.find(name) {
+            Some(s) => Some(s).filter(|s| s.kind == SymKind::Variable && s.ty.as_deref().and_then(roblox::type_name).is_some()),
+            None => api.value(name),
+        }
+    }
+
+    /// `Enum.Material`, unless the file has something else called Enum.
+    pub fn roblox_enum(&self, owner: &str, name: &str) -> Option<&Sym> {
+        if owner != "Enum" || self.find("Enum").is_some() {
+            return None;
+        }
+        self.roblox.as_deref()?.find(&format!("Enum.{}", name)).filter(|s| s.kind == SymKind::Enum)
     }
 
     /// Innermost function or method containing `line`, with its def if any.
@@ -1446,6 +1532,9 @@ impl<'a> Checker<'a> {
         names.extend(self.index.symbols.iter().map(|s| s.name.clone()));
         names.extend(BUILTINS.iter().map(|(b, _, _)| b.to_string()));
         names.extend(self.a.linked.keys().filter(|k| !k.starts_with('\0')).cloned());
+        if let Some(api) = self.index.roblox.as_deref() {
+            names.extend(api.values().map(|s| s.name.clone()));
+        }
         names
     }
 
@@ -2048,6 +2137,9 @@ impl<'a> Checker<'a> {
                             .filter(|s| matches!(s.kind, SymKind::Def | SymKind::Enum | SymKind::TypeAlias | SymKind::Interface))
                             .map(|s| s.name.clone()),
                     );
+                    if let Some(api) = self.index.roblox.as_deref() {
+                        types.extend(api.types().map(|s| s.name.clone()));
+                    }
                     let habit = match name {
                         "let" | "var" | "val" => Some("CL++ declares with a type or auto: auto x = 5, number x = 5".to_string()),
                         "function" | "fn" | "fun" | "def" => Some("write the return type first: number Add(number a, number b) { ... } (void when it returns nothing)".to_string()),
@@ -2068,6 +2160,13 @@ impl<'a> Checker<'a> {
         }
         if let Some((alias, member)) = t.base.split_once('.') {
             if self.is_local(alias) {
+                return;
+            }
+            if self.index.roblox_enum(alias, member).is_some() {
+                return;
+            }
+            if let (Some(api), "Enum", None) = (self.index.roblox.as_deref(), alias, self.index.find("Enum")) {
+                self.unknown_roblox_enum(api, member, line);
                 return;
             }
             if !self.a.linked.contains_key(alias) {
@@ -2096,7 +2195,12 @@ impl<'a> Checker<'a> {
     }
 
     fn global(&self, name: &str) -> Option<&'a Sym> {
-        self.index.find(name)
+        self.index.visible(name).map(|(_, s)| s)
+    }
+
+    fn unknown_roblox_enum(&mut self, api: &Api, name: &str, line: usize) {
+        let help = crate::diag::closest(name, api.enums().filter_map(|s| s.name.strip_prefix("Enum."))).map(|c| format!("did you mean 'Enum.{}'?", c));
+        self.error_help(line, name, format!("Roblox has no enum called '{}'", name), help);
     }
 
     fn linked_member(&mut self, alias: &str, member: &str, line: usize) -> Option<&'a Sym> {
@@ -2126,7 +2230,7 @@ impl<'a> Checker<'a> {
         let base = if ty.base == "optional" { ty.args.first().map(|a| a.base.as_str()).unwrap_or("") } else { ty.base.as_str() };
         let sym = match base.split_once('.') {
             Some((alias, n)) => self.a.linked.get(alias).and_then(|l| l.find(n)),
-            None => self.index.find(base),
+            None => self.global(base),
         };
         if let Some(def) = sym.filter(|s| s.kind == SymKind::Def && s.signature.starts_with("abstract ")) {
             let msg = format!("{} is abstract: it is only a base, it cannot be created", def.name);
@@ -2216,7 +2320,7 @@ impl<'a> Checker<'a> {
                         let l = self.a.linked.get(alias)?;
                         (l, l.find(name)?)
                     }
-                    None => (self.index, self.index.find(&base)?),
+                    None => self.index.visible(&base)?,
                 };
                 (def, ctx, args, s.name.clone())
             }
@@ -2278,6 +2382,17 @@ impl<'a> Checker<'a> {
             ExprKind::Ident(name) if self.comptime.is_some() && self.comptime_blocks(name) => {
                 self.comptime_use(e.line, name);
             }
+            // `Part` alone: a class is a type, not a value like Vector3.
+            ExprKind::Ident(name)
+                if !self.is_local(name)
+                    && self.index.find(name).is_none()
+                    && self.index.roblox_value(name).is_none()
+                    && self.global(name).is_some() =>
+            {
+                let help = format!("create one with {} {{ ... }}, or write it as the type of a variable", name);
+                self.error_help(e.line, name, format!("'{}' is a Roblox class, not a value", name), Some(help));
+            }
+            ExprKind::Ident(name) if !self.is_local(name) && self.index.roblox_value(name).is_some() => {}
             ExprKind::Ident(name) => {
                 if !self.is_local(name)
                     && self.global(name).is_none()
@@ -2340,6 +2455,14 @@ impl<'a> Checker<'a> {
                     ExprKind::Ident(n) if !self.is_local(n) => self.global(n),
                     ExprKind::Member(inner, n) => match &inner.kind {
                         ExprKind::Ident(alias) if self.is_module_alias(alias) => self.linked_member(alias, n, e.line),
+                        ExprKind::Ident(alias) if !self.is_local(alias) && self.index.roblox.is_some() && alias == "Enum" && self.index.find("Enum").is_none() => {
+                            let found = self.index.roblox_enum(alias, n);
+                            if let (None, Some(api)) = (found, self.index.roblox.as_deref()) {
+                                self.unknown_roblox_enum(api, n, e.line);
+                                return;
+                            }
+                            found
+                        }
                         _ => None,
                     },
                     _ => None,
@@ -2348,7 +2471,8 @@ impl<'a> Checker<'a> {
                     Some(s) if s.kind == SymKind::Enum => {
                         if !s.children.iter().any(|v| &v.name == variant) {
                             let msg = format!("enum class {} has no member '{}'", s.name, variant);
-                            self.error(e.line, variant, msg);
+                            let help = crate::diag::closest(variant, s.children.iter().map(|v| v.name.as_str())).map(|c| format!("did you mean '{}::{}'?", s.name, c));
+                            self.error_help(e.line, variant, msg, help);
                         }
                     }
                     Some(s) => {
@@ -2388,7 +2512,7 @@ impl<'a> Checker<'a> {
                             let msg = format!("{} expects {} argument(s), got {}", s.name, n, args.len());
                             self.error_help(e.line, &s.name.clone(), msg, Some(arity_help(s)));
                         }
-                    } else if s.kind == SymKind::Def {
+                    } else if s.kind == SymKind::Def && s.path != Path::new(roblox::FILE) {
                         let msg = format!("use '{} {{ Field = value }}' to create a {}", s.name, s.name);
                         self.error(e.line, &s.name.clone(), msg);
                     }
@@ -2400,7 +2524,18 @@ impl<'a> Checker<'a> {
             ExprKind::New(type_path, fields) => {
                 match self.def_of(type_path) {
                     Some(def) => {
-                        if def.signature.starts_with("abstract ") {
+                        if roblox::is_abstract(def) {
+                            let msg = format!("{} cannot be created: Roblox does not let scripts make one", def.name);
+                            self.error(e.line, &def.name.clone(), msg);
+                        } else if def.path == Path::new(roblox::FILE) && def.signature.starts_with("final ") {
+                            let msg = format!("{} is not created with {{ }}", def.name);
+                            let help = if roblox::has_constructor(def) { Some(format!("call it: {}(...)", def.name)) } else { None };
+                            self.error_help(e.line, &def.name.clone(), msg, help);
+                            for (_, v) in fields {
+                                self.expr(v);
+                            }
+                            return;
+                        } else if def.signature.starts_with("abstract ") {
                             let heirs: Vec<String> = self
                                 .index
                                 .symbols
@@ -2907,7 +3042,7 @@ pub fn def_for_type<'a>(analysis: &'a Analysis, ty: &str) -> Option<&'a Sym> {
     let base = ty.split('<').next().unwrap_or(ty);
     match base.split_once('.') {
         Some((alias, name)) => analysis.linked.get(alias)?.find(name).filter(|s| s.kind == SymKind::Def),
-        None => analysis.index.as_ref()?.find(base).filter(|s| s.kind == SymKind::Def),
+        None => analysis.index.as_ref()?.visible(base).map(|(_, s)| s).filter(|s| s.kind == SymKind::Def),
     }
 }
 
@@ -3087,6 +3222,10 @@ fn value_type(analysis: &Analysis, end: usize, depth: usize) -> Option<(String, 
             return None;
         }
         let s = resolve_at(analysis, callee, depth)?;
+        // `Vector3(1, 2, 3).`
+        if roblox::has_constructor(&s) {
+            return Some((roblox::link_type(&s.name), s.path));
+        }
         if !matches!(s.kind, SymKind::Method | SymKind::Function) {
             return None;
         }
@@ -3135,6 +3274,9 @@ fn resolve_at(analysis: &Analysis, token_index: usize, depth: usize) -> Option<S
         if word_at(token_index - 2) == Some("this") && token_index >= 3 && sym_at(token_index - 3, "@") {
             return in_def(name);
         }
+        if let Some(e) = word_at(token_index - 2).and_then(|owner| index.roblox_enum(owner, name)) {
+            return Some(e.clone());
+        }
         if let Some(owner_sym) = resolve_at(analysis, token_index - 2, depth + 1).filter(|s| s.kind == SymKind::Module) {
             return analysis.linked.get(&owner_sym.name)?.find(name).cloned();
         }
@@ -3146,7 +3288,10 @@ fn resolve_at(analysis: &Analysis, token_index: usize, depth: usize) -> Option<S
     }
     if token_index >= 2 && sym_at(token_index - 1, "::") {
         let enum_name = word_at(token_index - 2)?;
-        let enum_sym = if token_index >= 4 && sym_at(token_index - 3, ".") {
+        let outside = if token_index >= 4 && sym_at(token_index - 3, ".") { index.roblox_enum(word_at(token_index - 4)?, enum_name) } else { None };
+        let enum_sym = if let Some(e) = outside {
+            e
+        } else if token_index >= 4 && sym_at(token_index - 3, ".") {
             analysis.linked.get(word_at(token_index - 4)?)?.find(enum_name)?
         } else {
             index.find(enum_name)?
@@ -3180,6 +3325,13 @@ fn resolve_at(analysis: &Analysis, token_index: usize, depth: usize) -> Option<S
         return Some(s);
     }
     if let Some(s) = index.find(name) {
+        return Some(s.clone());
+    }
+    // `Vector3.zero` and `Workspace` are values; `Vector3 up` is a type.
+    let type_here = index.visible(name).map(|(_, s)| s);
+    let is_member = sym_at(token_index + 1, ".");
+    let is_type = type_here.is_some() && !is_member && (word_at(token_index + 1).is_some() || sym_at(token_index + 1, "(") || sym_at(token_index + 1, "{") || sym_at(token_index + 1, ">"));
+    if let Some(s) = index.roblox_value(name).filter(|_| !is_type).or(type_here) {
         return Some(s.clone());
     }
     BUILTINS.iter().find(|(b, _, _)| *b == name).map(|(b, sig, doc)| Sym {

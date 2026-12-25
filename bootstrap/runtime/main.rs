@@ -21,6 +21,7 @@ mod dap;
 mod doc;
 mod packages;
 mod repl;
+mod roblox;
 mod cycles;
 mod dict;
 mod ast;

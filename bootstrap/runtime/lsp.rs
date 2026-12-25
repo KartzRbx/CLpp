@@ -4,6 +4,7 @@
 //! comments, go to definition, completion, references, rename, signature
 //! help, quick fixes and inlay hints (the last five in lsp_more.rs).
 
+use crate::roblox;
 use crate::analysis::{self, Analysis, Sym, SymKind};
 use crate::json::{self, Json};
 use crate::lex::Tk;
@@ -209,6 +210,7 @@ fn segments_type(a: &analysis::Analysis, line: usize, segments: &[String]) -> Op
                     .find(|l| l.name == name)
                     .and_then(|l| Some((l.ty?, l.path)))
                     .or_else(|| index.find(&name).filter(|g| g.kind == SymKind::Variable || g.kind == SymKind::Function).and_then(|g| Some((g.ty.clone()?, g.path.clone()))))
+                    .or_else(|| roblox_segment(index, &name, seg))
             }
         } else {
             let (ty, from) = current.clone()?;
@@ -229,6 +231,16 @@ fn segments_type(a: &analysis::Analysis, line: usize, segments: &[String]) -> Op
         current = Some((ty, from));
     }
     current
+}
+
+/// `Workspace`, `Players` (a link), `Vector3` (its static members) and
+/// `Vector3(1, 2, 3)`.
+fn roblox_segment(index: &analysis::FileIndex, name: &str, segment: &str) -> Option<(String, std::path::PathBuf)> {
+    if segment.contains('(') {
+        let (_, def) = index.visible(name).filter(|(_, d)| roblox::has_constructor(d))?;
+        return Some((roblox::link_type(&def.name), def.path.clone()));
+    }
+    index.roblox_value(name).and_then(|v| Some((v.ty.clone()?, v.path.clone())))
 }
 
 /// The type written at the end of `head`: `Player`, `Geo.Vec2`,
@@ -636,7 +648,7 @@ impl Server {
             if let Some((ctx, d, args)) = chain_def(&a, &chain) {
                 let inside = def.map(|here| analysis::all_members(here, index.unwrap_or(ctx), &a.linked).iter().map(|m| m.name.clone()).collect::<Vec<_>>()).unwrap_or_default();
                 for (f, _) in analysis::typed_members(d, ctx, &a.linked, &args, &|t, _| t.to_string()) {
-                    if f.kind == SymKind::Field && !set.contains(&f.name) && (!analysis::is_private(&f) || inside.contains(&f.name)) {
+                    if f.kind == SymKind::Field && !roblox::is_read_only(&f) && !set.contains(&f.name) && (!analysis::is_private(&f) || inside.contains(&f.name)) {
                         let mut entry = item(&f);
                         if let Json::Obj(pairs) = &mut entry {
                             pairs.push(("insertText".into(), Json::str(format!("{} = ", f.name))));
@@ -650,6 +662,7 @@ impl Server {
         if let Some(owner_text) = before.strip_suffix("::") {
             let owner: Vec<&str> = owner_text.rsplit(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')).next().unwrap_or("").split('.').collect();
             let enum_sym = match owner.as_slice() {
+                [alias, name] if index.and_then(|i| i.roblox_enum(alias, name)).is_some() => index.and_then(|i| i.roblox_enum(alias, name)),
                 [alias, name] => a.linked.get(*alias).and_then(|l| l.find(name)),
                 [name] => index.and_then(|i| i.find(name)),
                 _ => None,
@@ -662,6 +675,14 @@ impl Server {
         if let Some(owner_text) = before.strip_suffix('.') {
             let segments = member_chain(owner_text);
             if let [only] = segments.as_slice() {
+                if let (Some(api), "Enum", true) = (index.and_then(|i| i.roblox.as_deref()), only.as_str(), index.map(|i| i.find("Enum").is_none()).unwrap_or(false)) {
+                    for e in api.enums() {
+                        let mut short = e.clone();
+                        short.name = e.name.trim_start_matches("Enum.").to_string();
+                        items.push(item(&short));
+                    }
+                    return Json::Arr(items);
+                }
                 if let Some(linked) = a.linked.get(only.as_str()) {
                     items.extend(linked.symbols.iter().filter(|s| s.exported).map(item));
                     return Json::Arr(items);
@@ -731,6 +752,9 @@ impl Server {
                 }
             }
             items.extend(auto_imports(&path, text, index, self.root.as_deref()));
+            if let Some(api) = index.roblox.as_deref() {
+                items.extend(roblox_names(api, text, index, &partial_lower));
+            }
         }
         Json::Arr(items)
     }
@@ -1244,10 +1268,74 @@ fn link_line(text: &str) -> usize {
     if let Some(last) = lines.iter().rposition(|l| l.trim_start().starts_with("link ")) {
         return last + 1;
     }
-    match lines.iter().position(|l| !l.trim().is_empty()) {
-        Some(first) if lines[first].trim_start().starts_with("!as") => first + 1,
-        _ => 0,
+    // After `!as Name` and the directives of Cluaupp (`!server`), which must
+    // stay above the code.
+    let mut after = 0;
+    let mut in_block = false;
+    for (i, raw) in lines.iter().enumerate() {
+        let l = raw.trim();
+        let closes = l.contains("]>>") || l.contains("}>>");
+        if in_block {
+            in_block = !closes;
+        } else if l.starts_with("<<[") || l.starts_with("<<{") {
+            in_block = !closes;
+        } else if l.starts_with("!as ") || roblox::is_directive(l) {
+            after = i + 1;
+        } else if !l.is_empty() && !l.starts_with("<<") {
+            break;
+        }
     }
+    after
+}
+
+/// Classes, data types, `Workspace` and `Enum`, and the services that are not
+/// linked yet (choosing one adds its link).
+fn roblox_names(api: &roblox::Api, text: &str, index: &analysis::FileIndex, partial: &str) -> Vec<Json> {
+    let mut items = Vec::new();
+    let fits = |name: &str| name.to_lowercase().starts_with(partial);
+    let line = link_line(text);
+    let mut services = std::collections::HashSet::new();
+    for name in api.links() {
+        let alias = roblox::default_alias(name);
+        // `Workspace` is already there without a link.
+        if !fits(&alias) || index.find(&alias).is_some() || api.value(&alias).is_some() {
+            continue;
+        }
+        let statement = format!("link @roblox.{} as {}", name, alias);
+        if index.links.iter().any(|l| roblox::link_name(&l.target.to_string_lossy()) == Some(name)) {
+            continue;
+        }
+        items.push(Json::obj(vec![
+            ("label", Json::str(alias.clone())),
+            ("kind", Json::num(9.0)),
+            ("detail", Json::str(format!("{} (adds the link)", statement))),
+            ("sortText", Json::str(format!("~{}", alias))),
+            ("additionalTextEdits", link_edit(line, &statement)),
+        ]));
+        services.insert(alias);
+    }
+    let mut add = |name: &str, kind: SymKind, detail: &str| {
+        items.push(Json::obj(vec![
+            ("label", Json::str(name)),
+            ("kind", Json::num(completion_kind(kind))),
+            ("detail", Json::str(detail)),
+            ("sortText", Json::str(format!("~{}", name))),
+        ]));
+    };
+    for s in api.values().filter(|s| s.kind == SymKind::Variable && api.find(&s.name).map(|d| !d.signature.starts_with("final ")).unwrap_or(true)) {
+        if fits(&s.name) && index.find(&s.name).is_none() {
+            add(&s.name, SymKind::Variable, &s.signature);
+        }
+    }
+    if fits("Enum") && index.find("Enum").is_none() {
+        add("Enum", SymKind::Module, "the enums of Roblox: Enum.Material::Neon");
+    }
+    for s in api.types() {
+        if fits(&s.name) && index.find(&s.name).is_none() && !services.contains(&s.name) && api.value(&s.name).map(|v| v.signature.starts_with("def ")).unwrap_or(true) {
+            add(&s.name, SymKind::Def, &s.signature);
+        }
+    }
+    items
 }
 
 fn link_edit(line: usize, link: &str) -> Json {

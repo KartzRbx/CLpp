@@ -9,6 +9,7 @@
 use crate::analysis::{Analysis, Diag, FileIndex, Severity, Sym, SymKind};
 use crate::ast::*;
 use crate::lex::Tk;
+use crate::roblox;
 use std::collections::HashMap;
 
 const UNKNOWN: &str = "?";
@@ -157,11 +158,12 @@ fn canon(written: &str, ctx: &FileIndex) -> String {
                     }
                     format!("{}@{}", name, key)
                 }
+                None if ctx.roblox_enum(alias, name).is_some() => roblox::link_type(&base),
                 None => return UNKNOWN.into(),
             },
-            None => match ctx.find(&base) {
-                Some(s) if matches!(s.kind, SymKind::Def | SymKind::Enum | SymKind::Interface) => format!("{}@{}", base, path_key(&ctx.path)),
-                Some(s) if s.kind == SymKind::TypeAlias && s.ty.is_some() && args.is_empty() => {
+            None => match ctx.visible(&base) {
+                Some((owner, s)) if matches!(s.kind, SymKind::Def | SymKind::Enum | SymKind::Interface) => format!("{}@{}", base, path_key(&owner.path)),
+                Some((_, s)) if s.kind == SymKind::TypeAlias && s.ty.is_some() && args.is_empty() => {
                     return canon(s.ty.as_deref().unwrap_or("?"), ctx);
                 }
                 _ => return UNKNOWN.into(),
@@ -384,10 +386,104 @@ impl<'a> TypeChecker<'a> {
                 return;
             }
         }
-        if !assignable(target, actual) && !self.is_subclass(actual, &inner_target) {
+        if !assignable(target, actual) && !self.is_subclass(actual, &inner_target) && !self.is_loose_list(&inner_target, actual) {
             let message = format!("{}: expected {}, got {}", what, show(target), show(actual));
             self.error(line, anchor, message, conversion_help(target, actual));
         }
+    }
+
+    /// `array<Player> all = Players.GetPlayers()`: Roblox lists its objects as
+    /// Instance, and the program says which class they are.
+    fn is_loose_list(&self, target: &str, actual: &str) -> bool {
+        match (split_type(target), split_type(actual)) {
+            ((tb, ta), (ab, aa)) if tb == "array" && ab == "array" => match (ta.first(), aa.first()) {
+                (Some(t), Some(a)) => roblox::type_name(a).is_some() && self.is_subclass(t, a),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// The type of a Roblox value, or of an alias of `link @roblox.X`.
+    fn roblox_value(&self, name: &str) -> Option<String> {
+        self.index.roblox_value(name).and_then(|s| s.ty.clone())
+    }
+
+    /// Is this canonical type a class of Roblox (and not a data type)?
+    fn is_instance(&self, t: &str) -> bool {
+        roblox::type_name(t) == Some("Instance") || (roblox::type_name(t).is_some() && self.is_subclass(t, &roblox::link_type("Instance")))
+    }
+
+    /// `FindFirstChild` and the others that give an Instance: the class comes
+    /// from the variable on the left, or from the class name in the call.
+    fn child_type(&mut self, line: usize, method: &str, args: &[Expr], expected: Option<&str>) -> Option<String> {
+        let wanted = expected.map(|t| optional_inner(t).unwrap_or_else(|| t.to_string())).filter(|t| self.is_instance(t));
+        let instance = roblox::link_type("Instance");
+        match method {
+            "FindFirstChildOfClass" | "FindFirstChildWhichIsA" | "FindFirstAncestorOfClass" | "FindFirstAncestorWhichIsA" => {
+                let name = match args.first().map(|a| &a.kind) {
+                    Some(ExprKind::Str(s)) => s.to_string(),
+                    _ => return Some(format!("optional<{}>", wanted.unwrap_or(instance))),
+                };
+                let class = roblox::link_type(&name);
+                if !self.is_instance(&class) {
+                    let help = self.index.roblox.as_deref().and_then(|r| crate::diag::closest(&name, r.types().map(|s| s.name.as_str())).map(|c| format!("did you mean \"{}\"?", c)));
+                    self.error(line, "", format!("Roblox has no class called '{}'", name), help);
+                    return Some(UNKNOWN.into());
+                }
+                Some(format!("optional<{}>", class))
+            }
+            "FindFirstChild" | "FindFirstAncestor" => Some(format!("optional<{}>", wanted.unwrap_or(instance))),
+            "WaitForChild" if args.len() > 1 => Some(format!("optional<{}>", wanted.unwrap_or(instance))),
+            "WaitForChild" | "Clone" => Some(wanted.unwrap_or(instance)),
+            _ => None,
+        }
+    }
+
+    /// A function given to an event: it may take fewer values than the event
+    /// sends, but not more, and each must be able to hold what is sent.
+    fn check_handler(&mut self, line: usize, event: &str, handler: &str) {
+        let (base, parts) = split_type(handler);
+        let Some(sent) = self.def_sym(event).map(|(d, _)| d.params.clone()).filter(|_| base == "func" && !parts.is_empty()) else { return };
+        let takes = &parts[..parts.len() - 1];
+        let open = sent.last().map(|t| t == "any").unwrap_or(false);
+        if takes.len() > sent.len() && !open {
+            self.error(line, "", format!("this event sends {} value(s), but the function takes {}", sent.len(), takes.len()), Some(format!("it sends: {}", sent.iter().map(|t| show(t)).collect::<Vec<_>>().join(", "))));
+            return;
+        }
+        for (i, (take, send)) in takes.iter().zip(&sent).enumerate() {
+            let send = canon(send, self.index);
+            if !assignable(take, &send) && !self.is_subclass(&send, take) && !self.is_subclass(take, &send) {
+                self.error(line, "", format!("value {} of this event is {}, but the function takes {}", i + 1, show(&send), show(take)), None);
+            }
+        }
+    }
+
+    /// `position * 2.0`, `frame * offset`: the operators of a Roblox type.
+    fn roblox_operator(&mut self, line: usize, op: &str, lt: &str, rt: &str) -> Option<String> {
+        let (left, _) = split_type(lt);
+        let owner = match (roblox::type_name(&left), roblox::type_name(rt)) {
+            (Some(_), _) => left,
+            (None, Some(_)) if op == "*" && is_numeric(lt) => rt.to_string(),
+            _ => return None,
+        };
+        let method = crate::parse::operator_call(op).map(|(m, ..)| m).filter(|_| matches!(op, "+" | "-" | "*" | "/"))?;
+        let other = if owner == rt && is_numeric(lt) { lt } else { rt };
+        if other == UNKNOWN {
+            return Some(UNKNOWN.into());
+        }
+        let (def, _) = self.def_sym(&owner)?;
+        let choices: Vec<&Sym> = def.children.iter().filter(|c| c.name == method).collect();
+        if let Some(m) = choices.iter().find(|m| m.params.first().map(|p| assignable(p, other)).unwrap_or(false)) {
+            return Some(m.ty.clone().unwrap_or_else(|| UNKNOWN.into()));
+        }
+        let help = if choices.is_empty() {
+            None
+        } else {
+            Some(format!("{} {} takes: {}", show(&owner), op, choices.iter().filter_map(|m| m.params.first()).map(|p| show(p)).collect::<Vec<_>>().join(", ")))
+        };
+        self.error(line, op, format!("cannot use '{}' with {} and {}", op, show(lt), show(rt)), help);
+        Some(UNKNOWN.into())
     }
 
     // ------------------------------------------------------------ lookups
@@ -433,6 +529,9 @@ impl<'a> TypeChecker<'a> {
         let path = split_type(path).0;
         if path_key(&self.index.path) == path {
             return Some(self.index);
+        }
+        if path == roblox::FILE {
+            return self.index.roblox.as_deref().map(|r| &r.index);
         }
         self.a.linked.values().find(|l| path_key(&l.path) == path)
     }
@@ -616,6 +715,21 @@ impl<'a> TypeChecker<'a> {
         }
     }
 
+    /// The type of a function given as a value, without reporting anything.
+    fn quiet_handler(&self, e: &Expr) -> String {
+        match &e.kind {
+            ExprKind::Lambda(decl) => {
+                let mut parts: Vec<String> = decl.param_types.iter().map(|t| canon(&t.render(), self.index)).collect();
+                parts.push(UNKNOWN.into());
+                format!("func<{}>", parts.join(","))
+            }
+            ExprKind::Ident(n) if self.local(n).is_none() && !self.globals.contains_key(n) => {
+                self.index.find(n).filter(|s| s.kind == SymKind::Function).map(|s| func_type(s, self.index)).unwrap_or_else(|| UNKNOWN.into())
+            }
+            _ => self.path_type(e).unwrap_or_else(|| UNKNOWN.into()),
+        }
+    }
+
     /// `box.Item`, `@Context`, `a.b.c`: a path that narrowing can remember
     /// (it never collides with a variable name).
     fn path_key(e: &Expr) -> Option<String> {
@@ -633,7 +747,7 @@ impl<'a> TypeChecker<'a> {
             return Some(t);
         }
         match &e.kind {
-            ExprKind::Ident(n) => self.globals.get(n).cloned(),
+            ExprKind::Ident(n) => self.globals.get(n).cloned().or_else(|| self.roblox_value(n)),
             ExprKind::This => self.this_type.clone(),
             ExprKind::Member(base, field) => {
                 let bt = self.path_type(base)?;
@@ -864,7 +978,8 @@ impl<'a> TypeChecker<'a> {
                 if !wildcard {
                     if let Some(index) = self.index_for(&st) {
                         let name = st.split_once('@').map(|(n, _)| n).unwrap_or("");
-                        if let Some(e) = index.find(name).filter(|e| e.kind == SymKind::Enum) {
+                        // The enums of Roblox are long and grow: no need to list them all.
+                        if let Some(e) = index.find(name).filter(|e| e.kind == SymKind::Enum && index.path != std::path::Path::new(roblox::FILE)) {
                             let missing: Vec<String> = e.children.iter().filter(|v| !covered.contains(&v.name)).map(|v| format!("{}::{}", name, v.name)).collect();
                             if !missing.is_empty() {
                                 self.error(
@@ -932,7 +1047,10 @@ impl<'a> TypeChecker<'a> {
                 }
                 let declared = ty.as_ref().map(|t| canon(&t.render(), self.index));
                 if let Some(d) = &declared {
-                    self.mismatch(s.line, name, &format!("loop variable '{}'", name), d, &element);
+                    // `for (Player p in Players.GetPlayers())`: Roblox says Instance.
+                    if roblox::type_name(&element).is_none() || !self.is_subclass(d, &element) {
+                        self.mismatch(s.line, name, &format!("loop variable '{}'", name), d, &element);
+                    }
                 }
                 if declared.is_none() {
                     self.record(*pos, &element);
@@ -1123,6 +1241,13 @@ impl<'a> TypeChecker<'a> {
             _ => self.path_type(base).unwrap_or_default(),
         };
         if let Some((d, _)) = self.def_sym(&bt) {
+            if roblox::type_name(&bt).is_some() {
+                if let Some(m) = self.member_of_quiet(&bt, field).filter(|m| roblox::is_read_only(m) || m.kind == SymKind::Method) {
+                    let help = if roblox::is_event(&m) { Some(format!("listen to it: .{}.Connect(...)", field)) } else { Some(m.signature.clone()) };
+                    self.error(line, field, format!("{}.{} cannot be changed", show(&bt), field), help);
+                }
+                return;
+            }
             if d.signature.starts_with("value ") {
                 let name = d.name.clone();
                 self.error(
@@ -1175,8 +1300,12 @@ impl<'a> TypeChecker<'a> {
             }
             Some(found) => Some(found),
             None => {
-                let help = crate::diag::closest(member, def.children.iter().map(|c| c.name.as_str())).map(|c| format!("did you mean '{}'?", c));
-                self.error(line, member, format!("{} has no member '{}'", def.name, member), help);
+                let api = roblox::type_name(base_type).is_some();
+                let all = if api { crate::analysis::all_members(def, index, &self.a.linked) } else { def.children.iter().collect() };
+                let help = crate::diag::closest(member, all.iter().map(|c| c.name.as_str()).filter(|n| !n.starts_with("__"))).map(|c| format!("did you mean '{}'?", c));
+                let help = help.or_else(|| Some("for a child object, use FindFirstChild or WaitForChild".to_string()).filter(|_| api && self.is_instance(base_type)));
+                let name = def.name.strip_prefix("static ").unwrap_or(&def.name);
+                self.error(line, member, format!("{} has no member '{}'", name, member), help);
                 None
             }
         }
@@ -1216,7 +1345,14 @@ impl<'a> TypeChecker<'a> {
                     );
                 }
             }
-            if field.is_none() {
+            if let Some((f, _)) = field.as_ref().filter(|(f, _)| roblox::is_read_only(f)) {
+                let help = if roblox::is_event(f) { format!("listen to it after creating the object: .{}.Connect(...)", name) } else { f.signature.clone() };
+                self.error(line, name, format!("{}.{} cannot be changed", show(ty), name), Some(help));
+                self.expr(value, None);
+                continue;
+            }
+            // The other checker already says it for a class of Roblox.
+            if field.is_none() && !(roblox::type_name(ty).is_some() && self.is_instance(ty)) {
                 if let Some((d, _)) = def {
                     let help = crate::diag::closest(name, members.iter().filter(|(m, _)| m.kind == SymKind::Field).map(|(m, _)| m.name.as_str()))
                         .map(|c| format!("did you mean '{}'?", c));
@@ -1270,6 +1406,7 @@ impl<'a> TypeChecker<'a> {
                 .local(n)
                 .or_else(|| self.globals.get(n).cloned())
                 .or_else(|| self.index.find(n).filter(|s| s.kind == SymKind::Function).map(|s| func_type(s, self.index)))
+                .or_else(|| self.roblox_value(n))
                 .unwrap_or_else(|| UNKNOWN.into()),
             ExprKind::This => self.this_type.clone().unwrap_or_else(|| UNKNOWN.into()),
             ExprKind::Member(base, name) => {
@@ -1361,7 +1498,7 @@ impl<'a> TypeChecker<'a> {
                     _ => UNKNOWN.into(),
                 }
             }
-            ExprKind::Call(callee, args) => self.call(e, callee, args),
+            ExprKind::Call(callee, args) => self.call(e, callee, args, expected),
             ExprKind::Unary(op, inner) => {
                 let t = self.expr(inner, None);
                 match op.as_str() {
@@ -1614,6 +1751,9 @@ impl<'a> TypeChecker<'a> {
 
     fn binary(&mut self, e: &Expr, op: &str, lt: &str, rt: &str) -> String {
         let known = lt != UNKNOWN && rt != UNKNOWN;
+        if let Some(t) = self.roblox_operator(e.line, op, lt, rt) {
+            return t;
+        }
         // `a + b` on a def: its `operator +` decides (`>` and `<=` use the
         // right side's `operator <`).
         if let Some((method, swap, _)) = crate::parse::operator_call(op) {
@@ -1653,7 +1793,7 @@ impl<'a> TypeChecker<'a> {
             "==" | "!=" => {
                 // `name == 3`: values of unrelated types are never equal.
                 let plain = |t: &str| t != UNKNOWN && t != "null" && optional_inner(t).is_none() && t != "func";
-                if plain(lt) && plain(rt) && !assignable(lt, rt) && !assignable(rt, lt) {
+                if plain(lt) && plain(rt) && !assignable(lt, rt) && !assignable(rt, lt) && !self.is_subclass(lt, rt) && !self.is_subclass(rt, lt) {
                     let outcome = if op == "==" { "false" } else { "true" };
                     self.error(
                         e.line,
@@ -1788,7 +1928,7 @@ impl<'a> TypeChecker<'a> {
         toks[..i].iter().rev().take_while(|t| t.line == s.pos.line).any(|t| t.kind == Tk::Ident && t.text == "const")
     }
 
-    fn call(&mut self, e: &Expr, callee: &Expr, args: &[Expr]) -> String {
+    fn call(&mut self, e: &Expr, callee: &Expr, args: &[Expr], expected: Option<&str>) -> String {
         if let ExprKind::Scope(base, variant) = &callee.kind {
             let is_local = matches!(&base.kind, ExprKind::Ident(n) if self.local(n).is_some());
             if !is_local {
@@ -1819,6 +1959,12 @@ impl<'a> TypeChecker<'a> {
                     }
                 }
                 let arg_types: Vec<String> = args.iter().map(|a| self.expr(a, None)).collect();
+                // `Vector3(1, 2, 3)`
+                if self.index.find(n).is_none() {
+                    if let Some((_, def)) = self.index.visible(n) {
+                        return if roblox::has_constructor(def) { roblox::link_type(n) } else { UNKNOWN.into() };
+                    }
+                }
                 self.check_builtin(e.line, n, &arg_types);
                 match n.as_str() {
                     "len" => "number".into(),
@@ -1866,7 +2012,29 @@ impl<'a> TypeChecker<'a> {
                 }
                 let bt = self.expr(base, None);
                 match self.member_of(&bt, name, e.line) {
-                    Some((m, ctx)) if m.kind == SymKind::Method => self.call_sym(e, &m, ctx, args),
+                    Some((m, ctx)) if m.kind == SymKind::Method => {
+                        let ty = self.call_sym(e, &m, ctx, args);
+                        if ctx.path != std::path::Path::new(roblox::FILE) {
+                            return ty;
+                        }
+                        // The last parameter `any` takes any number of values.
+                        if args.len() > m.params.len() && m.params.last().map(|p| p != "any").unwrap_or(true) {
+                            let takes = m.params.len();
+                            self.error(e.line, name, format!("{} takes at most {} argument(s), got {}", name, takes, args.len()), Some(m.signature.clone()));
+                        }
+                        if roblox::type_name(&bt).map(|t| t.starts_with("event(")).unwrap_or(false) {
+                            if let (Some(handler), true) = (args.first(), m.params.len() == 1) {
+                                let given = self.quiet_handler(handler);
+                                self.check_handler(e.line, &bt, &given);
+                            }
+                        }
+                        if self.is_instance(&bt) {
+                            if let Some(t) = self.child_type(e.line, name, args, expected) {
+                                return t;
+                            }
+                        }
+                        ty
+                    }
                     // `button.OnClick(3)`: a field that holds a typed function.
                     Some((m, ctx)) if m.kind == SymKind::Field && split_type(&canon(m.ty.as_deref().unwrap_or("?"), ctx)).1.len() > 0
                         && split_type(&canon(m.ty.as_deref().unwrap_or("?"), ctx)).0 == "func" =>

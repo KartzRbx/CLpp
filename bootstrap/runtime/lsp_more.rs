@@ -275,6 +275,7 @@ impl Server {
         if let Some(owner_text) = head.strip_suffix("::") {
             let owner: Vec<&str> = owner_text.rsplit(|c: char| !(c.is_alphanumeric() || c == '_' || c == '.')).next().unwrap_or("").split('.').collect();
             let e = match owner.as_slice() {
+                [alias, name] if index.roblox_enum(alias, name).is_some() => index.roblox_enum(alias, name)?,
                 [alias, name] => a.linked.get(*alias)?.find(name)?,
                 [name] => index.find(name)?,
                 _ => return None,
