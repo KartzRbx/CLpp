@@ -83,6 +83,10 @@ export def Generator {
     array<Scope> Scopes
     array<Loop> Loops
     array<Pending> Deferred
+    << The `{}` of the module (their first tokens, in order) and what each one
+    << is, "d" or "a", asked to the type checker when first needed.
+    array<number> Empties
+    string EmptyKinds
     number InDefer
     number Next
     number MaxRegisters
@@ -493,7 +497,9 @@ export def Generator {
             AliasTargets = array<string>(),
             Scopes = array<Scope>(),
             Loops = array<Loop>(),
-            Deferred = array<Pending>()
+            Deferred = array<Pending>(),
+            Empties = array<number>(),
+            EmptyKinds = ""
         }
         push(@Modules.Paths, path)
         push(@Modules.Prefixes, prefix)
@@ -689,6 +695,9 @@ export def Generator {
     << ------------------------------------------------------------ module
 
     string Generate(Ast.Module module) {
+        for (Ast.Node declaration in module.Declarations) {
+            @FindEmpties(declaration)
+        }
         array<Ast.Node> topLevel = array<Ast.Node>()
         for (Ast.Node declaration in module.Declarations) {
             if (declaration.Kind == Ast.NodeKind::FunctionDeclaration) {
@@ -1259,6 +1268,38 @@ export def Generator {
         pop(@Loops)
     }
 
+    << A `{}` that was written, not the one the parser makes for `array<T>()`
+    << or for a variable without a value.
+    bool IsEmptyLiteral(Ast.Node node) {
+        return (node.Kind == Ast.NodeKind::ArrayLiteral or node.Kind == Ast.NodeKind::DictionaryLiteral)
+            and len(node.Children) == 0
+            and node.EndToken > node.StartToken
+            and @Tokens[node.StartToken].Kind == TokenModule.TokenKind::LeftBrace
+    }
+
+    void FindEmpties(Ast.Node node) {
+        if (@IsEmptyLiteral(node)) {
+            push(@Empties, node.StartToken)
+        }
+        for (Ast.Node child in node.Children) {
+            @FindEmpties(child)
+        }
+    }
+
+    << Whether a `{}` creates a dictionary: `seen = {}`, `return {}`... depend
+    << on the types around the literal, which only the type checker follows.
+    bool IsEmptyDictionary(Ast.Node node) {
+        if (@EmptyKinds == "") {
+            sort(@Empties)
+            @EmptyKinds = Sys.emptyLiterals(@SourcePath)
+            if (len(@EmptyKinds) != len(@Empties)) {
+                @Fail(node, "the compiler and the type checker read different '{}' in this file (" .: len(@Empties) .: " and " .: len(@EmptyKinds) .: "); write dictionary<K, V>() or array<T>() instead")
+            }
+        }
+        number index = find(@Empties, node.StartToken)
+        return index >= 0 and @EmptyKinds[index] == "d"
+    }
+
     << `Box<number> b = {}` / `Player p = { Name = "Ada" }`: where a def is
     << the declared type, a `{ }` literal creates it. Returns the node to
     << compile: an ObjectConstruction, or `value` itself.
@@ -1279,6 +1320,11 @@ export def Generator {
         << `dictionary<string, bool> Seen = {}` (a field default too): an empty dictionary.
         if (empty and (typeName == "dictionary" or Text.startsWith(typeName, "dictionary<"))) {
             return Ast.Node { Kind = Ast.NodeKind::DictionaryLiteral, Name = "", StartToken = value.StartToken, EndToken = value.EndToken, Children = array<Ast.Node>() }
+        }
+        << `array<string> names = {}`: an array, nothing to ask.
+        if (empty and Text.startsWith(typeName, "array<")) {
+            value.Value = "array"
+            return value
         }
         string base = typeName
         if (len(base) > 9 and base[0 .. 9] == "optional<") {
@@ -1848,6 +1894,10 @@ export def Generator {
             }
             Ast.NodeKind::ArrayLiteral => {
                 number base = @Next
+                if (@IsEmptyLiteral(node) and node.Value != "array" and @IsEmptyDictionary(node)) {
+                    @Emit("NEWDICT " .: r .: " r" .: base .: " 0")
+                    return
+                }
                 for (Ast.Node item in node.Children) {
                     @Alloc()
                 }
@@ -2251,7 +2301,9 @@ export string Generate(Ast.Module module, array<TokenModule.Token> tokens, strin
         AliasTargets = array<string>(),
         Scopes = array<Scope>(),
         Loops = array<Loop>(),
-        Deferred = array<Pending>()
+        Deferred = array<Pending>(),
+        Empties = array<number>(),
+        EmptyKinds = ""
     }
     return generator.Generate(module)
 }

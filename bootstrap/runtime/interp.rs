@@ -823,10 +823,14 @@ impl Interp {
 
     /// Runs one REPL entry in the session's module. A bare expression gives
     /// its value back (text in quotes); declarations replace earlier ones.
-    pub fn repl_run(&mut self, session: &ReplSession, text: &str) -> Result<Option<String>, String> {
+    /// `whole` is the session's text followed by this entry, for the types.
+    pub fn repl_run(&mut self, session: &ReplSession, text: &str, whole: &str) -> Result<Option<String>, String> {
         let tokens = lex::lex(text, "<repl>")?;
         let program = parse::parse(tokens, "<repl>", "repl")?;
         let module = session.module.clone();
+        crate::analysis::settle_empties(&program, || {
+            crate::analysis::empty_dictionaries(&module.path, whole, &|p: &Path| stdlib::read_file(p).ok())
+        });
         if let [Item::Stmt(Stmt { kind: StmtKind::Expr(e), .. })] = program.items.as_slice() {
             let prints = matches!(&e.kind, ExprKind::Call(c, _) if matches!(&c.kind, ExprKind::Ident(n) if n == "post" || n == "warn"));
             let mut frame = Frame::new(module, None);
@@ -907,6 +911,10 @@ impl Interp {
             trace: Vec::new(),
             value: None,
         }))?;
+
+        crate::analysis::settle_empties(&program, || {
+            crate::analysis::empty_dictionaries(Path::new(&shown_path(&canonical)), &source, &|p: &Path| stdlib::read_file(p).ok())
+        });
 
         let module = Rc::new(Module {
             name: program.module_name.clone(),
@@ -1504,6 +1512,14 @@ impl Interp {
     /// Target typing: an empty `{}` becomes a dictionary when the declared
     /// type is `dictionary<...>`.
     fn eval_typed(&mut self, frame: &mut Frame, e: &Expr, ty: Option<&TypeName>) -> R<Value> {
+        if let ExprKind::Empty(literal) = &e.kind {
+            match ty.map(|t| t.base.as_str()) {
+                Some("dictionary") => return Ok(Value::dict(Vec::new())),
+                Some("array") => return Ok(Value::array(Vec::new())),
+                _ if literal.kind() == EmptyKind::Dictionary => return Ok(Value::dict(Vec::new())),
+                _ => {}
+            }
+        }
         // `Box<number> b = {}` / `Player p = { Name = "Ada" }`: a `{ }` literal
         // creates the declared def.
         if let (Some(t), Some(fields)) = (ty, crate::types::TypeChecker::literal_fields(e)) {
@@ -1521,11 +1537,8 @@ impl Interp {
                 return self.eval(frame, &Expr { kind: ExprKind::New(Box::new(path), fields), line: e.line });
             }
         }
-        if let (ExprKind::ArrayLit(items), Some(t)) = (&e.kind, ty) {
+        if let (ExprKind::ArrayLit(_), Some(t)) = (&e.kind, ty) {
             if t.base == "dictionary" {
-                if items.is_empty() {
-                    return Ok(Value::dict(Vec::new()));
-                }
                 return fail("an array literal cannot initialize a dictionary");
             }
         }
@@ -1755,6 +1768,10 @@ impl Interp {
                 }
                 Ok(Value::array(values))
             }
+            ExprKind::Empty(literal) => Ok(match literal.kind() {
+                EmptyKind::Dictionary => Value::dict(Vec::new()),
+                _ => Value::array(Vec::new()),
+            }),
             ExprKind::DictLit(entries) => {
                 let mut values: Dict<Value> = Dict::new(Vec::with_capacity(entries.len()));
                 for (key, expr) in entries {
@@ -1951,7 +1968,7 @@ impl Interp {
     }
 
     fn typed_collection(&mut self, frame: &mut Frame, ty: &TypeName, args: &[Expr]) -> R<Value> {
-        let single_literal = args.len() == 1 && matches!(args[0].kind, ExprKind::ArrayLit(_) | ExprKind::DictLit(_));
+        let single_literal = args.len() == 1 && matches!(args[0].kind, ExprKind::Empty(_) | ExprKind::ArrayLit(_) | ExprKind::DictLit(_));
         match ty.base.as_str() {
             "array" => {
                 if single_literal {

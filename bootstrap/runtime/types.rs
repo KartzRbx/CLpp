@@ -1391,7 +1391,7 @@ impl<'a> TypeChecker<'a> {
     /// `{ Name = "Ada" }` sets Name. None for other literals.
     pub fn literal_fields(e: &Expr) -> Option<Vec<(String, Expr)>> {
         match &e.kind {
-            ExprKind::ArrayLit(items) if items.is_empty() => Some(Vec::new()),
+            ExprKind::Empty(_) => Some(Vec::new()),
             ExprKind::DictLit(entries) => entries
                 .iter()
                 .map(|(k, v)| match k {
@@ -1399,6 +1399,44 @@ impl<'a> TypeChecker<'a> {
                     DictKey::Expr(_) => None,
                 })
                 .collect(),
+            _ => None,
+        }
+    }
+
+    /// Marks as dictionaries the `{}` written where `expected` puts one:
+    /// `e` itself, a branch of a ternary, an element or a value of a literal.
+    /// True when there was a `{}` to look at.
+    fn settle(e: &Expr, expected: &str) -> bool {
+        let inner = optional_inner(expected);
+        let expected = inner.as_deref().unwrap_or(expected);
+        match &e.kind {
+            ExprKind::Empty(literal) => {
+                if split_type(expected).0 == "dictionary" {
+                    literal.settle(EmptyKind::Dictionary);
+                }
+                true
+            }
+            ExprKind::Ternary(_, a, b) => Self::settle(a, expected) | Self::settle(b, expected),
+            ExprKind::ArrayLit(items) => match split_type(expected) {
+                (b, args) if b == "array" && args.len() == 1 => items.iter().fold(false, |found, i| Self::settle(i, &args[0]) | found),
+                _ => false,
+            },
+            ExprKind::DictLit(entries) => match split_type(expected) {
+                (b, args) if b == "dictionary" && args.len() == 2 => entries.iter().fold(false, |found, (_, v)| Self::settle(v, &args[1]) | found),
+                _ => false,
+            },
+            _ => false,
+        }
+    }
+
+    /// What a built-in expects for argument `i`, from the type of its first.
+    fn builtin_expects(name: &str, i: usize, first: &str) -> Option<String> {
+        match (name, i) {
+            ("push", 1..) | ("insert", 2) => {
+                let (base, args) = split_type(first);
+                args.into_iter().next().filter(|_| base == "array")
+            }
+            ("assertEqual", 1) => Some(first.to_string()),
             _ => None,
         }
     }
@@ -1677,7 +1715,21 @@ impl<'a> TypeChecker<'a> {
                 let ty = canon(&written, self.index);
                 self.construct(&ty, fields, e.line)
             }
+            ExprKind::Empty(_) => {
+                let Some(t) = expected else { return "array<?>".into() };
+                Self::settle(e, t);
+                let inner = optional_inner(t);
+                let t = inner.as_deref().unwrap_or(t);
+                match split_type(t) {
+                    (b, _) if b == "dictionary" => t.to_string(),
+                    (b, args) if b == "array" && !args.is_empty() => format!("array<{}>", args[0]),
+                    _ => "array<?>".into(),
+                }
+            }
             ExprKind::ArrayLit(items) => {
+                if let Some(t) = expected {
+                    Self::settle(e, t);
+                }
                 let element = expected
                     .map(split_type)
                     .filter(|(b, _)| b == "array")
@@ -1692,11 +1744,6 @@ impl<'a> TypeChecker<'a> {
                         first = Some(t);
                     }
                 }
-                if let Some((b, _)) = expected.map(split_type) {
-                    if b == "dictionary" && items.is_empty() {
-                        return expected.unwrap().to_string();
-                    }
-                }
                 match (element, first) {
                     (Some(el), _) => format!("array<{}>", el),
                     (None, Some(f)) if items.len() == 1 || f != UNKNOWN => format!("array<{}>", f),
@@ -1704,6 +1751,9 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             ExprKind::DictLit(entries) => {
+                if let Some(t) = expected {
+                    Self::settle(e, t);
+                }
                 for (k, v) in entries {
                     if let DictKey::Expr(k) = k {
                         self.expr(k, None);
@@ -1715,9 +1765,17 @@ impl<'a> TypeChecker<'a> {
             ExprKind::TypedCollection(ty, items) => {
                 let t = canon(&ty.render(), self.index);
                 let element = split_type(&t).1.first().cloned();
+                // `array<T>({ ... })`: one literal is the whole collection.
+                let whole = match items.as_slice() {
+                    [item] if matches!(item.kind, ExprKind::Empty(_) | ExprKind::ArrayLit(_) | ExprKind::DictLit(_)) => {
+                        Self::settle(item, &t);
+                        true
+                    }
+                    _ => false,
+                };
                 for item in items {
-                    let it = self.expr(item, element.as_deref());
-                    if items.len() > 1 || !matches!(item.kind, ExprKind::ArrayLit(_) | ExprKind::DictLit(_)) {
+                    let it = self.expr(item, element.as_deref().filter(|_| !whole));
+                    if !whole {
                         if let Some(el) = &element {
                             if split_type(&t).0 == "array" {
                                 self.mismatch(item.line, "", "array element", el, &it);
@@ -1756,8 +1814,10 @@ impl<'a> TypeChecker<'a> {
                 }
             }
             ExprKind::Typed(ty, inner) => {
+                let t = canon(&ty.render(), self.index);
+                Self::settle(inner, &t);
                 self.expr(inner, None);
-                canon(&ty.render(), self.index)
+                t
             }
             ExprKind::Is(inner, types, negate) => {
                 let value = self.expr(inner, None);
@@ -1999,7 +2059,12 @@ impl<'a> TypeChecker<'a> {
                         return UNKNOWN.into();
                     }
                 }
-                let arg_types: Vec<String> = args.iter().map(|a| self.expr(a, None)).collect();
+                let mut arg_types: Vec<String> = Vec::with_capacity(args.len());
+                for (i, a) in args.iter().enumerate() {
+                    // `push(many, {})`: a `{}` takes the type the array holds.
+                    let wanted = arg_types.first().and_then(|first| Self::builtin_expects(n, i, first)).filter(|t| Self::settle(a, t));
+                    arg_types.push(self.expr(a, wanted.as_deref()));
+                }
                 // `Vector3(1, 2, 3)`
                 if self.index.find(n).is_none() {
                     if let Some((_, def)) = self.index.visible(n) {
@@ -2037,6 +2102,15 @@ impl<'a> TypeChecker<'a> {
                     if let Some(s) = linked.find(name).filter(|s| s.kind == SymKind::Function) {
                         let s = s.clone();
                         return self.call_sym(e, &s, linked, args);
+                    }
+                    // A variable of the other file that holds a function.
+                    if let Some(t) = linked.find(name).filter(|s| s.kind == SymKind::Variable).and_then(|s| s.ty.as_deref()) {
+                        let (base, params) = split_type(&canon(t, linked));
+                        if base == "func" {
+                            for (a, p) in args.iter().zip(params.split_last().map(|(_, p)| p).unwrap_or_default()) {
+                                Self::settle(a, p);
+                            }
+                        }
                     }
                     for a in args {
                         self.expr(a, None);

@@ -101,7 +101,7 @@ impl Repl {
         if !errors.is_empty() {
             return Some(errors.join("\n"));
         }
-        match self.interp.repl_run(&self.session, text) {
+        match self.interp.repl_run(&self.session, text, &candidate) {
             Ok(shown) => {
                 self.source = candidate;
                 shown
@@ -213,6 +213,12 @@ mod tests {
         assert_eq!(out[1], "3");
         assert_eq!(out[2], "(session cleared)");
         assert!(out[3].contains("'p' is not defined"), "{:?}", out);
+    }
+
+    #[test]
+    fn an_empty_literal_takes_the_type_of_an_earlier_entry() {
+        let out = session("dictionary<string, bool> d = { x = true }\nd = {}\nfind(d, \"x\")\nauto a = {}\nfind(a, 1)\n");
+        assert_eq!(out, ["{}", "false", "-1"]);
     }
 
     #[test]

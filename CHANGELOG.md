@@ -20,6 +20,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ### Correções
 - Comparar um objeto com outro de um def que herda dele (`animal == gato`) não dá mais o erro "is always false".
 - Dentro de `while (item != null)`, `item = item.Next` não é mais erro quando `Next` é `optional`.
+- `{}` vira um dicionário vazio em todo lugar que espera um dicionário (`seen = {}`, `mapa["a"] = {}`, `Take({})`, `return {}`, `push(lista, {})`, campos `optional`), e não só na declaração. Antes virava um array vazio, tanto no interpretador quanto no programa compilado.
 
 ## 0.1.2 - 2026-12-10
 

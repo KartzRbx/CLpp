@@ -681,6 +681,13 @@ fn check(files: &[String]) -> bool {
     errors == 0
 }
 
+/// `Sys.emptyLiterals`: what the type checker says each `{}` of a file is.
+fn empty_literals(file: &str) -> Result<String, String> {
+    let text = std::fs::read_to_string(file).map_err(|e| format!("cannot read '{}': {}", file, e))?;
+    let dictionaries = analysis::empty_dictionaries(Path::new(file), &text, &|p: &Path| std::fs::read_to_string(p).ok());
+    Ok(dictionaries.iter().map(|d| if *d { 'd' } else { 'a' }).collect())
+}
+
 fn real_main() -> ExitCode {
     // The std library written in CL++ (std/vec.clp...): the self-hosted
     // compiler and the programs it runs find it through CLPP_STD.
@@ -689,6 +696,7 @@ fn real_main() -> ExitCode {
             std::env::set_var("CLPP_STD", dir);
         }
     }
+    let _ = stdlib::EMPTY_LITERALS.set(empty_literals);
     let argv: Vec<String> = std::env::args().skip(1).collect();
     match argv.first().map(String::as_str) {
         None | Some("-h") | Some("--help") => usage(),
@@ -843,6 +851,17 @@ fn real_main() -> ExitCode {
                 ExitCode::FAILURE
             }
         }
+        // For the compiler running on clpp-vm, which has no type checker.
+        Some("empty-literals") if argv.len() == 2 => match empty_literals(&argv[1]) {
+            Ok(kinds) => {
+                println!("{}", kinds);
+                ExitCode::SUCCESS
+            }
+            Err(message) => {
+                eprintln!("{}", message);
+                ExitCode::FAILURE
+            }
+        },
         Some("--no-check") if argv.len() > 1 => match run(Path::new(&argv[1]), argv[2..].to_vec()) {
             Ok(()) => ExitCode::SUCCESS,
             Err(message) => {

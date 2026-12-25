@@ -1,5 +1,6 @@
 //! Syntax tree used by the stage-0 interpreter.
 
+use std::cell::Cell;
 use std::rc::Rc;
 
 /// 1-based source position of a name.
@@ -49,6 +50,48 @@ pub enum DictKey {
     Expr(Expr),
 }
 
+/// What a `{}` creates. The parser knows it next to a declared type
+/// (`dictionary<string, bool> seen = {}`); everywhere else the type checker
+/// finds it (see `analysis::settle_empties`), since it depends on the types
+/// around the literal. Copies of the expression share it.
+#[derive(Debug)]
+pub struct EmptyLiteral {
+    /// Grows along the source: tells the literals of a file apart.
+    pub order: u32,
+    kind: Cell<EmptyKind>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EmptyKind {
+    /// Not known yet; runs as an array.
+    Open,
+    Array,
+    Dictionary,
+}
+
+impl EmptyLiteral {
+    pub fn new(order: u32) -> EmptyLiteral {
+        EmptyLiteral { order, kind: Cell::new(EmptyKind::Open) }
+    }
+    pub fn kind(&self) -> EmptyKind {
+        self.kind.get()
+    }
+    pub fn settle(&self, kind: EmptyKind) {
+        self.kind.set(kind);
+    }
+}
+
+/// `array<number> xs = {}`: a literal right after its declared type.
+pub fn settle_declared(ty: &TypeName, value: &Expr) {
+    if let ExprKind::Empty(literal) = &value.kind {
+        match ty.base.as_str() {
+            "array" => literal.settle(EmptyKind::Array),
+            "dictionary" => literal.settle(EmptyKind::Dictionary),
+            _ => {}
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub enum ExprKind {
     Int(i64),
@@ -69,6 +112,8 @@ pub enum ExprKind {
     Ternary(Box<Expr>, Box<Expr>, Box<Expr>),
     New(Box<Expr>, Vec<(String, Expr)>),
     ArrayLit(Vec<Expr>),
+    /// `{}`: an empty array, or an empty dictionary where one is expected.
+    Empty(Rc<EmptyLiteral>),
     DictLit(Vec<(DictKey, Expr)>),
     /// `array<T>(...)` / `dictionary<K, V>(...)`.
     TypedCollection(TypeName, Vec<Expr>),

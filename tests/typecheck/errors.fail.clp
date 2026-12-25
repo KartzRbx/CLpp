@@ -454,3 +454,16 @@ void TypedApply(func<bool, number> f) {
 string machineCpu = Sys.cpuUsage()  << expect: 'machineCpu': expected string, got float
 Notify.send("only a title")  << expect: send expects 2 argument(s), got 1
 number machineAnswer = Notify.ask("Title", "Question?")  << expect: 'machineAnswer': expected number, got bool
+
+<< `{}` is a dictionary where one is expected, also inside optional and push.
+def EmptyHolder {
+    optional<dictionary<string, bool>> Maybe
+    void Clear() {
+        @Maybe = {}
+    }
+}
+array<dictionary<string, bool>> emptyMany = {}
+push(emptyMany, {})
+push(emptyMany, "x")  << expect: pushed value: expected dictionary<string, bool>, got string
+dictionary<string, bool> emptyWrong = {}
+emptyWrong = "x"  << expect: assignment: expected dictionary<string, bool>, got string

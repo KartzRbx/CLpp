@@ -55,6 +55,11 @@ pub fn typeof_path(e: &Expr) -> Option<String> {
 
 const OPERATOR_WORDS: &[&str] = &["and", "or", "not", "in", "shl", "shr", "as", "true", "false", "null"];
 
+thread_local! {
+    /// The next `EmptyLiteral::order`.
+    static EMPTIES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
 pub fn parse(tokens: Vec<Token>, file: &str, default_name: &str) -> PResult<Program> {
     let (program, mut errors) = parse_all(tokens, file, default_name);
     if errors.is_empty() {
@@ -560,6 +565,7 @@ impl<'a> Parser<'a> {
                 methods.push(decl);
             } else {
                 let default = if self.eat_sym("=") { Some(self.expr(0)?) } else { None };
+                default.iter().for_each(|d| settle_declared(&ty, d));
                 self.terminator("field")?;
                 fields.push(FieldDecl { name: member, ty, default, pos: member_pos, visibility });
                 self.unused_attributes()?;
@@ -926,6 +932,9 @@ impl<'a> Parser<'a> {
         let init = if self.eat_sym("=") { Some(self.expr(0)?) } else { None };
         if is_const && init.is_none() {
             return self.error(&format!("const declaration '{}' requires an initializer", name));
+        }
+        if let (Some(t), Some(e)) = (&ty, &init) {
+            settle_declared(t, e);
         }
         self.terminator("variable declaration")?;
         Ok(Stmt { kind: StmtKind::Var { name, ty, init, pos, is_const }, line })
@@ -1547,6 +1556,9 @@ impl<'a> Parser<'a> {
                     }
                 }
                 self.expect_sym(")")?;
+                if let [whole] = args.as_slice() {
+                    settle_declared(&ty, whole);
+                }
                 return mk(ExprKind::TypedCollection(ty, args));
             }
             if t.text == "new" && self.at(self.pos + 1).kind == Tk::Ident {
@@ -1616,6 +1628,11 @@ impl<'a> Parser<'a> {
             }
             self.expect_sym("}")?;
             return Ok(Expr { kind: ExprKind::DictLit(entries), line });
+        }
+
+        if self.eat_sym("}") {
+            let order = EMPTIES.with(|n| n.replace(n.get().wrapping_add(1)));
+            return Ok(Expr { kind: ExprKind::Empty(Rc::new(EmptyLiteral::new(order))), line });
         }
 
         let mut items = Vec::new();

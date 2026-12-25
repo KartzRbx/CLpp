@@ -1335,6 +1335,7 @@
 @7ec8bfda8a **Erros:** um erro dentro do bloco interrompe o build (ou o programa, antes de começar) com `comptime failed: ...` e a linha do bloco.
 @a9d45e8afe O código chamado pelo bloco roda antes do código de nível superior de qualquer arquivo, então as variáveis globais que ele lê ainda não têm valor.
 @5b4ad70b76 Usada pelo compilador para o `comptime`: roda um bytecode cujo __main guarda um valor na global __comptime e devolve as instruções que carregam esse valor (LOADI r0 42; um array é montado e congelado, uma instrução por linha), ou um erro.
+@16532b4664 Usada pelo compilador: um caractere para cada `{}` de um arquivo CL++, na ordem: "d" onde os tipos em volta esperam um dicionário, "a" nos outros lugares.
 @be709c6511 CL++ Atributos
 @a6652617f2 Atributos
 @0d5ad10273 Um atributo é um `!palavra` na linha acima de uma função ou de um método. Ele conta algo sobre a função para o verificador e para as ferramentas; nunca muda o que o programa faz. A CL++ tem três.

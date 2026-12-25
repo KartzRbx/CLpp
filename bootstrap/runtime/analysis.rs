@@ -2681,6 +2681,7 @@ impl<'a> Checker<'a> {
                     self.check_type_word(ty, e.line);
                 }
             }
+            ExprKind::Empty(_) => {}
             ExprKind::ArrayLit(items) | ExprKind::TypedCollection(_, items) => {
                 for i in items {
                     self.expr(i);
@@ -2962,6 +2963,7 @@ pub fn render_expr(e: &Expr) -> String {
             }
         }
         ExprKind::ArrayLit(items) => format!("{{ {} }}", list(items)),
+        ExprKind::Empty(_) => format!("{{ {} }}", ""),
         ExprKind::DictLit(entries) => {
             let inner: Vec<String> = entries
                 .iter()
@@ -2980,6 +2982,45 @@ pub fn render_expr(e: &Expr) -> String {
         }
         ExprKind::Lambda(_) => "func (...) { ... }".into(),
         ExprKind::Comptime(_) => "comptime { ... }".into(),
+    }
+}
+
+/// Each `{}` of the program, in the order they were written.
+fn empties(program: &Program) -> Vec<Rc<EmptyLiteral>> {
+    let mut found: Vec<Rc<EmptyLiteral>> = Vec::new();
+    each_expr(program, &mut |e| {
+        if let ExprKind::Empty(literal) = &e.kind {
+            found.push(literal.clone());
+        }
+    });
+    found.sort_by_key(|l| l.order);
+    found.dedup_by_key(|l| l.order);
+    found
+}
+
+/// Whether each `{}` of the file creates a dictionary, in the order they were
+/// written: the type checker knows what is expected where each one is.
+/// Problems in the file are not reported; what they hide stays an array.
+/// The interpreter (`settle_empties`) and the compiler written in CL++
+/// (`Sys.emptyLiterals`) both ask here, so they never disagree.
+pub fn empty_dictionaries(path: &Path, text: &str, loader: Loader) -> Vec<bool> {
+    let analysis = analyze(path, text, loader);
+    analysis.program.iter().flat_map(empties).map(|l| l.kind() == EmptyKind::Dictionary).collect()
+}
+
+/// Decides every `{}` of a program about to run. `types` gives the answer of
+/// `empty_dictionaries` and is only asked when a literal is not next to its
+/// declared type, so most files are not type checked for this.
+/// It may cover more text than `program` (a REPL session): the last ones count.
+pub fn settle_empties(program: &Program, types: impl FnOnce() -> Vec<bool>) {
+    let literals = empties(program);
+    if literals.iter().all(|l| l.kind() != EmptyKind::Open) {
+        return;
+    }
+    let dictionaries = types();
+    let Some(before) = dictionaries.len().checked_sub(literals.len()) else { return };
+    for (literal, dictionary) in literals.iter().zip(&dictionaries[before..]) {
+        literal.settle(if *dictionary { EmptyKind::Dictionary } else { EmptyKind::Array });
     }
 }
 

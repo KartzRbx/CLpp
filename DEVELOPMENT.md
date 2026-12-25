@@ -34,6 +34,13 @@ Guia para quem mexe no código da linguagem. Para usar a linguagem, veja o
   (`clpp-boot check`, editor). O `src/checker/check.clp` é a versão em CL++;
   o `clpp-boot selfcheck` compara os dois e não aceita nenhum erro que o de
   Rust não dê.
+- **`{}` depende do tipo.** `x = {}` cria um array ou um dicionário conforme o
+  tipo esperado, e quem sabe isso é o verificador em Rust
+  (`analysis::empty_dictionaries`). O interpretador pergunta ao carregar o
+  arquivo, mesmo com `--no-check`; o compilador em CL++ pergunta com
+  `Sys.emptyLiterals`. Um `{}` ao lado do tipo (`array<T> x = {}`) não precisa
+  da pergunta. A `clpp-vm` não tem verificador: o compilador rodando nela chama
+  o `clpp-boot` que está na mesma pasta.
 - **Biblioteca em CL++.** `std/vec.clp` e `std/collections.clp` são linkados
   como `@clpp.vec` e `@clpp.collections`; o `clpp-boot` acha a pasta `std/`
   subindo a partir do executável (ou pela variável `CLPP_STD`).
