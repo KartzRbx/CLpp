@@ -257,6 +257,9 @@ def shown_code(code: str) -> str:
     return "".join(out)
 
 
+NO_NATIVE_CALLS = "native calls are not supported on this processor yet"
+
+
 def _run_example(code: str, lesson: str, expect_error: bool, files: dict) -> str:
     with tempfile.TemporaryDirectory() as tmp:
         tmp_path = pathlib.Path(tmp)
@@ -280,6 +283,13 @@ def _run_example(code: str, lesson: str, expect_error: bool, files: dict) -> str
             # Keep the first line of the report and its help line.
             lines = [l for l in stderr.splitlines() if l.startswith("error:") or "help:" in l]
             return stdout + "\n".join(l.strip().lstrip("= ") for l in lines)
+        if NO_NATIVE_CALLS in stderr and "--check" in sys.argv:
+            # Apple's processors: only the types are checked, as `clpp-boot test` does.
+            checked = subprocess.run([str(EXE), "check", "example.clp"], cwd=tmp, capture_output=True, text=True, encoding="utf-8", env=env)
+            if checked.returncode != 0:
+                sys.exit(f"[{lesson}] example does not type check:\n{code}\n--- error ---\n{checked.stdout}")
+            print(f"[{lesson}] not run: {NO_NATIVE_CALLS}")
+            return stdout
         if result.returncode != 0:
             sys.exit(f"[{lesson}] example failed:\n{code}\n--- error ---\n{stderr}")
         # A good example must also be clean for the type checker and the editor.
