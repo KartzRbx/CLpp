@@ -1795,3 +1795,4 @@
 @1ec3d73f38 Toca o som de notificação do sistema.
 @85721832c2 No Windows o card aparece como vindo do Windows PowerShell, que é como um programa mostra uma notificação sem instalar nada. Com a variável de ambiente `CLPP_NOTIFY=print`, cada chamada de `Notify` imprime uma linha em vez disso (útil para testes e servidores): é isso que estes exemplos mostram.
 @57330d18b7 Ela espera o clique. Sem tela (um servidor, um teste com `CLPP_NOTIFY=print`) a resposta é false.
+@8484409326 0 onde o sistema não informa (macOS).

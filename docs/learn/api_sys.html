@@ -337,8 +337,13 @@ aside.open{left:0}main{padding:14px 16px 50px}h1{font-size:32px}header nav{displ
 <p><code>dictionary&lt;string, number&gt; Sys.memory()</code>: Memory in bytes: total, used, available, swapTotal, swapUsed.</p>
 <div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">sys</span> <span class="decl">as</span> <span class="name">Sys</span>
 <span class="ty">dictionary</span><span class="oper">&lt;</span><span class="ty">string</span><span class="punct">,</span> <span class="ty">number</span><span class="oper">&gt;</span> <span class="var">mem</span> <span class="oper">=</span> <span class="ns">Sys</span><span class="punct">.</span><span class="call">memory</span>()
-<span class="ty">number</span> <span class="var">percent</span> <span class="oper">=</span> <span class="var">mem</span>[<span class="str">&quot;used&quot;</span>] <span class="oper">*</span> <span class="num">100</span> <span class="oper">/</span> <span class="var">mem</span>[<span class="str">&quot;total&quot;</span>]
-<span class="fn">post</span>(<span class="var">percent</span> <span class="oper">&gt;=</span> <span class="num">0</span> <span class="kw">and</span> <span class="var">percent</span> <span class="oper">&lt;=</span> <span class="num">100</span>)</code></pre></div><div class="output "><span>Output</span><pre>true</pre></div></div>
+<span class="comment">&lt;&lt; 0 where the system does not tell (macOS).</span>
+<span class="kw">if</span> (<span class="var">mem</span>[<span class="str">&quot;total&quot;</span>] <span class="oper">&gt;</span> <span class="num">0</span>) {
+    <span class="ty">number</span> <span class="var">percent</span> <span class="oper">=</span> <span class="var">mem</span>[<span class="str">&quot;used&quot;</span>] <span class="oper">*</span> <span class="num">100</span> <span class="oper">/</span> <span class="var">mem</span>[<span class="str">&quot;total&quot;</span>]
+    <span class="fn">post</span>(<span class="var">percent</span> <span class="oper">&lt;=</span> <span class="num">100</span>)
+}
+<span class="fn">post</span>(<span class="str">&quot;done&quot;</span>)</code></pre></div><div class="output "><span>Output</span><pre>true
+done</pre></div></div>
 <h2>Sys.uptime</h2>
 <p><code>number Sys.uptime()</code>: Seconds since the machine started.</p>
 <div class="example"><h3>Example</h3><div class="code"><button class="try" title="Edit and run this example in the playground">&#9654; Try it</button><button class="copy" title="Copy">Copy</button><pre><code><span class="decl">link</span> <span class="this">@</span><span class="prop">clpp</span><span class="punct">.</span><span class="prop">sys</span> <span class="decl">as</span> <span class="name">Sys</span>

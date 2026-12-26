@@ -38,7 +38,7 @@ MORE_EXAMPLES = {
     'sys.cpuFrequency': 'link @clpp.sys as Sys\nnumber mhz = Sys.cpuFrequency()\npost(mhz > 0 or mhz == -1)',
     'sys.cpuUsage': 'link @clpp.sys as Sys\nfloat cpu = Sys.cpuUsage()\npost(cpu >= 0 and cpu <= 100)',
     'sys.coreUsage': 'link @clpp.sys as Sys\narray<float> cores = Sys.coreUsage()\npost(len(cores) == Sys.cpuCount())',
-    'sys.memory': 'link @clpp.sys as Sys\ndictionary<string, number> mem = Sys.memory()\nnumber percent = mem["used"] * 100 / mem["total"]\npost(percent >= 0 and percent <= 100)',
+    'sys.memory': 'link @clpp.sys as Sys\ndictionary<string, number> mem = Sys.memory()\n<< 0 where the system does not tell (macOS).\nif (mem["total"] > 0) {\n    number percent = mem["used"] * 100 / mem["total"]\n    post(percent <= 100)\n}\npost("done")',
     'sys.uptime': 'link @clpp.sys as Sys\nnumber hours = Sys.uptime() / 3600\npost(hours >= 0)',
     'sys.disks': 'link @clpp.sys as Sys\nfor (dictionary<string, any> d in Sys.disks()) {\n    number free = d["available"]\n    number total = d["total"]\n    post(free <= total)\n}',
     'sys.network': 'link @clpp.sys as Sys\nSys.network()                 << the first call only sets the starting point\nfor (dictionary<string, any> n in Sys.network()) {\n    number perSecond = n["received"]\n    post(perSecond >= 0)\n}',
