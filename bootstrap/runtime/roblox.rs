@@ -706,7 +706,7 @@ Prt c = null
     #[test]
     fn a_library_needs_no_link_and_yields_to_the_file() {
         assert_eq!(problems("lib", "link @roblox.task as Task\nTask.wait(1.0)\n"), ["1: Task is already there without a link"]);
-        clean("own", "def Task {\n    string Name\n}\nTask t = Task { Name = \"a\" }\npost(t.Name)\n");
+        clean("own-task", "def Task {\n    string Name\n}\nTask t = Task { Name = \"a\" }\npost(t.Name)\n");
     }
 
     #[test]
