@@ -2223,12 +2223,17 @@ impl Interp {
             frame.scopes.push(HashMap::default());
         }
         let params_scope = frame.scopes.len() - 1;
-        for (name, value) in decl.params.iter().zip(args) {
+        for (i, (name, mut value)) in decl.params.iter().zip(args).enumerate() {
+            if let Some(ty) = decl.param_types.get(i).filter(|t| is_float_type(&t.base)) {
+                value = coerce_number("float", value, false)?;
+                frame.types.insert(name.clone(), ty.base.clone());
+            }
             frame.scopes[params_scope].insert(name.clone(), value);
         }
         self.depth += 1;
         let result = match self.run_stmts(&mut frame, &decl.body) {
             Ok(()) => Ok(Value::Null),
+            Err(Flow::Return(v)) if is_float_type(&decl.ret.base) => coerce_number("float", v, false),
             Err(Flow::Return(v)) => Ok(v),
             Err(Flow::Error(mut e)) => {
                 e.trace.push(format!("{} ({}:{})", label, frame.module.shown, decl.line));
@@ -2510,6 +2515,12 @@ fn is_literal(e: &Expr) -> bool {
         ExprKind::Unary(op, inner) => op == "-" && matches!(inner.kind, ExprKind::Int(_) | ExprKind::Float(_)),
         _ => false,
     }
+}
+
+/// Types whose parameters and return values turn whole numbers into floats, so
+/// `x / 2` never truncates. Rounding to f16/f32 only happens when stored.
+fn is_float_type(name: &str) -> bool {
+    matches!(name, "float" | "f16" | "f32" | "f64")
 }
 
 /// Converts a value to a sized numeric type (see stdlib::coerce).

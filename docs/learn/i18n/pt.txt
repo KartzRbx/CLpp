@@ -309,7 +309,7 @@
 @669ae0f483 o valor calculado não cabe
 @7408c4c12a dá a volta
 @957e13647e inteiro num tipo float
-@8fc9c27287 convertido
+@8643080a76 convertido, também em parâmetros e no `return`
 @678b709572 decimal num tipo inteiro
 @e26fa06686 erro: use `Math.round` e afins
 @eff2db5b17 arredondados para a precisão deles

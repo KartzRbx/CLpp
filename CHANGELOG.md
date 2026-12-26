@@ -18,6 +18,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 - Um def genérico de outro arquivo pode ser criado com o tipo: `Boxes.Box<number> { Value = 7 }`.
 
 ### Correções
+- Um número inteiro passado para um parâmetro `float`, ou devolvido por uma função `float`, vira `float`. Antes continuava inteiro, e `x / 2` cortava a parte decimal: `Half(5)` dava `2`, não `2.5`. Vale também para `f16`, `f32` e `f64`.
 - Uma função cujo `match` cobre todos os casos de um enum, com `return` em cada um, não precisa mais de um `return` depois dele.
 - Editor e `check`: um def acha os membros herdados mesmo quando a base está a muitos arquivos de distância. Antes, a partir do quinto, davam "has no member".
 - Comparar um objeto com outro de um def que herda dele (`animal == gato`) não dá mais o erro "is always false".

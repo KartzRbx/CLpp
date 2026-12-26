@@ -319,7 +319,7 @@ help: use Math.floor, Math.round or Math.trunc, or declare a float</pre></div></
 0.333
 -128</pre></div></div>
 <h2>Resumo</h2>
-<table class="ref"><tr><th>Situação</th><th>Resultado</th></tr><tr><td>o literal cabe</td><td>guardado como foi escrito</td></tr><tr><td>o literal não cabe</td><td>erro antes de rodar</td></tr><tr><td>o valor calculado não cabe</td><td>dá a volta</td></tr><tr><td>inteiro num tipo float</td><td>convertido</td></tr><tr><td>decimal num tipo inteiro</td><td>erro: use <code>Math.round</code> e afins</td></tr><tr><td><code>f16</code> / <code>f32</code></td><td>arredondados para a precisão deles</td></tr></table>
+<table class="ref"><tr><th>Situação</th><th>Resultado</th></tr><tr><td>o literal cabe</td><td>guardado como foi escrito</td></tr><tr><td>o literal não cabe</td><td>erro antes de rodar</td></tr><tr><td>o valor calculado não cabe</td><td>dá a volta</td></tr><tr><td>inteiro num tipo float</td><td>convertido, também em parâmetros e no <code>return</code></td></tr><tr><td>decimal num tipo inteiro</td><td>erro: use <code>Math.round</code> e afins</td></tr><tr><td><code>f16</code> / <code>f32</code></td><td>arredondados para a precisão deles</td></tr></table>
 <hr><div class="pager"><a href="numbers.html">&#10094; Anterior</a><span></span><a href="booleans.html">Próxima &#10095;</a></div><footer>Tutorial de CL++. Todos os exemplos desta página foram executados pelo clpp-boot quando o site foi gerado.</footer></main></div>
 <script>for(const b of document.querySelectorAll('.copy'))b.dataset.done='Copiado';
 for(const b of document.querySelectorAll('.copy')){b.onclick=()=>{const t=b.parentElement.querySelector('code').innerText;

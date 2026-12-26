@@ -22,6 +22,10 @@ const array<string> NUMERIC_TYPES = array<string>(
     "number", "float", "i8", "i16", "i32", "i64", "u8", "u16", "u32", "u64", "f16", "f32", "f64"
 )
 
+<< Parameters and return values of these types turn whole numbers into floats,
+<< so `x / 2` never truncates. Rounding to f16/f32 only happens when stored.
+const array<string> FLOAT_TYPES = array<string>("float", "f16", "f32", "f64")
+
 const array<string> BUILTINS = array<string>(
     "post", "warn", "report", "len", "push", "pop", "insert", "remove", "find", "sort", "args",
     "freeze", "unfreeze", "isfreeze", "assert", "assertEqual"
@@ -96,6 +100,8 @@ export def Generator {
     number LastLine
     bool InMethod
     bool InMain
+    << The function being compiled returns a float type.
+    bool ReturnsFloat
 
     << ------------------------------------------------------------ output
 
@@ -949,6 +955,7 @@ export def Generator {
         @LastLine = -1
         @InMethod = isMethod
         @InMain = isMain
+        @ReturnsFloat = false
         @PushScope()
     }
 
@@ -968,9 +975,29 @@ export def Generator {
         push(@Lines, ".end")
     }
 
+    void Parameter(Ast.Node node, bool converts) {
+        number register = @Alloc()
+        if (converts and find(FLOAT_TYPES, node.TypeName) >= 0) {
+            @DeclareTyped(node.Name, register, node.TypeName)
+            @Convert(register, "float", false)
+        } else {
+            @Declare(node.Name, register)
+        }
+    }
+
+    << The value of a `return`, in a register.
+    number Returned(Ast.Node value) {
+        number register = @Operand(value)
+        if (@ReturnsFloat) {
+            @Convert(register, "float", false)
+        }
+        return register
+    }
+
     void Function(Ast.Node function, string owner) {
         bool isMethod = owner != ""
         @BeginFunction(isMethod, false)
+        @ReturnsFloat = find(FLOAT_TYPES, function.TypeName) >= 0
         number parameters = 0
         if (isMethod) {
             @Alloc()
@@ -981,7 +1008,7 @@ export def Generator {
         string signature = @CType(function.TypeName, "") .: ":"
         for (Ast.Node child in function.Children) {
             if (child.Kind == Ast.NodeKind::Parameter) {
-                @Declare(child.Name, @Alloc())
+                @Parameter(child, function.Extern == "")
                 if (parameters > 0) {
                     signature = signature .: ","
                 }
@@ -1059,6 +1086,9 @@ export def Generator {
                     number value = @Alloc()
                     if (len(node.Children) > 0) {
                         @Expression(node.Children[0], value)
+                        if (@ReturnsFloat) {
+                            @Convert(value, "float", false)
+                        }
                     }
                     number savedTry = @TryDepth
                     @LeaveDefers(0)
@@ -1074,7 +1104,7 @@ export def Generator {
                     @Emit("SETG " .: @Q("__return") .: " r" .: @Operand(node.Children[0]))
                     @Emit("RETN")
                 } else {
-                    @Emit("RET r" .: @Operand(node.Children[0]))
+                    @Emit("RET r" .: @Returned(node.Children[0]))
                 }
                 @Next = mark
             }
@@ -1470,6 +1500,7 @@ export def Generator {
         number savedTry = @TryDepth
         number savedLine = @LastLine
         bool savedMain = @InMain
+        bool savedFloat = @ReturnsFloat
 
         @LambdaCount += 1
         string name = @Q("lambda" .: @LambdaCount)
@@ -1485,9 +1516,10 @@ export def Generator {
             parameters += 1
             k += 1
         }
+        @ReturnsFloat = find(FLOAT_TYPES, node.TypeName) >= 0
         for (Ast.Node child in node.Children) {
             if (child.Kind == Ast.NodeKind::Parameter) {
-                @Declare(child.Name, @Alloc())
+                @Parameter(child, true)
                 parameters += 1
             }
         }
@@ -1506,6 +1538,7 @@ export def Generator {
         @TryDepth = savedTry
         @LastLine = savedLine
         @InMain = savedMain
+        @ReturnsFloat = savedFloat
         @InMethod = method
 
         number base = @Next
@@ -1544,6 +1577,7 @@ export def Generator {
         number savedTry = @TryDepth
         number savedLine = @LastLine
         bool savedMain = @InMain
+        bool savedFloat = @ReturnsFloat
         bool savedMethod = @InMethod
 
         string name = @Q("comptime" .: len(@Modules.Comptimes))
@@ -1568,6 +1602,7 @@ export def Generator {
         @TryDepth = savedTry
         @LastLine = savedLine
         @InMain = savedMain
+        @ReturnsFloat = savedFloat
         @InMethod = savedMethod
         @Emit("CALL r" .: target .: " " .: name .: " r" .: target .: " 0")
     }
