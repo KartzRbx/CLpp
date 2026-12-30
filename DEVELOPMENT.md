@@ -36,11 +36,16 @@ Guia para quem mexe no código da linguagem. Para usar a linguagem, veja o
   Rust não dê.
 - **`{}` depende do tipo.** `x = {}` cria um array ou um dicionário conforme o
   tipo esperado, e quem sabe isso é o verificador em Rust
-  (`analysis::empty_dictionaries`). O interpretador pergunta ao carregar o
+  (`analysis::settled`). O interpretador pergunta ao carregar o
   arquivo, mesmo com `--no-check`; o compilador em CL++ pergunta com
   `Sys.emptyLiterals`. Um `{}` ao lado do tipo (`array<T> x = {}`) não precisa
   da pergunta. A `clpp-vm` não tem verificador: o compilador rodando nela chama
   o `clpp-boot` que está na mesma pasta.
+- **Inteiro em lugar `float` depende do tipo.** `push(fs, 3)` guarda `3.0` se
+  `fs` é um `array<float>`. O verificador em Rust marca cada lugar assim
+  (`ast::Site`): o interpretador lê a marca, e o compilador em CL++ pergunta com
+  `Sys.floatSites`. Os dois parsers precisam contar os mesmos lugares, na mesma
+  ordem (`placed` em `parse.rs`, `FindSites` em `codegen.clp`).
 - **Biblioteca em CL++.** `std/vec.clp` e `std/collections.clp` são linkados
   como `@clpp.vec` e `@clpp.collections`; o `clpp-boot` acha a pasta `std/`
   subindo a partir do executável (ou pela variável `CLPP_STD`).

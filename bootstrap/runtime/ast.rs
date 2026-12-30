@@ -33,6 +33,16 @@ pub fn show_typeof(text: &str) -> String {
     out
 }
 
+/// How a parameter, a loop variable or a return value of this type converts:
+/// "float", or "float?" for `optional<float>`, where null stays null.
+pub fn float_place(ty: &TypeName) -> Option<&'static str> {
+    let float = |name: &str| matches!(name, "float" | "f16" | "f32" | "f64");
+    if float(&ty.base) {
+        return Some("float");
+    }
+    (ty.base == "optional" && ty.args.first().is_some_and(|t| float(&t.base))).then_some("float?")
+}
+
 impl TypeName {
     pub fn render(&self) -> String {
         if self.args.is_empty() {
@@ -52,7 +62,7 @@ pub enum DictKey {
 
 /// What a `{}` creates. The parser knows it next to a declared type
 /// (`dictionary<string, bool> seen = {}`); everywhere else the type checker
-/// finds it (see `analysis::settle_empties`), since it depends on the types
+/// finds it (see `analysis::settle`), since it depends on the types
 /// around the literal. Copies of the expression share it.
 #[derive(Debug)]
 pub struct EmptyLiteral {
@@ -135,6 +145,32 @@ pub enum ExprKind {
 pub struct Expr {
     pub kind: ExprKind,
     pub line: usize,
+    /// Set where the value goes into a collection or an enum field.
+    pub site: Option<Rc<Site>>,
+}
+
+/// A place whose type only the type checker knows: an element of a literal,
+/// the value of `list[i] = value`, an argument of `push` / `insert`, a field of
+/// an enum variant or what a `for (float x in ...)` loops over. Where a float is expected, a whole number becomes one
+/// (see `analysis::settle`). Copies of the expression share it.
+#[derive(Debug)]
+pub struct Site {
+    /// Grows along the source: tells the sites of a file apart.
+    pub order: u32,
+    pub float: Cell<bool>,
+}
+
+impl Expr {
+    /// Says whether a whole number given here becomes a float.
+    pub fn settle_float(&self, float: bool) {
+        if let Some(site) = &self.site {
+            site.float.set(float);
+        }
+    }
+
+    pub fn becomes_float(&self) -> bool {
+        self.site.as_ref().is_some_and(|s| s.float.get())
+    }
 }
 
 #[derive(Debug, Clone)]

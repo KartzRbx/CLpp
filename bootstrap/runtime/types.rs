@@ -509,7 +509,7 @@ impl<'a> TypeChecker<'a> {
     /// `Shape::Circle(2.0)`: one value per field, each of its field's type.
     fn variant_call(&mut self, e: &Expr, base: &Expr, variant: &str, args: &[Expr]) -> Option<String> {
         let saved = std::mem::replace(&mut self.in_pattern, true);
-        let et = self.expr(&Expr { kind: ExprKind::Scope(Box::new(base.clone()), variant.to_string()), line: e.line }, None);
+        let et = self.expr(&Expr { kind: ExprKind::Scope(Box::new(base.clone()), variant.to_string()), line: e.line, site: None }, None);
         self.in_pattern = saved;
         let v = self.variant_sym(&et, variant)?;
         let enum_name = et.split_once('@').map(|(n, _)| n.to_string()).unwrap_or_default();
@@ -526,6 +526,7 @@ impl<'a> TypeChecker<'a> {
             let want = canon(field.ty.as_deref().unwrap_or(UNKNOWN), ctx);
             let got = self.expr(arg, Some(&want));
             self.mismatch(arg.line, variant, &format!("field '{}' of {}::{}", field.name, enum_name, variant), &want, &got);
+            Self::settle_float(arg, &want, &got);
         }
         for arg in args.iter().skip(v.children.len()) {
             self.expr(arg, None);
@@ -726,7 +727,7 @@ impl<'a> TypeChecker<'a> {
             // `if (shape:is<Circle>)`: shape is a Circle inside.
             ExprKind::Is(inner, types, false) => self.narrowed_to(inner, types),
             // `if (ctx)` is `if (ctx != null)`; `if (box.Item)` too.
-            ExprKind::Ident(_) | ExprKind::Member(..) => self.null_compared(cond, &Expr { kind: ExprKind::Null, line: cond.line }),
+            ExprKind::Ident(_) | ExprKind::Member(..) => self.null_compared(cond, &Expr { kind: ExprKind::Null, line: cond.line, site: None }),
             _ => Vec::new(),
         }
     }
@@ -947,7 +948,7 @@ impl<'a> TypeChecker<'a> {
                                 if let Some((base, variant, names)) = crate::ast::variant_pattern(p) {
                                     // `Shape::Circle(r)`: r gets the field's type.
                                     let saved = std::mem::replace(&mut self.in_pattern, true);
-                                    let pt = self.expr(&Expr { kind: ExprKind::Scope(Box::new(base.clone()), variant.to_string()), line: p.line }, Some(&st));
+                                    let pt = self.expr(&Expr { kind: ExprKind::Scope(Box::new(base.clone()), variant.to_string()), line: p.line, site: None }, Some(&st));
                                     self.in_pattern = saved;
                                     if !assignable(&st, &pt) && !assignable(&pt, &st) {
                                         self.error(p.line, "", format!("match case is {}, but the value is {}", show(&pt), show(&st)), None);
@@ -1020,6 +1021,7 @@ impl<'a> TypeChecker<'a> {
             }
             StmtKind::ForIn { name, ty, iterable, body, pos } => {
                 let mut it = self.expr(iterable, None);
+                let from_array = split_type(&it).0 == "array";
                 // A def with `array<T> Items()` loops over what Items returns.
                 if self.def_sym(&it).is_some() {
                     match self.member_of_quiet(&it, "Items") {
@@ -1067,6 +1069,9 @@ impl<'a> TypeChecker<'a> {
                     if roblox::type_name(&element).is_none() || !self.is_subclass(d, &element) {
                         self.mismatch(s.line, name, &format!("loop variable '{}'", name), d, &element);
                     }
+                }
+                if let Some(d) = &declared {
+                    Self::settle_float(iterable, d, if from_array { &element } else { UNKNOWN });
                 }
                 if declared.is_none() {
                     self.record(*pos, &element);
@@ -1405,6 +1410,7 @@ impl<'a> TypeChecker<'a> {
 
     /// Marks as dictionaries the `{}` written where `expected` puts one:
     /// `e` itself, a branch of a ternary, an element or a value of a literal.
+    /// Also marks the elements that become floats: `{ 1, 3 }` in an `array<float>`.
     /// True when there was a `{}` to look at.
     fn settle(e: &Expr, expected: &str) -> bool {
         let inner = optional_inner(expected);
@@ -1418,14 +1424,33 @@ impl<'a> TypeChecker<'a> {
             }
             ExprKind::Ternary(_, a, b) => Self::settle(a, expected) | Self::settle(b, expected),
             ExprKind::ArrayLit(items) => match split_type(expected) {
-                (b, args) if b == "array" && args.len() == 1 => items.iter().fold(false, |found, i| Self::settle(i, &args[0]) | found),
+                (b, args) if b == "array" && args.len() == 1 => items.iter().fold(false, |found, i| {
+                    Self::settle_float(i, &args[0], UNKNOWN);
+                    Self::settle(i, &args[0]) | found
+                }),
                 _ => false,
             },
             ExprKind::DictLit(entries) => match split_type(expected) {
-                (b, args) if b == "dictionary" && args.len() == 2 => entries.iter().fold(false, |found, (_, v)| Self::settle(v, &args[1]) | found),
+                (b, args) if b == "dictionary" && args.len() == 2 => entries.iter().fold(false, |found, (_, v)| {
+                    Self::settle_float(v, &args[1], UNKNOWN);
+                    Self::settle(v, &args[1]) | found
+                }),
                 _ => false,
             },
             _ => false,
+        }
+    }
+
+    /// A value of type `actual` goes where `expected` is: a whole number
+    /// becomes a float there when that is a float type (or an optional one).
+    /// Nothing to convert when the value is a float already.
+    fn settle_float(e: &Expr, expected: &str, actual: &str) {
+        let float_place = |t: &str| is_float(optional_inner(t).as_deref().unwrap_or(t));
+        if float_place(expected) {
+            // A call or a member may give a whole number under a float type
+            // (native functions, fields of a generic def).
+            let sure = float_place(actual) && !matches!(e.kind, ExprKind::Call(..) | ExprKind::Member(..));
+            e.settle_float(!sure);
         }
     }
 
@@ -1679,6 +1704,7 @@ impl<'a> TypeChecker<'a> {
                         }
                     }
                     self.mismatch(e.line, &anchor, "assignment", &tt, &vt);
+                    Self::settle_float(value, &tt, &vt);
                     tt
                 } else {
                     let vt = self.expr(value, None);
@@ -1743,6 +1769,7 @@ impl<'a> TypeChecker<'a> {
                     let t = self.expr(item, element.as_deref());
                     if let Some(el) = &element {
                         self.mismatch(item.line, "", "array element", el, &t);
+                        Self::settle_float(item, el, &t);
                     }
                     if first.is_none() {
                         first = Some(t);
@@ -1782,6 +1809,7 @@ impl<'a> TypeChecker<'a> {
                     if !whole {
                         if let Some(el) = &element {
                             if split_type(&t).0 == "array" {
+                                Self::settle_float(item, el, &it);
                                 self.mismatch(item.line, "", "array element", el, &it);
                             }
                         }
@@ -2066,8 +2094,13 @@ impl<'a> TypeChecker<'a> {
                 let mut arg_types: Vec<String> = Vec::with_capacity(args.len());
                 for (i, a) in args.iter().enumerate() {
                     // `push(many, {})`: a `{}` takes the type the array holds.
-                    let wanted = arg_types.first().and_then(|first| Self::builtin_expects(n, i, first)).filter(|t| Self::settle(a, t));
-                    arg_types.push(self.expr(a, wanted.as_deref()));
+                    let holds = arg_types.first().and_then(|first| Self::builtin_expects(n, i, first));
+                    let wanted = holds.as_deref().filter(|t| Self::settle(a, t));
+                    let given = self.expr(a, wanted);
+                    if let Some(t) = &holds {
+                        Self::settle_float(a, t, &given);
+                    }
+                    arg_types.push(given);
                 }
                 // `Vector3(1, 2, 3)`
                 if self.index.find(n).is_none() {

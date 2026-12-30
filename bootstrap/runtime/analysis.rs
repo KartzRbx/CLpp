@@ -1474,7 +1474,7 @@ pub fn build_index(path: &Path, program: &Program, text: &str) -> FileIndex {
             }
             // `return { Teste = func() -> void { ... }, Version = 2 }` at the
             // top level: the table's keys are members of the module.
-            Item::Stmt(Stmt { kind: StmtKind::Return(Some(Expr { kind: ExprKind::DictLit(entries), line })), .. }) => {
+            Item::Stmt(Stmt { kind: StmtKind::Return(Some(Expr { kind: ExprKind::DictLit(entries), line, .. })), .. }) => {
                 for (key, value) in entries {
                     let name = match key {
                         DictKey::Name(n) => n.clone(),
@@ -2918,7 +2918,7 @@ pub fn var_signature(ty: &str, name: &str, init: Option<&Expr>) -> String {
         // `Player p = { Name = "Ada" }`: the literal creates the declared def.
         Some(e) if !collection => match crate::types::TypeChecker::literal_fields(e) {
             Some(fields) => {
-                let fake = Expr { kind: ExprKind::New(Box::new(Expr { kind: ExprKind::Ident(String::new()), line: e.line }), fields), line: e.line };
+                let fake = Expr { kind: ExprKind::New(Box::new(Expr { kind: ExprKind::Ident(String::new()), line: e.line, site: None }), fields), line: e.line, site: None };
                 format!("{} {} = {}", ty, name, render_new(&fake, 0).trim_start())
             }
             None => format!("{} {}", ty, name),
@@ -3021,29 +3021,102 @@ fn empties(program: &Program) -> Vec<Rc<EmptyLiteral>> {
     found
 }
 
-/// Whether each `{}` of the file creates a dictionary, in the order they were
-/// written: the type checker knows what is expected where each one is.
-/// Problems in the file are not reported; what they hide stays an array.
-/// The interpreter (`settle_empties`) and the compiler written in CL++
-/// (`Sys.emptyLiterals`) both ask here, so they never disagree.
-pub fn empty_dictionaries(path: &Path, text: &str, loader: Loader) -> Vec<bool> {
-    let analysis = analyze(path, text, loader);
-    analysis.program.iter().flat_map(empties).map(|l| l.kind() == EmptyKind::Dictionary).collect()
+/// Each site of the program (see `ast::Site`), in the order they were written.
+fn sites(program: &Program) -> Vec<Rc<Site>> {
+    let mut found: Vec<Rc<Site>> = Vec::new();
+    each_expr(program, &mut |e| found.extend(e.site.clone()));
+    found.sort_by_key(|s| s.order);
+    found.dedup_by_key(|s| s.order);
+    found
 }
 
-/// Decides every `{}` of a program about to run. `types` gives the answer of
-/// `empty_dictionaries` and is only asked when a literal is not next to its
-/// declared type, so most files are not type checked for this.
-/// It may cover more text than `program` (a REPL session): the last ones count.
-pub fn settle_empties(program: &Program, types: impl FnOnce() -> Vec<bool>) {
+/// Whether the file, or one it links, writes a float type or a float: without
+/// one no site is a float place, and most files need no type check for it.
+fn mentions_floats(path: &Path, text: &str, loader: Loader) -> bool {
+    type Found = (bool, Vec<PathBuf>);
+    thread_local! {
+        static LINKED_FILES: std::cell::RefCell<HashMap<PathBuf, Found>> = std::cell::RefCell::new(HashMap::new());
+    }
+    let look = |file: &Path, text: &str| -> Found {
+        let (tokens, program, _) = crate::macros::in_dir(file.parent(), || parse_text(text, "Module"));
+        let float = |t: &Token| t.kind == Tk::Float || t.kind == Tk::Ident && matches!(t.text.as_str(), "float" | "f16" | "f32" | "f64");
+        match program {
+            Some(p) if !tokens.iter().any(float) => {
+                let links = build_index(file, &p, text).links;
+                (false, links.into_iter().filter(|l| !l.native).map(|l| l.target).collect())
+            }
+            _ => (true, Vec::new()),
+        }
+    };
+    let (mut floats, mut queue) = look(path, text);
+    let mut seen = vec![path.to_path_buf()];
+    while let (false, Some(file)) = (floats, queue.pop()) {
+        if seen.contains(&file) {
+            continue;
+        }
+        let known = LINKED_FILES.with(|l| l.borrow().get(&file).cloned());
+        let (found, links) = known.unwrap_or_else(|| {
+            let found = loader(&file).map(|t| look(&file, &t)).unwrap_or((false, Vec::new()));
+            LINKED_FILES.with(|l| l.borrow_mut().insert(file.clone(), found.clone()));
+            found
+        });
+        floats = found;
+        queue.extend(links);
+        seen.push(file);
+    }
+    floats
+}
+
+/// What only the types around them decide, in the order they were written.
+pub struct Settled {
+    /// Whether each `{}` of the file creates a dictionary.
+    pub dictionaries: Vec<bool>,
+    /// Whether a whole number becomes a float in each site (`ast::Site`).
+    pub floats: Vec<bool>,
+}
+
+/// The type checker knows what is expected where each `{}` and each site is.
+/// Problems in the file are not reported; what they hide stays an array, or
+/// a whole number. The interpreter (`settle`) and the compiler written in
+/// CL++ (`Sys.emptyLiterals`, `Sys.floatSites`) both ask here, so they never
+/// disagree.
+pub fn settled(path: &Path, text: &str, loader: Loader) -> Settled {
+    let program = analyze(path, text, loader).program;
+    Settled {
+        dictionaries: program.iter().flat_map(empties).map(|l| l.kind() == EmptyKind::Dictionary).collect(),
+        floats: program.iter().flat_map(sites).map(|s| s.float.get()).collect(),
+    }
+}
+
+/// The `floats` of `settled`, without a type check when the file has no floats.
+pub fn float_sites(path: &Path, text: &str, loader: Loader) -> Vec<bool> {
+    if mentions_floats(path, text, loader) {
+        return settled(path, text, loader).floats;
+    }
+    let program = crate::macros::in_dir(path.parent(), || parse_text(text, "Module").1);
+    program.iter().flat_map(sites).map(|_| false).collect()
+}
+
+/// Decides every `{}` and every site of a program about to run, read from
+/// `text`. The file is only type checked when a literal is not next to its
+/// declared type, or a site may be a float place.
+/// `text` may cover more than `program` (a REPL session): the last ones count.
+pub fn settle(program: &Program, path: &Path, text: &str, loader: Loader) {
     let literals = empties(program);
-    if literals.iter().all(|l| l.kind() != EmptyKind::Open) {
+    let sites = sites(program);
+    if literals.iter().all(|l| l.kind() != EmptyKind::Open) && (sites.is_empty() || !mentions_floats(path, text, loader)) {
         return;
     }
-    let dictionaries = types();
-    let Some(before) = dictionaries.len().checked_sub(literals.len()) else { return };
-    for (literal, dictionary) in literals.iter().zip(&dictionaries[before..]) {
-        literal.settle(if *dictionary { EmptyKind::Dictionary } else { EmptyKind::Array });
+    let Settled { dictionaries, floats } = settled(path, text, loader);
+    if let Some(before) = dictionaries.len().checked_sub(literals.len()) {
+        for (literal, dictionary) in literals.iter().zip(&dictionaries[before..]) {
+            literal.settle(if *dictionary { EmptyKind::Dictionary } else { EmptyKind::Array });
+        }
+    }
+    if let Some(before) = floats.len().checked_sub(sites.len()) {
+        for (site, float) in sites.iter().zip(&floats[before..]) {
+            site.float.set(*float);
+        }
     }
 }
 

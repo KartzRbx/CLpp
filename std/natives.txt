@@ -125,6 +125,7 @@ sys|home|string Sys.home()
 sys|tempDir|string Sys.tempDir()
 sys|comptime|string Sys.comptime(string program)
 sys|emptyLiterals|string Sys.emptyLiterals(string path)
+sys|floatSites|string Sys.floatSites(string path)
 sys|newline|string Sys.newline
 sys|cpuName|string Sys.cpuName()
 sys|cpuFrequency|number Sys.cpuFrequency()

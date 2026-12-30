@@ -8,7 +8,7 @@
 #[path = "stdlib_more.rs"]
 mod more;
 #[allow(unused_imports)] // set by clpp-boot, not by clpp-vm
-pub use more::EMPTY_LITERALS;
+pub use more::{EMPTY_LITERALS, FLOAT_SITES};
 #[path = "machine.rs"]
 mod machine;
 #[path = "notify.rs"]
@@ -214,6 +214,7 @@ pub const CATALOG: &[(&str, &str, &str, &str)] = &[
     ("sys", "tempDir", "string Sys.tempDir()", "A folder for temporary files."),
     ("sys", "comptime", "string Sys.comptime(string program)", "Used by the compiler for `comptime`: runs bytecode whose __main stores a value in the global __comptime and gives the instructions that load it (LOADI r0 42; an array is built and frozen, one instruction per line), or an error."),
     ("sys", "emptyLiterals", "string Sys.emptyLiterals(string path)", "Used by the compiler: one character per `{}` of a CL++ file, in order: \"d\" where the types around it expect a dictionary, \"a\" elsewhere."),
+    ("sys", "floatSites", "string Sys.floatSites(string path)", "Used by the compiler: one character per place of a CL++ file that puts a value in a collection or an enum field, in order: \"f\" where a whole number becomes a float, \"-\" elsewhere."),
     ("sys", "newline", "string Sys.newline", "The line ending of this system: \"\\r\\n\" on Windows, \"\\n\" elsewhere."),
     ("sys", "cpuName", "string Sys.cpuName()", "The processor's model name (\"\" when unknown)."),
     ("sys", "cpuFrequency", "number Sys.cpuFrequency()", "The processor's speed in MHz (-1 when unknown)."),

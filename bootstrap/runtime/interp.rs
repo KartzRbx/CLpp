@@ -828,9 +828,7 @@ impl Interp {
         let tokens = lex::lex(text, "<repl>")?;
         let program = parse::parse(tokens, "<repl>", "repl")?;
         let module = session.module.clone();
-        crate::analysis::settle_empties(&program, || {
-            crate::analysis::empty_dictionaries(&module.path, whole, &|p: &Path| stdlib::read_file(p).ok())
-        });
+        crate::analysis::settle(&program, &module.path, whole, &|p: &Path| stdlib::read_file(p).ok());
         if let [Item::Stmt(Stmt { kind: StmtKind::Expr(e), .. })] = program.items.as_slice() {
             let prints = matches!(&e.kind, ExprKind::Call(c, _) if matches!(&c.kind, ExprKind::Ident(n) if n == "post" || n == "warn"));
             let mut frame = Frame::new(module, None);
@@ -912,9 +910,7 @@ impl Interp {
             value: None,
         }))?;
 
-        crate::analysis::settle_empties(&program, || {
-            crate::analysis::empty_dictionaries(Path::new(&shown_path(&canonical)), &source, &|p: &Path| stdlib::read_file(p).ok())
-        });
+        crate::analysis::settle(&program, Path::new(&shown_path(&canonical)), &source, &|p: &Path| stdlib::read_file(p).ok());
 
         let module = Rc::new(Module {
             name: program.module_name.clone(),
@@ -1152,8 +1148,8 @@ impl Interp {
                             return fail(format!("{}:{}: '{}' is declared more than once", file, stmt.line, name));
                         }
                         module.globals.borrow_mut().insert(name.clone(), value);
-                        if let Some(t) = ty.as_ref().filter(|t| stdlib::is_numeric_type(&t.base)) {
-                            module.types.borrow_mut().insert(name.clone(), t.base.clone());
+                        if let Some(t) = ty.as_ref().and_then(converted_type) {
+                            module.types.borrow_mut().insert(name.clone(), t.to_string());
                         }
                         if *exported {
                             module.exports.borrow_mut().insert(name.clone());
@@ -1321,8 +1317,8 @@ impl Interp {
                 } else {
                     with_const_marker(name, |marker| scope.remove(marker));
                 }
-                match ty.as_ref().filter(|t| stdlib::is_numeric_type(&t.base)) {
-                    Some(t) => frame.types.insert(name.clone(), t.base.clone()),
+                match ty.as_ref().and_then(converted_type) {
+                    Some(t) => frame.types.insert(name.clone(), t.to_string()),
                     None => frame.types.remove(name),
                 };
                 Ok(())
@@ -1364,7 +1360,7 @@ impl Interp {
                 }
                 Ok(())
             }
-            StmtKind::ForIn { name, iterable, body, .. } => {
+            StmtKind::ForIn { name, ty, iterable, body, .. } => {
                 let items: Vec<Value> = match self.eval(frame, iterable)? {
                     Value::Array(a) => a.borrow().clone(),
                     Value::Dict(d) => d.borrow().iter().map(|(k, _)| k.clone()).collect(),
@@ -1383,7 +1379,16 @@ impl Interp {
                     },
                     other => return fail(format!("cannot iterate over {}", other.type_name())),
                 };
-                for item in items {
+                let float = ty.as_ref().and_then(float_place);
+                let outer = match (float, ty.as_ref()) {
+                    (Some(place), Some(t)) => frame.types.insert(name.clone(), converted_type(t).unwrap_or(place).to_string()),
+                    _ => frame.types.remove(name),
+                };
+                let mut ended = Ok(());
+                for mut item in items {
+                    if let Some(place) = float.filter(|_| iterable.becomes_float()) {
+                        item = coerce_number(place, item, false)?;
+                    }
                     let mut scope = HashMap::default();
                     scope.insert(name.clone(), item);
                     frame.scopes.push(scope);
@@ -1392,10 +1397,18 @@ impl Interp {
                     match result {
                         Ok(()) | Err(Flow::Continue) => {}
                         Err(Flow::Break) => break,
-                        Err(other) => return Err(other),
+                        Err(other) => {
+                            ended = Err(other);
+                            break;
+                        }
                     }
                 }
-                Ok(())
+                // A variable with the same name outside of the loop.
+                match outer {
+                    Some(t) => frame.types.insert(name.clone(), t),
+                    None => frame.types.remove(name),
+                };
+                ended
             }
             StmtKind::Match(subject, arms) => {
                 let value = self.eval(frame, subject)?;
@@ -1497,8 +1510,8 @@ impl Interp {
         match init {
             Some(e) => {
                 let v = self.eval_typed(frame, e, ty)?;
-                match ty.filter(|t| stdlib::is_numeric_type(&t.base)) {
-                    Some(t) => coerce_number(&t.base, v, is_literal(e)),
+                match ty.and_then(converted_type) {
+                    Some(t) => coerce_number(t, v, is_literal(e)),
                     None => Ok(v),
                 }
             }
@@ -1526,15 +1539,15 @@ impl Interp {
             let t = if t.base == "optional" { t.args.first().unwrap_or(t) } else { t };
             let path = match t.base.split_once('.') {
                 Some((alias, name)) => Expr {
-                    kind: ExprKind::Member(Box::new(Expr { kind: ExprKind::Ident(alias.to_string()), line: e.line }), name.to_string()),
-                    line: e.line,
+                    kind: ExprKind::Member(Box::new(Expr { kind: ExprKind::Ident(alias.to_string()), line: e.line, site: None }), name.to_string()),
+                    line: e.line, site: None,
                 },
-                None => Expr { kind: ExprKind::Ident(t.base.clone()), line: e.line },
+                None => Expr { kind: ExprKind::Ident(t.base.clone()), line: e.line, site: None },
             };
             let is_def = !matches!(t.base.as_str(), "array" | "dictionary" | "string" | "bool" | "number" | "float")
                 && matches!(self.eval(frame, &path), Ok(Value::Type(_)));
             if is_def {
-                return self.eval(frame, &Expr { kind: ExprKind::New(Box::new(path), fields), line: e.line });
+                return self.eval(frame, &Expr { kind: ExprKind::New(Box::new(path), fields), line: e.line, site: None });
             }
         }
         if let (ExprKind::ArrayLit(_), Some(t)) = (&e.kind, ty) {
@@ -1602,6 +1615,16 @@ impl Interp {
             return Ok(());
         }
         fail(format!("'{}' is not defined", name))
+    }
+
+    /// A value that goes into a collection or an enum field: a whole number
+    /// becomes a float where the type checker said so (see `ast::Site`).
+    fn eval_placed(&mut self, frame: &mut Frame, e: &Expr) -> R<Value> {
+        let v = self.eval(frame, e)?;
+        Ok(match v {
+            Value::Int(i) if e.becomes_float() => Value::Float(i as f64),
+            v => v,
+        })
     }
 
     fn eval(&mut self, frame: &mut Frame, e: &Expr) -> R<Value> {
@@ -1688,7 +1711,7 @@ impl Interp {
             }
             ExprKind::Assign(op, target, value) => {
                 if op == "=" {
-                    let v = self.eval(frame, value)?;
+                    let v = self.eval_placed(frame, value)?;
                     self.store(frame, target, v.clone())?;
                     return Ok(v);
                 }
@@ -1732,8 +1755,8 @@ impl Interp {
                     };
                     let ty = info.decl.fields[index].ty.clone();
                     let mut v = self.eval_typed(frame, expr, Some(&ty))?;
-                    if stdlib::is_numeric_type(&ty.base) {
-                        v = coerce_number(&ty.base, v, is_literal(expr))?;
+                    if let Some(t) = converted_type(&ty) {
+                        v = coerce_number(t, v, is_literal(expr))?;
                     }
                     provided[index] = Some(v);
                 }
@@ -1747,10 +1770,9 @@ impl Interp {
                                 Some(expr) => {
                                     let mut def_frame = Frame::new(info.field_modules[i].clone(), None);
                                     let v = self.eval_typed(&mut def_frame, expr, Some(&field.ty))?;
-                                    if stdlib::is_numeric_type(&field.ty.base) {
-                                        coerce_number(&field.ty.base, v, is_literal(expr))?
-                                    } else {
-                                        v
+                                    match converted_type(&field.ty) {
+                                        Some(t) => coerce_number(t, v, is_literal(expr))?,
+                                        None => v,
                                     }
                                 }
                                 None => default_for(&field.ty),
@@ -1764,7 +1786,7 @@ impl Interp {
             ExprKind::ArrayLit(items) => {
                 let mut values = Vec::with_capacity(items.len());
                 for item in items {
-                    values.push(self.eval(frame, item)?);
+                    values.push(self.eval_placed(frame, item)?);
                 }
                 Ok(Value::array(values))
             }
@@ -1779,7 +1801,7 @@ impl Interp {
                         DictKey::Name(n) => Value::str(n.clone()),
                         DictKey::Expr(k) => self.eval(frame, k)?,
                     };
-                    let v = self.eval(frame, expr)?;
+                    let v = self.eval_placed(frame, expr)?;
                     if values.position(&k, values_equal).is_some() {
                         return fail(format!("duplicate dictionary key {}", to_text(&k)));
                     }
@@ -1976,7 +1998,7 @@ impl Interp {
                 }
                 let mut values = Vec::with_capacity(args.len());
                 for a in args {
-                    values.push(self.eval(frame, a)?);
+                    values.push(self.eval_placed(frame, a)?);
                 }
                 Ok(Value::array(values))
             }
@@ -2138,7 +2160,7 @@ impl Interp {
     fn eval_args(&mut self, frame: &mut Frame, arg_exprs: &[Expr]) -> R<Vec<Value>> {
         let mut args = Vec::with_capacity(arg_exprs.len());
         for a in arg_exprs {
-            args.push(self.eval(frame, a)?);
+            args.push(self.eval_placed(frame, a)?);
         }
         Ok(args)
     }
@@ -2224,17 +2246,19 @@ impl Interp {
         }
         let params_scope = frame.scopes.len() - 1;
         for (i, (name, mut value)) in decl.params.iter().zip(args).enumerate() {
-            if let Some(ty) = decl.param_types.get(i).filter(|t| is_float_type(&t.base)) {
-                value = coerce_number("float", value, false)?;
-                frame.types.insert(name.clone(), ty.base.clone());
+            if let Some((ty, place)) = decl.param_types.get(i).and_then(|t| Some((t, float_place(t)?))) {
+                value = coerce_number(place, value, false)?;
+                frame.types.insert(name.clone(), converted_type(ty).unwrap_or(place).to_string());
             }
             frame.scopes[params_scope].insert(name.clone(), value);
         }
         self.depth += 1;
         let result = match self.run_stmts(&mut frame, &decl.body) {
             Ok(()) => Ok(Value::Null),
-            Err(Flow::Return(v)) if is_float_type(&decl.ret.base) => coerce_number("float", v, false),
-            Err(Flow::Return(v)) => Ok(v),
+            Err(Flow::Return(v)) => match float_place(&decl.ret) {
+                Some(place) => coerce_number(place, v, false),
+                None => Ok(v),
+            },
             Err(Flow::Error(mut e)) => {
                 e.trace.push(format!("{} ({}:{})", label, frame.module.shown, decl.line));
                 Err(Flow::Error(e))
@@ -2517,14 +2541,22 @@ fn is_literal(e: &Expr) -> bool {
     }
 }
 
-/// Types whose parameters and return values turn whole numbers into floats, so
-/// `x / 2` never truncates. Rounding to f16/f32 only happens when stored.
-fn is_float_type(name: &str) -> bool {
-    matches!(name, "float" | "f16" | "f32" | "f64")
+/// The type a stored value is converted to: a numeric type, or "float?".
+fn converted_type(ty: &TypeName) -> Option<&str> {
+    if stdlib::is_numeric_type(&ty.base) {
+        return Some(&ty.base);
+    }
+    float_place(ty)
 }
 
 /// Converts a value to a sized numeric type (see stdlib::coerce).
 fn coerce_number(type_name: &str, v: Value, exact: bool) -> R<Value> {
+    if type_name == "float?" {
+        return Ok(match v {
+            Value::Int(i) => Value::Float(i as f64),
+            v => v,
+        });
+    }
     let s = match &v {
         Value::Int(i) => SVal::Int(*i),
         Value::Float(f) => SVal::Float(*f),
@@ -2619,8 +2651,10 @@ fn set_member(obj: &Value, name: &str, value: Value, caller_this: Option<&Rc<Obj
                         return fail(format!("field '{}' is private in {}", name, o.def.decl.name));
                     }
                 }
-                let ty = &field.ty.base;
-                let value = if stdlib::is_numeric_type(ty) { coerce_number(ty, value, false)? } else { value };
+                let value = match converted_type(&field.ty) {
+                    Some(ty) => coerce_number(ty, value, false)?,
+                    None => value,
+                };
                 o.fields.borrow_mut()[*i] = value;
                 Ok(())
             }
@@ -2905,9 +2939,9 @@ fn inherits(def: &Rc<DefInfo>, target: &Rc<DefInfo>) -> bool {
 fn type_path_expr(t: &TypeName, line: usize) -> Expr {
     match t.base.split_once('.') {
         Some((alias, name)) => Expr {
-            kind: ExprKind::Member(Box::new(Expr { kind: ExprKind::Ident(alias.to_string()), line }), name.to_string()),
-            line,
+            kind: ExprKind::Member(Box::new(Expr { kind: ExprKind::Ident(alias.to_string()), line, site: None }), name.to_string()),
+            line, site: None,
         },
-        None => Expr { kind: ExprKind::Ident(t.base.clone()), line },
+        None => Expr { kind: ExprKind::Ident(t.base.clone()), line, site: None },
     }
 }

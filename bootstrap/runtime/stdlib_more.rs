@@ -40,15 +40,18 @@ fn env_all() -> Vec<(String, String)> {
 /// The type checker's answer for `Sys.emptyLiterals`; only clpp-boot sets it.
 pub static EMPTY_LITERALS: std::sync::OnceLock<fn(&str) -> Result<String, String>> = std::sync::OnceLock::new();
 
+/// The same for `Sys.floatSites`.
+pub static FLOAT_SITES: std::sync::OnceLock<fn(&str) -> Result<String, String>> = std::sync::OnceLock::new();
+
 /// clpp-vm has no type checker: the compiler running on it (`clpp-boot
 /// bootstrap`) asks the clpp-boot next to it.
-fn empty_literals(path: &str) -> Result<String, String> {
-    if let Some(f) = EMPTY_LITERALS.get() {
+fn ask_checker(known: Option<&fn(&str) -> Result<String, String>>, command: &str, path: &str) -> Result<String, String> {
+    if let Some(f) = known {
         return f(path);
     }
     let boot = std::env::current_exe().map_err(|e| e.to_string())?.with_file_name(if cfg!(windows) { "clpp-boot.exe" } else { "clpp-boot" });
     let output = std::process::Command::new(&boot)
-        .args(["empty-literals", path])
+        .args([command, path])
         .output()
         .map_err(|e| format!("the types of '{}' need clpp-boot next to clpp-vm ({}: {})", path, boot.display(), e))?;
     if !output.status.success() {
@@ -181,7 +184,8 @@ pub fn call(module: &str, member: &str, args: &[SVal], name: &str) -> Result<SVa
             slashes(&std::env::temp_dir().to_string_lossy()).trim_end_matches('/').to_string()
         }),
         ("sys", "comptime") => SVal::Str(crate::vm::comptime_value(s(0)?).map_err(|e| format!("comptime failed: {}", e))?),
-        ("sys", "emptyLiterals") => SVal::Str(empty_literals(s(0)?).map_err(|e| format!("{}: {}", name, e))?),
+        ("sys", "emptyLiterals") => SVal::Str(ask_checker(EMPTY_LITERALS.get(), "empty-literals", s(0)?).map_err(|e| format!("{}: {}", name, e))?),
+        ("sys", "floatSites") => SVal::Str(ask_checker(FLOAT_SITES.get(), "float-sites", s(0)?).map_err(|e| format!("{}: {}", name, e))?),
         ("sys", "newline") => SVal::Str(if cfg!(windows) { "\r\n" } else { "\n" }.into()),
         // ------------------------------------------------------------ io
         ("io", "write") => {

@@ -684,8 +684,15 @@ fn check(files: &[String]) -> bool {
 /// `Sys.emptyLiterals`: what the type checker says each `{}` of a file is.
 fn empty_literals(file: &str) -> Result<String, String> {
     let text = std::fs::read_to_string(file).map_err(|e| format!("cannot read '{}': {}", file, e))?;
-    let dictionaries = analysis::empty_dictionaries(Path::new(file), &text, &|p: &Path| std::fs::read_to_string(p).ok());
-    Ok(dictionaries.iter().map(|d| if *d { 'd' } else { 'a' }).collect())
+    let settled = analysis::settled(Path::new(file), &text, &|p: &Path| std::fs::read_to_string(p).ok());
+    Ok(settled.dictionaries.iter().map(|d| if *d { 'd' } else { 'a' }).collect())
+}
+
+/// `Sys.floatSites`: where the type checker says whole numbers become floats.
+fn float_sites(file: &str) -> Result<String, String> {
+    let text = std::fs::read_to_string(file).map_err(|e| format!("cannot read '{}': {}", file, e))?;
+    let floats = analysis::float_sites(Path::new(file), &text, &|p: &Path| std::fs::read_to_string(p).ok());
+    Ok(floats.iter().map(|f| if *f { 'f' } else { '-' }).collect())
 }
 
 fn real_main() -> ExitCode {
@@ -697,6 +704,7 @@ fn real_main() -> ExitCode {
         }
     }
     let _ = stdlib::EMPTY_LITERALS.set(empty_literals);
+    let _ = stdlib::FLOAT_SITES.set(float_sites);
     let argv: Vec<String> = std::env::args().skip(1).collect();
     match argv.first().map(String::as_str) {
         None | Some("-h") | Some("--help") => usage(),
@@ -852,7 +860,7 @@ fn real_main() -> ExitCode {
             }
         }
         // For the compiler running on clpp-vm, which has no type checker.
-        Some("empty-literals") if argv.len() == 2 => match empty_literals(&argv[1]) {
+        Some(what @ ("empty-literals" | "float-sites")) if argv.len() == 2 => match if what == "float-sites" { float_sites(&argv[1]) } else { empty_literals(&argv[1]) } {
             Ok(kinds) => {
                 println!("{}", kinds);
                 ExitCode::SUCCESS

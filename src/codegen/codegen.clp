@@ -100,8 +100,14 @@ export def Generator {
     number LastLine
     bool InMethod
     bool InMain
-    << The function being compiled returns a float type.
-    bool ReturnsFloat
+    << How the function being compiled converts what it returns (FloatPlace).
+    string ReturnPlace
+    << The places of the module that put a value in a collection or an enum
+    << field (the first token of the value, in order), and the ones where a
+    << whole number becomes a float, asked to the type checker when needed.
+    array<number> Sites
+    dictionary<number, bool> FloatSites
+    bool SitesKnown
 
     << ------------------------------------------------------------ output
 
@@ -586,6 +592,26 @@ export def Generator {
         return first != "\"" and first != "'" and node.Value != "true" and node.Value != "false" and node.Value != "null"
     }
 
+    << How a parameter, a loop variable or a return value of this type
+    << converts: "float", "float?" for `optional<float>` (null stays null), or "".
+    string FloatPlace(string typeName) {
+        if (find(FLOAT_TYPES, typeName) >= 0) {
+            return "float"
+        }
+        if (Text.startsWith(typeName, "optional<") and find(FLOAT_TYPES, typeName[len("optional<") .. len(typeName) - 1]) >= 0) {
+            return "float?"
+        }
+        return ""
+    }
+
+    << The type a stored value is converted to: a numeric type, "float?" or "".
+    string ConvertedType(string typeName) {
+        if (find(NUMERIC_TYPES, typeName) >= 0) {
+            return typeName
+        }
+        return @FloatPlace(typeName)
+    }
+
     void Convert(number register, string typeName, bool exact) {
         string flag = "0"
         if (exact) {
@@ -703,6 +729,7 @@ export def Generator {
     string Generate(Ast.Module module) {
         for (Ast.Node declaration in module.Declarations) {
             @FindEmpties(declaration)
+            @FindSites(declaration)
         }
         array<Ast.Node> topLevel = array<Ast.Node>()
         for (Ast.Node declaration in module.Declarations) {
@@ -714,11 +741,7 @@ export def Generator {
                 push(@Enums, declaration.Name)
             } else if (declaration.Kind == Ast.NodeKind::VariableDeclaration) {
                 push(@Globals, declaration.Name)
-                if (find(NUMERIC_TYPES, declaration.TypeName) >= 0) {
-                    push(@GlobalTypes, declaration.TypeName)
-                } else {
-                    push(@GlobalTypes, "")
-                }
+                push(@GlobalTypes, @ConvertedType(declaration.TypeName))
                 push(topLevel, declaration)
             } else if (declaration.Kind == Ast.NodeKind::LinkDeclaration) {
                 if (len(declaration.Value) > 6 and declaration.Value[0 .. 6] == "@clpp." and @StdFile(declaration.Value) != "") {
@@ -799,8 +822,9 @@ export def Generator {
             string line = ".def " .: @Q(definition.Name)
             for (Ast.Node member in @AllFields(definition)) {
                 line = line .: " " .: member.Name
-                if (find(NUMERIC_TYPES, member.TypeName) >= 0) {
-                    line = line .: ":" .: member.TypeName
+                string converted = @ConvertedType(member.TypeName)
+                if (converted != "") {
+                    line = line .: ":" .: converted
                 }
             }
             push(@Lines, line)
@@ -955,7 +979,7 @@ export def Generator {
         @LastLine = -1
         @InMethod = isMethod
         @InMain = isMain
-        @ReturnsFloat = false
+        @ReturnPlace = ""
         @PushScope()
     }
 
@@ -977,9 +1001,10 @@ export def Generator {
 
     void Parameter(Ast.Node node, bool converts) {
         number register = @Alloc()
-        if (converts and find(FLOAT_TYPES, node.TypeName) >= 0) {
-            @DeclareTyped(node.Name, register, node.TypeName)
-            @Convert(register, "float", false)
+        string place = @FloatPlace(node.TypeName)
+        if (converts and place != "") {
+            @DeclareTyped(node.Name, register, @ConvertedType(node.TypeName))
+            @Convert(register, place, false)
         } else {
             @Declare(node.Name, register)
         }
@@ -988,8 +1013,8 @@ export def Generator {
     << The value of a `return`, in a register.
     number Returned(Ast.Node value) {
         number register = @Operand(value)
-        if (@ReturnsFloat) {
-            @Convert(register, "float", false)
+        if (@ReturnPlace != "") {
+            @Convert(register, @ReturnPlace, false)
         }
         return register
     }
@@ -997,7 +1022,7 @@ export def Generator {
     void Function(Ast.Node function, string owner) {
         bool isMethod = owner != ""
         @BeginFunction(isMethod, false)
-        @ReturnsFloat = find(FLOAT_TYPES, function.TypeName) >= 0
+        @ReturnPlace = @FloatPlace(function.TypeName)
         number parameters = 0
         if (isMethod) {
             @Alloc()
@@ -1086,8 +1111,8 @@ export def Generator {
                     number value = @Alloc()
                     if (len(node.Children) > 0) {
                         @Expression(node.Children[0], value)
-                        if (@ReturnsFloat) {
-                            @Convert(value, "float", false)
+                        if (@ReturnPlace != "") {
+                            @Convert(value, @ReturnPlace, false)
                         }
                     }
                     number savedTry = @TryDepth
@@ -1316,6 +1341,95 @@ export def Generator {
         }
     }
 
+    << The places that put a value in a collection or an enum field: elements
+    << of a literal, `list[i] = value`, the arguments of push, insert and
+    << `Shape::Circle(...)`, and what `for (float x in ...)` loops over. The parser of clpp-boot marks the same ones
+    << (`placed` in parse.rs).
+    void FindSites(Ast.Node node) {
+        match (node.Kind) {
+            Ast.NodeKind::ArrayLiteral => {
+                for (Ast.Node item in node.Children) {
+                    push(@Sites, item.StartToken)
+                }
+            }
+            Ast.NodeKind::DictionaryLiteral => {
+                for (Ast.Node entry in node.Children) {
+                    push(@Sites, entry.Children[1].StartToken)
+                }
+            }
+            Ast.NodeKind::CallExpression => {
+                Ast.Node callee = node.Children[0]
+                if (
+                    callee.Kind == Ast.NodeKind::ScopeExpression
+                    or (callee.Kind == Ast.NodeKind::IdentifierExpression and (callee.Name == "push" or callee.Name == "insert"))
+                ) {
+                    for (number i in 1 .. len(node.Children)) {
+                        push(@Sites, node.Children[i].StartToken)
+                    }
+                }
+            }
+            Ast.NodeKind::Assignment => {
+                Ast.Node place = node.Children[0]
+                if (node.Name == "=" and place.Kind == Ast.NodeKind::MemberExpression and place.Name == "[]") {
+                    push(@Sites, node.Children[1].StartToken)
+                }
+            }
+            Ast.NodeKind::ForInStatement => {
+                if (@FloatPlace(node.Children[0].TypeName) != "") {
+                    push(@Sites, node.Children[1].StartToken)
+                }
+            }
+            _ => {}
+        }
+        for (Ast.Node child in node.Children) {
+            @FindSites(child)
+        }
+    }
+
+    << Whether a whole number given in this place becomes a float: only the
+    << type checker knows what the collection holds.
+    bool BecomesFloat(Ast.Node node) {
+        if (not @SitesKnown) {
+            @SitesKnown = true
+            sort(@Sites)
+            string floats = Sys.floatSites(@SourcePath)
+            if (len(floats) != len(@Sites)) {
+                @Fail(node, "the compiler and the type checker read this file differently (" .: len(@Sites) .: " and " .: len(floats) .: " values put in collections)")
+            }
+            number index = Text.indexOf(floats, "f")
+            while (index >= 0 and index < len(floats)) {
+                if (floats[index] == "f") {
+                    @FloatSites[@Sites[index]] = true
+                }
+                index += 1
+            }
+        }
+        return find(@FloatSites, node.StartToken)
+    }
+
+    << The value of a place found by FindSites.
+    void Placed(Ast.Node node, number target) {
+        if (not @BecomesFloat(node)) {
+            @Expression(node, target)
+            return
+        }
+        if (node.Kind == Ast.NodeKind::LiteralExpression and @IsPlainInteger(node.Value)) {
+            @Emit("LOADF r" .: target .: " " .: node.Value .: ".0")
+            return
+        }
+        @Expression(node, target)
+        @Convert(target, "float?", false)
+    }
+
+    bool IsPlainInteger(string text) {
+        for (string digit in text) {
+            if (not Text.contains("0123456789", digit)) {
+                return false
+            }
+        }
+        return true
+    }
+
     << Whether a `{}` creates a dictionary: `seen = {}`, `return {}`... depend
     << on the types around the literal, which only the type checker follows.
     bool IsEmptyDictionary(Ast.Node node) {
@@ -1391,12 +1505,13 @@ export def Generator {
 
     void VariableDeclaration(Ast.Node node, number mark) {
         bool global = @InMain and len(@Scopes) == 1
+        string converted = @ConvertedType(node.TypeName)
         number target = @Alloc()
         if (len(node.Children) > 0) {
             node.Children[0] = @TargetTyped(node.Children[0], node.TypeName)
             @Expression(node.Children[0], target)
-            if (find(NUMERIC_TYPES, node.TypeName) >= 0) {
-                @Convert(target, node.TypeName, @IsLiteralNumber(node.Children[0]))
+            if (converted != "") {
+                @Convert(target, converted, @IsLiteralNumber(node.Children[0]))
             }
         } else {
             @ZeroValue(node.TypeName, target)
@@ -1404,10 +1519,8 @@ export def Generator {
         if (global) {
             @Emit("SETG " .: @Q(node.Name) .: " r" .: target)
             @Next = mark
-        } else if (find(NUMERIC_TYPES, node.TypeName) >= 0) {
-            @DeclareTyped(node.Name, target, node.TypeName)
         } else {
-            @Declare(node.Name, target)
+            @DeclareTyped(node.Name, target, converted)
         }
     }
 
@@ -1458,7 +1571,15 @@ export def Generator {
         @PushScope()
         number item = @Alloc()
         @Emit("INDEX r" .: item .: " r" .: items .: " r" .: index)
-        @Declare(node.Children[0].Name, item)
+        string place = @FloatPlace(node.Children[0].TypeName)
+        if (place != "") {
+            @DeclareTyped(node.Children[0].Name, item, @ConvertedType(node.Children[0].TypeName))
+            if (@BecomesFloat(node.Children[1])) {
+                @Convert(item, place, false)
+            }
+        } else {
+            @Declare(node.Children[0].Name, item)
+        }
         @LoopBody(node.Children[2], next, done)
         @PopScope()
         @Mark(next)
@@ -1500,7 +1621,7 @@ export def Generator {
         number savedTry = @TryDepth
         number savedLine = @LastLine
         bool savedMain = @InMain
-        bool savedFloat = @ReturnsFloat
+        string savedPlace = @ReturnPlace
 
         @LambdaCount += 1
         string name = @Q("lambda" .: @LambdaCount)
@@ -1516,7 +1637,7 @@ export def Generator {
             parameters += 1
             k += 1
         }
-        @ReturnsFloat = find(FLOAT_TYPES, node.TypeName) >= 0
+        @ReturnPlace = @FloatPlace(node.TypeName)
         for (Ast.Node child in node.Children) {
             if (child.Kind == Ast.NodeKind::Parameter) {
                 @Parameter(child, true)
@@ -1538,7 +1659,7 @@ export def Generator {
         @TryDepth = savedTry
         @LastLine = savedLine
         @InMain = savedMain
-        @ReturnsFloat = savedFloat
+        @ReturnPlace = savedPlace
         @InMethod = method
 
         number base = @Next
@@ -1577,7 +1698,7 @@ export def Generator {
         number savedTry = @TryDepth
         number savedLine = @LastLine
         bool savedMain = @InMain
-        bool savedFloat = @ReturnsFloat
+        string savedPlace = @ReturnPlace
         bool savedMethod = @InMethod
 
         string name = @Q("comptime" .: len(@Modules.Comptimes))
@@ -1602,7 +1723,7 @@ export def Generator {
         @TryDepth = savedTry
         @LastLine = savedLine
         @InMain = savedMain
-        @ReturnsFloat = savedFloat
+        @ReturnPlace = savedPlace
         @InMethod = savedMethod
         @Emit("CALL r" .: target .: " " .: name .: " r" .: target .: " 0")
     }
@@ -1921,7 +2042,11 @@ export def Generator {
             Ast.NodeKind::Assignment => {
                 if (node.Name == "=") {
                     number value = @Alloc()
-                    @Expression(node.Children[1], value)
+                    if (node.Children[0].Kind == Ast.NodeKind::MemberExpression and node.Children[0].Name == "[]") {
+                        @Placed(node.Children[1], value)
+                    } else {
+                        @Expression(node.Children[1], value)
+                    }
                     @Store(node.Children[0], value)
                     @Emit("MOVE " .: r .: " r" .: value)
                 } else {
@@ -1949,7 +2074,7 @@ export def Generator {
                 }
                 number index = 0
                 while (index < len(node.Children)) {
-                    @Expression(node.Children[index], base + index)
+                    @Placed(node.Children[index], base + index)
                     index += 1
                 }
                 @Emit("NEWARR " .: r .: " r" .: base .: " " .: len(node.Children))
@@ -1968,7 +2093,7 @@ export def Generator {
                     } else {
                         @Expression(key, base + 2 * index)
                     }
-                    @Expression(node.Children[index].Children[1], base + 2 * index + 1)
+                    @Placed(node.Children[index].Children[1], base + 2 * index + 1)
                     index += 1
                 }
                 @Emit("NEWDICT " .: r .: " r" .: base .: " " .: len(node.Children))
@@ -2049,6 +2174,7 @@ export def Generator {
         Ast.Node callee = node.Children[0]
         number count = len(node.Children) - 1
         string head = ""
+        bool places = callee.Kind == Ast.NodeKind::IdentifierExpression and (callee.Name == "push" or callee.Name == "insert")
 
         if (callee.Kind == Ast.NodeKind::ScopeExpression) {
             << `Shape::Circle(2.0)`: the variant, then its fields.
@@ -2061,7 +2187,7 @@ export def Generator {
             @Expression(callee, first)
             index = 0
             while (index < count) {
-                @Expression(node.Children[index + 1], first + 1 + index)
+                @Placed(node.Children[index + 1], first + 1 + index)
                 index += 1
             }
             @Emit("CALLB r" .: target .: " __enumfields r" .: first .: " " .: (count + 1))
@@ -2124,7 +2250,11 @@ export def Generator {
         }
         index = 0
         while (index < count) {
-            @Expression(node.Children[index + 1], base + index)
+            if (places) {
+                @Placed(node.Children[index + 1], base + index)
+            } else {
+                @Expression(node.Children[index + 1], base + index)
+            }
             index += 1
         }
         @Emit(head .: " r" .: base .: " " .: count)

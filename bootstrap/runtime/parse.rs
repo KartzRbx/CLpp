@@ -6,6 +6,7 @@
 
 use crate::ast::*;
 use crate::lex::{Tk, Token};
+use std::cell::Cell;
 use std::rc::Rc;
 
 pub struct Parser<'a> {
@@ -58,6 +59,8 @@ const OPERATOR_WORDS: &[&str] = &["and", "or", "not", "in", "shl", "shr", "as", 
 thread_local! {
     /// The next `EmptyLiteral::order`.
     static EMPTIES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+    /// The next `Site::order`.
+    static SITES: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
 }
 
 pub fn parse(tokens: Vec<Token>, file: &str, default_name: &str) -> PResult<Program> {
@@ -962,7 +965,7 @@ impl<'a> Parser<'a> {
             if !self.eat_word("in") {
                 return self.error("expected 'in' after loop variable; CL++ loops use 'for (Type item in values)'");
             }
-            let iterable = self.expr(0)?;
+            let iterable = if ty.as_ref().is_some_and(|t| float_place(t).is_some()) { self.placed(0)? } else { self.expr(0)? };
             self.expect_sym(")")?;
             StmtKind::ForIn { name, ty, iterable, body: self.block()?, pos }
         } else if self.eat_word("match") {
@@ -1103,6 +1106,15 @@ impl<'a> Parser<'a> {
         }
     }
 
+    /// An expression at a site: see `ast::Site`.
+    /// The sites are the same in src/codegen/codegen.clp (`FindSites`).
+    fn placed(&mut self, min: u8) -> PResult<Expr> {
+        let order = SITES.with(|n| n.replace(n.get().wrapping_add(1)));
+        let mut value = self.expr(min)?;
+        value.site = Some(Rc::new(Site { order, float: Cell::new(false) }));
+        Ok(value)
+    }
+
     pub fn expr(&mut self, min: u8) -> PResult<Expr> {
         let mut left = self.prefix()?;
         loop {
@@ -1112,27 +1124,32 @@ impl<'a> Parser<'a> {
             let line = self.tok().line;
             if self.is_sym("(") && self.same_line() {
                 self.pos += 1;
+                let places = match &left.kind {
+                    ExprKind::Scope(..) => true,
+                    ExprKind::Ident(n) => n == "push" || n == "insert",
+                    _ => false,
+                };
                 let mut args = Vec::new();
                 if !self.is_sym(")") {
                     loop {
-                        args.push(self.expr(0)?);
+                        args.push(if places { self.placed(0)? } else { self.expr(0)? });
                         if !self.eat_sym(",") {
                             break;
                         }
                     }
                 }
                 self.expect_sym(")")?;
-                left = Expr { kind: ExprKind::Call(Box::new(left), args), line };
+                left = Expr { kind: ExprKind::Call(Box::new(left), args), line, site: None };
                 continue;
             }
             if self.eat_sym(".") {
                 let name = self.expect_ident("member name after '.'")?;
-                left = Expr { kind: ExprKind::Member(Box::new(left), name), line };
+                left = Expr { kind: ExprKind::Member(Box::new(left), name), line, site: None };
                 continue;
             }
             if self.eat_sym("::") {
                 let name = self.expect_ident("name after '::'")?;
-                left = Expr { kind: ExprKind::Scope(Box::new(left), name), line };
+                left = Expr { kind: ExprKind::Scope(Box::new(left), name), line, site: None };
                 continue;
             }
             if self.is_sym("{") && self.same_line() && self.looks_like_new(&left) {
@@ -1143,7 +1160,7 @@ impl<'a> Parser<'a> {
                 self.pos += 1;
                 let index = self.expr(0)?;
                 self.expect_sym("]")?;
-                left = Expr { kind: ExprKind::Index(Box::new(left), Box::new(index)), line };
+                left = Expr { kind: ExprKind::Index(Box::new(left), Box::new(index)), line, site: None };
                 continue;
             }
             // `value:is<Hero>` / `value:isnt<string | number>`, written
@@ -1161,13 +1178,13 @@ impl<'a> Parser<'a> {
                     types.push(self.type_name()?);
                 }
                 self.expect_sym(">")?;
-                left = Expr { kind: ExprKind::Is(Box::new(left), types, negate), line };
+                left = Expr { kind: ExprKind::Is(Box::new(left), types, negate), line, site: None };
                 continue;
             }
             if (self.is_sym("++") || self.is_sym("--")) && self.same_line() && 11 >= min {
                 let op = self.tok().text.clone();
                 self.pos += 1;
-                left = Expr { kind: ExprKind::Postfix(op, Box::new(left)), line };
+                left = Expr { kind: ExprKind::Postfix(op, Box::new(left)), line, site: None };
                 continue;
             }
             if self.is_sym("?") && 2 >= min {
@@ -1175,7 +1192,7 @@ impl<'a> Parser<'a> {
                 let yes = self.expr(0)?;
                 self.expect_sym(":")?;
                 let no = self.expr(2)?;
-                left = Expr { kind: ExprKind::Ternary(Box::new(left), Box::new(yes), Box::new(no)), line };
+                left = Expr { kind: ExprKind::Ternary(Box::new(left), Box::new(yes), Box::new(no)), line, site: None };
                 continue;
             }
             let prec = self.precedence();
@@ -1185,11 +1202,12 @@ impl<'a> Parser<'a> {
             let op = self.tok().text.clone();
             self.pos += 1;
             if prec == 1 {
-                let value = self.expr(1)?;
-                left = Expr { kind: ExprKind::Assign(op, Box::new(left), Box::new(value)), line };
+                let element = op == "=" && matches!(left.kind, ExprKind::Index(..));
+                let value = if element { self.placed(1)? } else { self.expr(1)? };
+                left = Expr { kind: ExprKind::Assign(op, Box::new(left), Box::new(value)), line, site: None };
             } else {
                 let right = self.expr(prec + 1)?;
-                left = Expr { kind: ExprKind::Binary(op, Box::new(left), Box::new(right)), line };
+                left = Expr { kind: ExprKind::Binary(op, Box::new(left), Box::new(right)), line, site: None };
             }
         }
         Ok(left)
@@ -1199,9 +1217,9 @@ impl<'a> Parser<'a> {
     fn template(&mut self, t: &Token) -> PResult<Expr> {
         let line = t.line;
         let chars: Vec<char> = t.text.chars().collect();
-        let mut result = Expr { kind: ExprKind::Str(Rc::from("")), line };
+        let mut result = Expr { kind: ExprKind::Str(Rc::from("")), line, site: None };
         let mut text = String::new();
-        let join = |left: Expr, right: Expr| Expr { kind: ExprKind::Binary(".:".into(), Box::new(left), Box::new(right)), line };
+        let join = |left: Expr, right: Expr| Expr { kind: ExprKind::Binary(".:".into(), Box::new(left), Box::new(right)), line, site: None };
         let mut i = 0;
         while i < chars.len() {
             let c = chars[i];
@@ -1241,7 +1259,7 @@ impl<'a> Parser<'a> {
                     return Err(format!("{}:{}:{}: unexpected text inside ${{}} of a template string", self.file, t.line, t.column));
                 }
                 if !text.is_empty() {
-                    result = join(result, Expr { kind: ExprKind::Str(Rc::from(text.as_str())), line });
+                    result = join(result, Expr { kind: ExprKind::Str(Rc::from(text.as_str())), line, site: None });
                     text.clear();
                 }
                 result = join(result, value);
@@ -1252,7 +1270,7 @@ impl<'a> Parser<'a> {
             i += 1;
         }
         if !text.is_empty() || matches!(&result.kind, ExprKind::Str(_)) {
-            result = join(result, Expr { kind: ExprKind::Str(Rc::from(text.as_str())), line });
+            result = join(result, Expr { kind: ExprKind::Str(Rc::from(text.as_str())), line, site: None });
         }
         Ok(result)
     }
@@ -1286,7 +1304,7 @@ impl<'a> Parser<'a> {
             return self.error("expected ',' or line break after field initializer");
         }
         self.expect_sym("}")?;
-        Ok(Expr { kind: ExprKind::New(Box::new(type_path), fields), line })
+        Ok(Expr { kind: ExprKind::New(Box::new(type_path), fields), line, site: None })
     }
 
     /// `(Type value)`: a type name followed directly by the start of a value.
@@ -1410,7 +1428,7 @@ impl<'a> Parser<'a> {
     fn prefix(&mut self) -> PResult<Expr> {
         let t = self.tok().clone();
         let line = t.line;
-        let mk = |kind| Ok(Expr { kind, line });
+        let mk = |kind| Ok(Expr { kind, line, site: None });
 
         // `-128i8` is the literal -128 of type i8 (its smallest value fits).
         if t.kind == Tk::Sym && t.text == "-" && matches!(self.at(self.pos + 1).kind, Tk::Int | Tk::Float) {
@@ -1423,7 +1441,7 @@ impl<'a> Parser<'a> {
                     ExprKind::Float(f) => ExprKind::Float(-f),
                     other => other,
                 };
-                return mk(ExprKind::Typed(TypeName { base: suffix.to_string(), args: Vec::new() }, Box::new(Expr { kind: negative, line })));
+                return mk(ExprKind::Typed(TypeName { base: suffix.to_string(), args: Vec::new() }, Box::new(Expr { kind: negative, line, site: None })));
             }
         }
         if (t.kind == Tk::Sym && matches!(t.text.as_str(), "!" | "-" | "+" | "~"))
@@ -1438,7 +1456,7 @@ impl<'a> Parser<'a> {
             Tk::Int | Tk::Float => {
                 self.pos += 1;
                 let (number, suffix) = crate::lex::split_suffix(&t.text);
-                let value = Expr { kind: self.number_value(&t, number)?, line };
+                let value = Expr { kind: self.number_value(&t, number)?, line, site: None };
                 return match suffix {
                     // `255u8` is `(u8 255)`: checked against the type's range.
                     Some(s) => mk(ExprKind::Typed(TypeName { base: s.to_string(), args: Vec::new() }, Box::new(value))),
@@ -1463,7 +1481,7 @@ impl<'a> Parser<'a> {
             if self.tok().kind == Tk::Ident && self.same_line() {
                 let name = self.tok().text.clone();
                 self.pos += 1;
-                return mk(ExprKind::Member(Box::new(Expr { kind: ExprKind::This, line }), name));
+                return mk(ExprKind::Member(Box::new(Expr { kind: ExprKind::This, line, site: None }), name));
             }
 
             return self.error("expected 'this' or a member name after '@'");
@@ -1537,7 +1555,7 @@ impl<'a> Parser<'a> {
                 let mut path = mk(ExprKind::Ident(t.text.clone()))?;
                 let mut j = self.pos + 1;
                 while self.is_sym_at(j, ".") {
-                    path = Expr { kind: ExprKind::Member(Box::new(path), self.at(j + 1).text.clone()), line };
+                    path = Expr { kind: ExprKind::Member(Box::new(path), self.at(j + 1).text.clone()), line, site: None };
                     j += 2;
                 }
                 self.type_name()?;
@@ -1549,13 +1567,17 @@ impl<'a> Parser<'a> {
                 let mut args = Vec::new();
                 if !self.is_sym(")") {
                     loop {
-                        args.push(self.expr(0)?);
+                        args.push(self.placed(0)?);
                         if !self.eat_sym(",") {
                             break;
                         }
                     }
                 }
                 self.expect_sym(")")?;
+                // `array<T>({ ... })`: the literal is the collection, not an element.
+                if let [whole @ Expr { kind: ExprKind::Empty(_) | ExprKind::ArrayLit(_) | ExprKind::DictLit(_), .. }] = args.as_mut_slice() {
+                    whole.site = None;
+                }
                 if let [whole] = args.as_slice() {
                     settle_declared(&ty, whole);
                 }
@@ -1614,12 +1636,12 @@ impl<'a> Parser<'a> {
                     let text = self.tok().text.clone();
                     let key_line = self.tok().line;
                     self.pos += 1;
-                    DictKey::Expr(Expr { kind: ExprKind::Str(Rc::from(text.as_str())), line: key_line })
+                    DictKey::Expr(Expr { kind: ExprKind::Str(Rc::from(text.as_str())), line: key_line, site: None })
                 } else {
                     return self.error("expected dictionary key");
                 };
                 self.expect_sym("=")?;
-                let value = self.expr(2)?;
+                let value = self.placed(2)?;
                 entries.push((key, value));
                 if self.eat_sym(",") || self.is_sym("}") || !self.same_line() {
                     continue;
@@ -1627,23 +1649,23 @@ impl<'a> Parser<'a> {
                 return self.error("expected ',' after dictionary entry");
             }
             self.expect_sym("}")?;
-            return Ok(Expr { kind: ExprKind::DictLit(entries), line });
+            return Ok(Expr { kind: ExprKind::DictLit(entries), line, site: None });
         }
 
         if self.eat_sym("}") {
             let order = EMPTIES.with(|n| n.replace(n.get().wrapping_add(1)));
-            return Ok(Expr { kind: ExprKind::Empty(Rc::new(EmptyLiteral::new(order))), line });
+            return Ok(Expr { kind: ExprKind::Empty(Rc::new(EmptyLiteral::new(order))), line, site: None });
         }
 
         let mut items = Vec::new();
         while !self.is_sym("}") {
-            items.push(self.expr(0)?);
+            items.push(self.placed(0)?);
             if !self.eat_sym(",") {
                 break;
             }
         }
         self.expect_sym("}")?;
-        Ok(Expr { kind: ExprKind::ArrayLit(items), line })
+        Ok(Expr { kind: ExprKind::ArrayLit(items), line, site: None })
     }
 }
 
