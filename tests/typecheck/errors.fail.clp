@@ -485,3 +485,12 @@ push(emptyMany, {})
 push(emptyMany, "x")  << expect: pushed value: expected dictionary<string, bool>, got string
 dictionary<string, bool> emptyWrong = {}
 emptyWrong = "x"  << expect: assignment: expected dictionary<string, bool>, got string
+
+<< sort with a function.
+array<EmptyHolder> holders = {}
+sort(holders)  << expect: sort() needs an array of numbers or of text, got array<EmptyHolder>
+sort(holders, func(EmptyHolder a, EmptyHolder b) -> bool { return a.Maybe == null })
+sort(holders, func(string a, string b) -> bool { return a < b })  << expect: argument 2 of sort: expected
+sort(holders, func(EmptyHolder a, EmptyHolder b) -> number { return 1 })  << expect: argument 2 of sort: expected
+sort(holders, 1)  << expect: argument 2 of sort: expected
+sort()  << expect: sort expects 1 or 2 argument(s), got 0

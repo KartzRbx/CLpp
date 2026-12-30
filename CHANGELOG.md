@@ -7,6 +7,7 @@ a política de [CONTRIBUTING.md](CONTRIBUTING.md#versões).
 ## Não lançado
 
 ### Novidades
+- `sort` aceita uma função que diz quem vem primeiro, e assim ordena qualquer lista: `sort(placar, func(Player a, Player b) -> bool { return a.Points > b.Points })`. Quem empata continua na ordem em que estava.
 - Em projetos Cluaupp, criar uma instância aceita `Children = { ... }` e eventos (`Activated = func() { ... }`).
 - Em projetos Cluaupp, `link` aceita módulos Luau (`.luau`, `.lua` ou uma pasta com `init.luau`): o editor trata o módulo como `any`.
 - `catch (any e)` pega qualquer erro com o valor como foi lançado: o objeto do `report`, ou o texto.

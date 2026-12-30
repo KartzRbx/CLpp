@@ -89,6 +89,8 @@ sort(scores)
 post(scores)
 array<string> names = { "rui", "ada", "bob" }
 sort(names)
+post(names)
+sort(names, func(string a, string b) -> bool { return a > b })
 post(names)''',
     "args": '''array<string> given = args()
 post(`started with ${len(given)} argument(s)`)''',
@@ -132,7 +134,7 @@ BUILTIN_NOTES = {
     "insert": "O(n): items after the index move. Inserting at the end is the same as `push`.",
     "remove": "With an array, O(n) and the index must exist; with a dictionary, the key must exist.",
     "find": "Returns -1 when the value is missing (arrays, text) and a bool for dictionaries.",
-    "sort": "Sorts numbers or texts in place, ascending. `Table.sorted` returns a sorted copy instead.",
+    "sort": "Sorts numbers or texts in place, ascending. With a function as the second argument it sorts anything, by any rule: return true when `a` goes before `b`. Values that tie keep their order. `Table.sorted` returns a sorted copy instead.",
     "freeze": "Shallow: tables inside a frozen table can still change. Use it for configuration and constants shared by many modules.",
 }
 

@@ -302,6 +302,35 @@ pub const CATALOG: &[(&str, &str, &str, &str)] = &[
     ("https", "download", "void Https.download(string url, string path)", "Saves a URL to a file."),
 ];
 
+/// `sort(items, before)`: a merge sort that asks `before(a, b)` whether a goes
+/// first. Items that tie keep their order, and a function that contradicts
+/// itself gives some order instead of an error (Rust's `sort_by` may panic).
+pub fn sort_with<T: Clone, E>(items: &[T], before: &mut impl FnMut(&T, &T) -> Result<bool, E>) -> Result<Vec<T>, E> {
+    let mut from = items.to_vec();
+    let mut width = 1;
+    while width < from.len() {
+        let mut to = Vec::with_capacity(from.len());
+        for pair in from.chunks(width * 2) {
+            let (left, right) = pair.split_at(width.min(pair.len()));
+            let (mut l, mut r) = (0, 0);
+            while l < left.len() && r < right.len() {
+                if before(&right[r], &left[l])? {
+                    to.push(right[r].clone());
+                    r += 1;
+                } else {
+                    to.push(left[l].clone());
+                    l += 1;
+                }
+            }
+            to.extend_from_slice(&left[l..]);
+            to.extend_from_slice(&right[r..]);
+        }
+        from = to;
+        width *= 2;
+    }
+    Ok(from)
+}
+
 /// Module key for `@clpp.<key>`, and its default alias.
 /// Order for sorting floats: like `<`, but NaN (which compares false with
 /// everything) goes after every number so a sort is always complete.

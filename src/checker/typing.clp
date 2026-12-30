@@ -1495,7 +1495,8 @@ def TypingChecker {
         number least = 1
         number most = 1
         match (name) {
-            "post", "warn", "report", "len", "pop", "sort", "freeze", "unfreeze", "isfreeze" => {}
+            "post", "warn", "report", "len", "pop", "freeze", "unfreeze", "isfreeze" => {}
+            "sort" => most = 2
             "push" => {
                 least = 2
                 most = 1000000
@@ -1518,7 +1519,7 @@ def TypingChecker {
         if (count < least or count > most) {
             string expected = "" .: least
             if (least != most) {
-                expected = "at least " .: least
+                expected = most == 1000000 ? "at least " .: least : least .: " or " .: most
             }
             @Error(node, name .: " expects " .: expected .: " argument(s), got " .: count)
             return

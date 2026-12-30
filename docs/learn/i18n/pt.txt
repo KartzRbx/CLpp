@@ -974,7 +974,7 @@
 @91ef2b6bf7 Insere um valor num índice.
 @1c25cb0cbd Remove e devolve o elemento num índice (ou uma chave de dicionário).
 @5cb9f505da Índice de um valor, ou -1. Com uma string, o índice de um trecho.
-@3be591a3c5 Ordena números ou strings no lugar.
+@bab1e7d602 Ordena no lugar. Números e strings só precisam do array; `before(a, b)` devolve true quando a vem primeiro.
 @b37c97947f Argumentos da linha de comando passados depois do nome do arquivo.
 @a0d3b4c37b Deixa um array, dicionário ou objeto somente leitura e o devolve. Mudá-lo depois é um erro.
 @bae361928d Deixa um array, dicionário ou objeto congelado mutável de novo e o devolve.
@@ -996,7 +996,7 @@
 @7af0548620 O(n): os itens depois do índice se movem. Inserir no fim é o mesmo que `push`.
 @e5d6bca01e Com um array, O(n) e o índice precisa existir; com um dicionário, a chave precisa existir.
 @3abe9f0b2c Devolve -1 quando o valor não está lá (arrays, texto) e um bool para dicionários.
-@0156b5e094 Ordena números ou textos no lugar, em ordem crescente. `Table.sorted` devolve uma cópia ordenada.
+@a058e7dd25 Ordena números ou textos no lugar, em ordem crescente. Com uma função no segundo argumento, ordena qualquer coisa, por qualquer regra: devolva true quando `a` vem antes de `b`. Valores empatados continuam na ordem em que estavam. `Table.sorted` devolve uma cópia ordenada.
 @f28ede8ce4 Raso: tabelas dentro de uma tabela congelada ainda podem mudar. Use para configurações e constantes compartilhadas por muitos módulos.
 @c3972dcf41 API: Math
 @172ab877f0 `link @clpp.math as Math` traz constantes, arredondamento, potências, trigonometria, interpolação e números aleatórios. Toda função é pura (menos `random`, `randomInt` e `seed`) e custa uma ou poucas operações de máquina.

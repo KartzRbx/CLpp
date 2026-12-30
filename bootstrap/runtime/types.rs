@@ -1984,7 +1984,7 @@ impl<'a> TypeChecker<'a> {
             "insert" => (3, 3, "insert(array, index, value)"),
             "remove" => (2, 2, "remove(array, index) or remove(dictionary, key)"),
             "find" => (2, 2, "find(collection, value)"),
-            "sort" => (1, 1, "sort(array)"),
+            "sort" => (1, 2, "sort(array) or sort(array, func(T a, T b) -> bool { ... })"),
             "args" => (0, 0, "args()"),
             "freeze" | "unfreeze" | "isfreeze" => (1, 1, "freeze(table)"),
             "assert" => (2, 2, "assert(condition, message)"),
@@ -1992,7 +1992,11 @@ impl<'a> TypeChecker<'a> {
             _ => return,
         };
         if types.len() < min || types.len() > max {
-            let expected = if min == max { min.to_string() } else { format!("at least {}", min) };
+            let expected = match max {
+                _ if min == max => min.to_string(),
+                usize::MAX => format!("at least {}", min),
+                _ => format!("{} or {}", min, max),
+            };
             self.error(line, name, format!("{} expects {} argument(s), got {}", name, expected, types.len()), Some(format!("call it as {}", signature)));
             return;
         }
@@ -2033,9 +2037,20 @@ impl<'a> TypeChecker<'a> {
             }
         }
         if name == "sort" {
-            if let Some(el) = split_type(first).1.first() {
-                if el != UNKNOWN && !is_numeric(el) && el != "string" {
-                    self.error(line, name, format!("sort() needs an array of numbers or of text, got {}", show(first)), None);
+            if let Some(el) = split_type(first).1.first().filter(|el| el.as_str() != UNKNOWN) {
+                if let Some(before) = types.get(1).filter(|t| t.as_str() != UNKNOWN) {
+                    let (base, parts) = split_type(before);
+                    let fits = base == "func"
+                        && parts.len() == 3
+                        && parts[..2].iter().all(|p| assignable(p, el) || self.is_subclass(el, p))
+                        && assignable("bool", &parts[2]);
+                    if !fits {
+                        let wanted = format!("func<{0},{0},bool>", el);
+                        self.error(line, name, format!("argument 2 of sort: expected {}, got {}", show(&wanted), show(before)), Some("return true when the first value goes before the second".into()));
+                    }
+                } else if types.len() == 1 && !is_numeric(el) && el != "string" {
+                    let help = format!("say which one goes first: sort(items, func({0} a, {0} b) -> bool {{ return ... }})", show(el));
+                    self.error(line, name, format!("sort() needs an array of numbers or of text, got {}", show(first)), Some(help));
                 }
             }
         }

@@ -111,7 +111,7 @@ pub const BUILTINS: &[(&str, &str, &str)] = &[
     ("insert", "void insert(array<T> items, number index, T value)", "Inserts a value at an index."),
     ("remove", "T remove(array<T> items, number index)", "Removes and returns the element at an index (or a dictionary key)."),
     ("find", "number find(array<T> items, T value)", "Index of a value, or -1. With a string, the index of a substring."),
-    ("sort", "void sort(array<T> items)", "Sorts numbers or strings in place."),
+    ("sort", "void sort(array<T> items, func<T, T, bool> before)", "Sorts in place. Numbers and strings need only the array; `before(a, b)` returns true when a goes first."),
     ("args", "array<string> args()", "Command-line arguments passed after the file name."),
     ("freeze", "T freeze(T value)", "Makes an array, dictionary or object read-only and returns it. Changing it afterwards is an error."),
     ("unfreeze", "T unfreeze(T value)", "Makes a frozen array, dictionary or object writable again and returns it."),

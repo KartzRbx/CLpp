@@ -2426,6 +2426,19 @@ impl Interp {
                     _ => fail("find() expects (array, value), (string, string) or (dictionary, key)"),
                 }
             }
+            Builtin::Sort if args.len() == 2 => {
+                writable(&args[0])?;
+                let Value::Array(a) = &args[0] else {
+                    return fail(format!("sort() needs an array, got {}", args[0].type_name()));
+                };
+                let items = a.borrow().clone();
+                let sorted = stdlib::sort_with(&items, &mut |x: &Value, y: &Value| match self.call_value(args[1].clone(), vec![x.clone(), y.clone()])? {
+                    Value::Bool(first) => Ok(first),
+                    other => fail(format!("the function given to sort() must return a bool, got {}", other.type_name())),
+                })?;
+                *a.borrow_mut() = sorted;
+                Ok(Value::Null)
+            }
             Builtin::Sort => {
                 arity(1, "sort")?;
                 writable(&args[0])?;
